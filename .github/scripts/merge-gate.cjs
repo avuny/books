@@ -85,6 +85,32 @@ module.exports = async ({ context, github, core }) => {
   const checkRuns = await github.paginate(github.rest.checks.listForRef, {
     owner, repo, ref: head, per_page: 100,
   })
+  // The changed files are read once here: the docs tier needs them, and so does the sensitive-class
+  // rule below. `require` of an absolute path under the workspace is the same boundary the
+  // commit-identity rule uses - the policy is the base branch's, never the head's.
+  const root = process.env.GITHUB_WORKSPACE || process.cwd()
+  const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
+    owner, repo, pull_number: number, per_page: 100,
+  })
+  // The classifier is policy too, so it comes from the base branch. A base that predates it (a
+  // stack branch cut before this landed) must fail loudly and say so rather than fall back to
+  // "nothing is sensitive" - a silent fallback would weaken the gate exactly where it matters.
+  let classifyChangedFiles
+  try {
+    ;({ classifyChangedFiles } = require(`${root}/.github/scripts/sensitive-change-classes.cjs`))
+  } catch (error) {
+    await publish(
+      'failure',
+      `#${number} could not be evaluated`,
+      `The sensitive-class classifier is missing from this pull request's base branch ` +
+        `(\`${pr.base.ref}\`), so the gate cannot tell whether this head is sensitive. ` +
+        `Merge the base branch into the head, or retarget the pull request at a base that ` +
+        `carries \`.github/scripts/sensitive-change-classes.cjs\` (#2109). (${error.message})`
+    )
+    core.setFailed('sensitive-change-classes.cjs could not be loaded from the base branch')
+    return
+  }
+  const sensitive = classifyChangedFiles(changedFiles)
 
   const fails = []
   const notes = []
@@ -220,9 +246,6 @@ module.exports = async ({ context, github, core }) => {
     docsOnly = publishedTier[1] === 'docs'
     notes.push(`docs tier: ${docsOnly ? 'yes' : 'no'} (from the Change tier job)`)
   } else {
-    const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
-      owner, repo, pull_number: number, per_page: 100,
-    })
     docsOnly =
       changedFiles.length > 0 &&
       changedFiles.every((f) => /^(docs\/|.*\.md$)/.test(f.filename))
@@ -352,7 +375,6 @@ module.exports = async ({ context, github, core }) => {
   //     pull request and its agent label, reads who applied an exception label from the
   //     timeline, and never prints an address. In its own file because a rule that can
   //     be exercised alone is a rule that stays exercised.
-  const root = process.env.GITHUB_WORKSPACE || process.cwd()
   const { checkCommitIdentity } = require(`${root}/.github/scripts/commit-identity.cjs`)
   const identity = await checkCommitIdentity({ github, owner, repo, number, pr })
   fails.push(...identity.fails)
@@ -435,23 +457,52 @@ module.exports = async ({ context, github, core }) => {
   }
   const records = [...newest.values()]
 
-  if (records.length === 0) {
+  // How many records this head needs. One is the floor for every pull request; the sensitive
+  // classes (#2109) need two, because a change to what the owner charges, or to how money is
+  // stored, is not a change one bot's reading should be able to land on its own. The class list
+  // lives in `.github/scripts/sensitive-change-classes.cjs` and matches kinds of change rather
+  // than file globs, so a price edited from a file nobody thought of still counts.
+  const needed = sensitive.sensitive ? 2 : 1
+  const classLines = sensitive.classes
+    .map((klass) => `- ${klass.label}: ${klass.evidence.join('; ')} (${klass.why})`)
+    .join('\n')
+  if (records.length < needed) {
     const ignored = comments.filter(
       (c) => c.user.login !== author && !botLogin.test(c.user.login) && isCommentRecord(c)
     )
-    fails.push(
-      `No review record on head ${short} from a bot App that reviews. A pull request merges ` +
-        `only after someone other than ${author} has reviewed this exact head: a formal ` +
-        `review, or a comment whose first line is exactly **Bot-NNN review, #${number} at head \`${short}\`.** ` +
-        `with \`Review: approved\` on its own line. A looser header — **Bot-NNN review record**, ` +
-        `the agent-name form, or the exact header below an opening line — counts only on records ` +
-        `posted before 2026-12-18T02:00:00Z (#1416); write new ones in the shape above. If the head ` +
-        `moved after a review, the review is void and has to be redone on the new head.` +
-        (ignored.length
-          ? ` ${ignored.length} record(s) were ignored because their author is not a ` +
-            `reviewing bot App (${[...new Set(ignored.map((c) => c.user.login))].join(', ')}).`
-          : '')
-    )
+    const headerRule =
+      `A record is a formal review, or a comment whose first line is exactly ` +
+      `**Bot-NNN review, #${number} at head \`${short}\`.** with \`Review: approved\` on its own ` +
+      `line. A looser header — **Bot-NNN review record**, the agent-name form, or the exact ` +
+      `header below an opening line — counts only on records posted before 2026-12-18T02:00:00Z ` +
+      `(#1416); write new ones in the shape above. If the head moved after a review, the review ` +
+      `is void and has to be redone on the new head.`
+    if (needed === 1) {
+      fails.push(
+        `No review record on head ${short} from a bot App that reviews. A pull request merges ` +
+          `only after someone other than ${author} has reviewed this exact head: ${headerRule}` +
+          (ignored.length
+            ? ` ${ignored.length} record(s) were ignored because their author is not a ` +
+              `reviewing bot App (${[...new Set(ignored.map((c) => c.user.login))].join(', ')}).`
+            : '')
+      )
+    } else {
+      // Loud and specific: the presser should learn the class from this row, not from a rule they
+      // have to remember. Naming the file that matched is what makes the classification auditable
+      // rather than a verdict from nowhere.
+      fails.push(
+        `This head needs **two** review records, and it has ${records.length}. It is in a ` +
+          `sensitive class of change, which is why one is not enough:\n${classLines}\n\n` +
+          `Anything that changes what a customer is charged, how money is stored, what a paying ` +
+          `customer is entitled to, a payment path, or a migration needs two records from two ` +
+          `different reviewing bot Apps on this exact head before it is pressed (#2109). ` +
+          `${headerRule}` +
+          (ignored.length
+            ? ` ${ignored.length} record(s) were ignored because their author is not a ` +
+              `reviewing bot App (${[...new Set(ignored.map((c) => c.user.login))].join(', ')}).`
+            : '')
+      )
+    }
   }
 
   const blocking = records.filter((r) => r.blocking)
@@ -482,6 +533,13 @@ module.exports = async ({ context, github, core }) => {
       `A review record exists on head ${short} but none of them approves it. Add a ` +
         `"Review: approved" line to the record, or submit an approving review, once the ` +
         `asks are settled.`
+    )
+  }
+
+  if (sensitive.sensitive) {
+    notes.push(
+      `sensitive class of change (${sensitive.classes.map((klass) => klass.label).join(', ')}): ` +
+        `${needed} records required`
     )
   }
 
