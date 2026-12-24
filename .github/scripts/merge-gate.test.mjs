@@ -1088,3 +1088,149 @@ test("a bare amount column is a money column, not only the _minor spellings", as
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /money columns/)
 })
+
+// --- tax is a class because #2118 got through without one --------------------------------
+//
+// #2118 (the platform admin's organization tax section) merged at c508f617 one class outside the
+// rule: a tax rate is neither a minor-unit identifier nor a schema column, so nothing caught it and
+// two seats recorded it out of habit rather than because the gate asked. These cases hold the new
+// class to both halves - the display path and the write path - and to the same test-file exemption
+// money arithmetic has.
+
+// The regression case is #2118's real file list, not a line that resembles it. The first version of
+// this class passed a synthetic `+ const taxRate = input.taxRate` and still classified the real PR as
+// insensitive, because its path segment is `platform-tax-module` and its identifiers are compounds
+// (`usePlatformListTaxCodes`). These are the six files from `GET /pulls/2118/files` with the lines
+// the diff actually added, trimmed to a few per file.
+const TAX_2118_FILES = [
+  {
+    filename: "apps/platform-web/src/features/platform-organization-module/organization-detail.tsx",
+    patch: '+import { OrganizationTaxSection } from "../platform-tax-module"\n+      <OrganizationTaxSection orgId={orgId} />',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/index.ts",
+    patch: '+export { OrganizationTaxSection } from "./organization-tax-section"',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/organization-tax-section.test.tsx",
+    patch:
+      '+// The organisation tax section (#1266, slice S1).\n+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/organization-tax-section.tsx",
+    patch:
+      '+import { usePlatformListTaxCodes, usePlatformListTaxRates } from "@/api"\n+import { useCurrentAdmin } from "../platform-auth-module"',
+  },
+  {
+    filename: "packages/contracts/src/platform-admin/locales/ar.json",
+    patch: '+    "tax": {\n+      "title": "رموز الضريبة وأسعارها",',
+  },
+  {
+    filename: "packages/contracts/src/platform-admin/locales/en.json",
+    patch: '+      "title": "Tax codes and rates",\n+      "rateCount": "{count} rate rows",',
+  },
+]
+
+test("#2118's real file list is sensitive, which is why this class exists", async () => {
+  const out = await run(pull(), { comments: [record()], files: TAX_2118_FILES })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("the #2118 tax test file alone is not sensitive, same as money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [TAX_2118_FILES[2]],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a tax path with no patch is sensitive on the path alone", async () => {
+  // #2118's segment is `platform-tax-module`, which does not start with "tax": the first path rule
+  // required that, so the whole PR matched nothing.
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename:
+          "apps/platform-web/src/features/platform-tax-module/organization-tax-section.tsx",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a taxonomy file is not a tax change", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/web/src/taxonomy/labels.ts", patch: "+const label = category.name" }],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("the compound and constant shapes #2118 contained are caught outside a tax path", async () => {
+  for (const patch of [
+    '+import { usePlatformListTaxCodes, usePlatformListTaxRates } from "@/api"',
+    '+const TAX_READ_PERMISSION = "read:platform-tax"',
+    "+  const label = defaultTaxRate",
+    "+  organizations.tax.title",
+  ]) {
+    const out = await run(pull(), {
+      comments: [record()],
+      files: [{ filename: "apps/web/src/components/rates-table.tsx", patch }],
+    })
+    assert.equal(out.conclusion, "failure", `not caught: ${patch}`)
+    assert.match(out.text, /\btax\b/)
+  }
+})
+
+test("retiring a rate moves money too, so delete and remove are write verbs", async () => {
+  for (const patch of [
+    "+  await repo.deleteTaxRate(id)",
+    "+  await repo.deleteTaxCode(id)",
+    "+  await repo.removeTaxRate(id)",
+  ]) {
+    const out = await run(pull(), {
+      comments: [record()],
+      files: [{ filename: "apps/server/src/api/modules/billing/rates.service.ts", patch }],
+    })
+    assert.equal(out.conclusion, "failure", `not caught: ${patch}`)
+  }
+})
+
+test("a tax rate changed in a service is caught by the write verb, not only by a component", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/billing/rates.service.ts",
+        patch: "+  await repo.updateTaxRate(id, input.rate)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a tax test-only edit is not sensitive, same as money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/party/party.test.ts",
+        patch: "+  expect(taxRate.percent).toBe(14)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("an ordinary head with no tax in it is still one record", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/web/src/components/button.tsx", patch: "+ red" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})

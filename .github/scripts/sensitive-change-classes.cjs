@@ -77,12 +77,65 @@ const CLASSES = [
     why: "how an amount is computed and stored decides what a customer is charged, to the minor unit",
     pathAloneIsEnough: false,
     textAloneIsEnough: true,
+    skipTestFiles: true,
     path: [],
     text: [
       /\b\w*Minor\b/,
       /\b\w*_minor\b/i,
       /\bcurrencyMinorUnitExponent\b/,
       /\bminorUnits?\b/i,
+    ],
+  },
+  {
+    id: "tax",
+    label: "tax",
+    // Added after watching #2118 (the platform admin's organization tax section) merge one class
+    // outside the rule while two seats recorded it out of habit. A tax rate decides what a customer
+    // is charged as surely as a plan price does, and a wrong rate is wrong quietly.
+    //
+    // The write paths matter more than the display ones: a tax code or rate being created, edited,
+    // signed off, retired or activated is the change that moves money, while a component that only
+    // renders rates is the weaker half. The identifiers below name both, and the verb forms
+    // (`createTaxRate`, `deleteTaxRate`, `taxRate.update`, `activateTaxCode`) are there so a service
+    // that changes a rate is caught even when its path says nothing about tax.
+    //
+    // The first version of this class did not catch #2118, the PR it was written for: its path rule
+    // needed a segment starting with "tax" (the real segment is `platform-tax-module`) and its text
+    // rules were word-boundary anchored (the real identifiers are `usePlatformListTaxCodes` and
+    // `TAX_READ_PERMISSION`). The regression case is now that PR's real six-file list, so the class
+    // is measured against the miss that produced it rather than a line that resembles it.
+    why: "a tax rate or code decides what a customer is charged, and a wrong one is wrong quietly",
+    // A file in a tax path is a tax change (#2118's files sit under platform-tax-module/, a segment
+    // that does not start with "tax", which is why the first path rule missed the whole PR).
+    pathAloneIsEnough: true,
+    textAloneIsEnough: true,
+    skipTestFiles: true,
+    path: [
+      // A segment that carries tax as a word: tax/, taxes/, tax-rates/, platform-tax-module/,
+      // organization-tax-section.tsx. "taxonomy" is not tax, and neither is "taxi".
+      /(?:^|\/)(?:[^/]*[-_.])?tax(?:es)?(?:[-_.][^/]*)?(?:\/|$)/i,
+      // A camelCase segment that carries Tax: platformTaxModule/, appTaxRates.
+      /(?:^|\/)[^/]*[a-z]Tax[A-Za-z]*(?:\/|$)/,
+    ],
+    text: [
+      /\btaxRate\b|\btax_rate\b|\btaxRateId\b|\btax_rate_id\b/,
+      /\btaxCode\b|\btax_code\b|\btaxCodeId\b|\btax_code_id\b/,
+      /\btaxAmount\b|\btax_amount\b|\btaxPercent\b|\btax_percent\b/,
+      /\btaxInclusive\b|\btaxExclusive\b|\btax_inclusive\b|\btax_exclusive\b/,
+      // The shapes #2118 actually contained: the generated hooks are compounds
+      // (usePlatformListTaxCodes, usePlatformListTaxRates), the permission is a constant
+      // (TAX_READ_PERMISSION), and the locale keys are dotted (organizations.tax.title). A
+      // word-boundary pattern anchored on "tax" sees none of those, which is how the first version
+      // of this class missed its own motivating case.
+      /\b\w*[Tt]ax(?:Codes?|Rates?)\b/,
+      /\bTAX_[A-Z_]+\b/,
+      /\borganizations?\.tax\./,
+      // The write verbs, so a rate changed in a service is caught and a rate merely listed is not
+      // the only thing this class can see. Delete and remove are here because retiring a rate moves
+      // money the same way creating one does.
+      /\b(?:create|update|edit|set|activate|deactivate|approve|signOff|publish|delete|remove)[A-Za-z]*Tax(?:Rate|Code|RateId|CodeId)\b/,
+      /\btax(?:Rate|Code)(?:Create|Update|Set|Activate|Deactivate|Approve|SignOff|Publish|Delete|Remove)\b/,
+      /\btax(?:Rate|Code)\.(?:create|update|delete|remove|activate|deactivate|approve)\b/,
     ],
   },
   {
@@ -154,18 +207,19 @@ function classifyChangedFiles(files) {
     // A corrected assertion is not a corrected computation. Test files keep every other class -
     // a migration is a migration wherever it is - but they never satisfy money-arithmetic on their
     // own, which is why the class is checked with this flag rather than being path-gated.
-    const isTestFile = /(?:^|\/)(?:__tests__|__mocks__)\//.test(filename) || /[._-](?:test|spec|int\.test)\./.test(filename)
+    const isTestFile =
+      /(?:^|\/)(?:__tests__|__mocks__)\//.test(filename) || /[._-](?:test|spec|int\.test)\./.test(filename)
     for (const klass of CLASSES) {
       if (found.has(klass.id)) continue
       const pathMatches = klass.path.some((re) => re.test(filename))
       const textMatches =
         hasPatch &&
         klass.text.some((re) => lines.some((line) => re.test(line))) &&
-        !(klass.id === "money-arithmetic" && isTestFile)
+        !(klass.skipTestFiles && isTestFile)
       let evidence = null
       if (textMatches && (klass.textAloneIsEnough || pathMatches)) {
         evidence = `${filename} (the change itself touches ${klass.label})`
-      } else if (klass.pathAloneIsEnough && pathMatches) {
+      } else if (klass.pathAloneIsEnough && pathMatches && !(klass.skipTestFiles && isTestFile)) {
         evidence = `${filename} (path is a ${klass.label} file)`
       } else if (!hasPatch && pathMatches) {
         // No patch to read - binary or too large - so the path is the only signal there is.
