@@ -1,10 +1,13 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import test from "node:test"
+import { fileURLToPath } from "node:url"
 
-import { EXEMPT, evaluate, gateScripts, runGate } from "./check-empty-gate-runs.mjs"
+import { EXEMPT, coverageFailures, discover, evaluate, gateScripts, resolveGate, runGate } from "./check-empty-gate-runs.mjs"
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 
 const WORKFLOW = `
       - run: node ./scripts/check-translation-parity.mjs
@@ -14,7 +17,11 @@ const WORKFLOW = `
 `
 
 test("every script a workflow invokes directly is a gate, and test files are not", () => {
-  assert.deepEqual(gateScripts([WORKFLOW]), ["scripts/check-translation-parity.mjs", "scripts/check-tsc-project-builds.mjs", "scripts/ci-tier.mjs"].sort())
+  assert.deepEqual(gateScripts([WORKFLOW]), [
+    "scripts/check-translation-parity.mjs",
+    "scripts/check-tsc-project-builds.mjs",
+    "scripts/ci-tier.mjs",
+  ].sort())
 })
 
 /** A throwaway script that does exactly what the defect does: succeeds having read nothing. */
@@ -26,16 +33,13 @@ function fixture(body) {
 }
 
 test("a gate that exits 0 from an empty tree is a failure, proven with a real process", () => {
-  const { dir, file } = fixture('console.log("0 finding(s)")\n')
+  const { dir } = fixture('console.log("0 finding(s)")\n')
   try {
-    const result = runGate(join(dir, ".."), `${dir.split("/").pop()}/gate.mjs`)
-    // runGate resolves against a root, so drive it the way main does
     const direct = runGate(dir, "gate.mjs")
     assert.equal(direct.status, 0)
     assert.deepEqual(evaluate(["gate.mjs"], [direct], {}), [
       "gate.mjs: exited 0 from a directory holding nothing (last line: 0 finding(s)) - a gate that inspects nothing must fail, not report green",
     ])
-    assert.equal(result.status, 0)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -46,7 +50,10 @@ test("a gate that fails, crashes or never finishes is accepted as loud", () => {
   const crashing = fixture('throw new Error("no such file")\n')
   try {
     const results = [runGate(failing.dir, "gate.mjs"), runGate(crashing.dir, "gate.mjs")]
-    assert.deepEqual(evaluate(["gate.mjs", "other.mjs"], [...results, { rel: "other.mjs", status: null, timedOut: true, tail: "" }], {}), [])
+    assert.deepEqual(
+      evaluate(["gate.mjs", "other.mjs"], [...results, { rel: "other.mjs", status: null, timedOut: true, tail: "" }], {}),
+      [],
+    )
   } finally {
     rmSync(failing.dir, { recursive: true, force: true })
     rmSync(crashing.dir, { recursive: true, force: true })
@@ -67,4 +74,58 @@ test("the exemptions shipped in the guard each carry a reason", () => {
   for (const [rel, reason] of Object.entries(EXEMPT)) {
     assert.ok(typeof reason === "string" && reason.trim().length >= 40, `${rel} has no reason worth the name`)
   }
+})
+
+test("the guard's own coverage fails on zero files, zero gates, a missing script and an ambiguous one", () => {
+  const empty = coverageFailures({ files: [], gates: [], missing: [] })
+  assert.equal(empty.length, 2)
+  assert.match(empty[0], /nothing was inspected: no file under/)
+  assert.match(empty[1], /nothing was inspected: no workflow or action invokes a script/)
+
+  const missing = coverageFailures({ files: ["a.yml"], gates: ["scripts/gone.mjs"], missing: ["scripts/gone.mjs"] })
+  assert.equal(missing.length, 1)
+  assert.match(missing[0], /no such script is in the tree/)
+
+  const ambiguous = coverageFailures({
+    files: ["a.yml"],
+    gates: ["scripts/dup.mjs"],
+    missing: [],
+    ambiguous: [{ rel: "scripts/dup.mjs", matches: ["apps/a/scripts/dup.mjs", "apps/b/scripts/dup.mjs"] }],
+  })
+  assert.equal(ambiguous.length, 1)
+  assert.match(ambiguous[0], /ambiguous/)
+})
+
+test("enumeration reads every file under workflows and actions, not only .yml, and follows a composite action", () => {
+  const root = mkdtempSync(join(tmpdir(), "gate-root-"))
+  try {
+    mkdirSync(join(root, ".github", "workflows"), { recursive: true })
+    mkdirSync(join(root, ".github", "actions", "setup", "nested"), { recursive: true })
+    mkdirSync(join(root, "apps", "web", "scripts"), { recursive: true })
+    mkdirSync(join(root, "scripts"), { recursive: true })
+    writeFileSync(join(root, ".github", "workflows", "a.yaml"), "- run: node ./scripts/from-yaml.mjs\n")
+    writeFileSync(join(root, ".github", "actions", "setup", "nested", "action.yml"), "- run: node ./scripts/from-action.mjs\n")
+    writeFileSync(join(root, "scripts", "from-yaml.mjs"), "process.exit(1)\n")
+    writeFileSync(join(root, "scripts", "from-action.mjs"), "process.exit(1)\n")
+    writeFileSync(join(root, "apps", "web", "scripts", "generate-routes.mjs"), "process.exit(0)\n")
+    writeFileSync(join(root, ".github", "workflows", "b.yml"), "- run: ( cd apps/web && node ./scripts/generate-routes.mjs )\n")
+
+    const found = discover(root)
+    assert.deepEqual(found.files, [".github/actions/setup/nested/action.yml", ".github/workflows/a.yaml", ".github/workflows/b.yml"])
+    assert.deepEqual(found.gates, ["apps/web/scripts/generate-routes.mjs", "scripts/from-action.mjs", "scripts/from-yaml.mjs"])
+    assert.deepEqual(found.missing, [])
+    assert.equal(resolveGate(root, "scripts/from-yaml.mjs").resolved, "scripts/from-yaml.mjs")
+    assert.equal(resolveGate(root, "scripts/generate-routes.mjs").resolved, "apps/web/scripts/generate-routes.mjs")
+    assert.equal(resolveGate(root, "scripts/nowhere.mjs").resolved, null)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("the real tree is enumerated completely and every gate in it is placed", () => {
+  const found = discover(ROOT)
+  assert.ok(found.files.length >= 10, `expected the workflow tree, read ${found.files.length} files`)
+  assert.ok(found.gates.length >= 15, `expected the gates, found ${found.gates.length}`)
+  assert.deepEqual(found.missing, [])
+  assert.deepEqual(found.ambiguous, [])
 })
