@@ -77,12 +77,42 @@ const CLASSES = [
     why: "how an amount is computed and stored decides what a customer is charged, to the minor unit",
     pathAloneIsEnough: false,
     textAloneIsEnough: true,
+    skipTestFiles: true,
     path: [],
     text: [
       /\b\w*Minor\b/,
       /\b\w*_minor\b/i,
       /\bcurrencyMinorUnitExponent\b/,
       /\bminorUnits?\b/i,
+    ],
+  },
+  {
+    id: "tax",
+    label: "tax",
+    // Added after watching #2118 (the platform admin's organization tax section) merge one class
+    // outside the rule while two seats recorded it out of habit. A tax rate decides what a customer
+    // is charged as surely as a plan price does, and a wrong rate is wrong quietly.
+    //
+    // The write paths matter more than the display ones: a tax code or rate being created, edited,
+    // signed off or activated is the change that moves money, while a component that only renders
+    // rates is the weaker half. The identifiers below name both, and the verb forms
+    // (`createTaxRate`, `taxRate.update`, `activateTaxCode`) are there so a service that changes a
+    // rate is caught even when its path says nothing about tax.
+    why: "a tax rate or code decides what a customer is charged, and a wrong one is wrong quietly",
+    pathAloneIsEnough: false,
+    textAloneIsEnough: true,
+    skipTestFiles: true,
+    path: [/(?:^|\/)(?:tax|taxes|tax-rate|tax-rates|tax-code|tax-codes)[^/]*(?:\/|$)/i],
+    text: [
+      /\btaxRate\b|\btax_rate\b|\btaxRateId\b|\btax_rate_id\b/,
+      /\btaxCode\b|\btax_code\b|\btaxCodeId\b|\btax_code_id\b/,
+      /\btaxAmount\b|\btax_amount\b|\btaxPercent\b|\btax_percent\b/,
+      /\btaxInclusive\b|\btaxExclusive\b|\btax_inclusive\b|\btax_exclusive\b/,
+      // The write verbs, so a rate changed in a service is caught and a rate merely listed is not
+      // the only thing this class can see.
+      /\b(?:create|update|edit|set|activate|deactivate|approve|signOff|publish)[A-Za-z]*Tax(?:Rate|Code|RateId|CodeId)\b/,
+      /\btax(?:Rate|Code)(?:Create|Update|Set|Activate|Deactivate|Approve|SignOff|Publish)\b/,
+      /\btaxRate\.(?:create|update|delete|activate|deactivate|approve)\b/,
     ],
   },
   {
@@ -154,14 +184,15 @@ function classifyChangedFiles(files) {
     // A corrected assertion is not a corrected computation. Test files keep every other class -
     // a migration is a migration wherever it is - but they never satisfy money-arithmetic on their
     // own, which is why the class is checked with this flag rather than being path-gated.
-    const isTestFile = /(?:^|\/)(?:__tests__|__mocks__)\//.test(filename) || /[._-](?:test|spec|int\.test)\./.test(filename)
+    const isTestFile =
+      /(?:^|\/)(?:__tests__|__mocks__)\//.test(filename) || /[._-](?:test|spec|int\.test)\./.test(filename)
     for (const klass of CLASSES) {
       if (found.has(klass.id)) continue
       const pathMatches = klass.path.some((re) => re.test(filename))
       const textMatches =
         hasPatch &&
         klass.text.some((re) => lines.some((line) => re.test(line))) &&
-        !(klass.id === "money-arithmetic" && isTestFile)
+        !(klass.skipTestFiles && isTestFile)
       let evidence = null
       if (textMatches && (klass.textAloneIsEnough || pathMatches)) {
         evidence = `${filename} (the change itself touches ${klass.label})`

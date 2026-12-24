@@ -1088,3 +1088,62 @@ test("a bare amount column is a money column, not only the _minor spellings", as
   assert.equal(out.conclusion, "failure")
   assert.match(out.text, /money columns/)
 })
+
+// --- tax is a class because #2118 got through without one --------------------------------
+//
+// #2118 (the platform admin's organization tax section) merged at c508f617 one class outside the
+// rule: a tax rate is neither a minor-unit identifier nor a schema column, so nothing caught it and
+// two seats recorded it out of habit rather than because the gate asked. These cases hold the new
+// class to both halves - the display path and the write path - and to the same test-file exemption
+// money arithmetic has.
+
+test("#2118's tax section is sensitive, which is why this class exists", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename:
+          "apps/platform-web/src/features/platform-tax-module/organization-tax-section.tsx",
+        patch: "+  const taxRate = input.taxRate",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a tax rate changed in a service is caught by the write verb, not only by a component", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/billing/rates.service.ts",
+        patch: "+  await repo.updateTaxRate(id, input.rate)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a tax test-only edit is not sensitive, same as money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/tax/tax-rate.test.ts",
+        patch: "+  expect(taxRate.percent).toBe(14)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("an ordinary head with no tax in it is still one record", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/web/src/components/button.tsx", patch: "+ red" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
