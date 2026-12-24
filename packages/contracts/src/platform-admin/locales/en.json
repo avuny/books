@@ -605,7 +605,7 @@
       "note": "Read only. Rates are entered and signed off in the organisation's own workspace; nothing here can change them.",
       "empty": "This organisation has no tax codes.",
       "loadFailed": "The tax codes could not be loaded.",
-      "rateCount": "{count} rate rows",
+      "rateCount": "{{count}} rate rows",
       "sourceRef": "Source reference",
       "noSource": "none recorded",
       "signOff": "Signed off",
@@ -624,9 +624,9 @@
         "ACTIVE": "Active",
         "INACTIVE": "Inactive"
       },
-      "onlyUnsigned": "Needs sign-off ({count})",
+      "onlyUnsigned": "Needs sign-off ({{count}})",
       "noneUnsigned": "Nothing is waiting for sign-off.",
-      "missing": "Missing: {items}",
+      "missing": "Missing: {{items}}",
       "missingSource": "source reference",
       "missingSigner": "signer",
       "missingRate": "any rate row"

@@ -30,7 +30,7 @@
       "note": "للعرض فقط. تُدخل الأسعار وتُعتمد في مساحة العمل الخاصة بالمنشأة، ولا يمكن تغييرها من هنا.",
       "empty": "لا توجد رموز ضريبة لهذه المنشأة.",
       "loadFailed": "تعذّر تحميل رموز الضريبة.",
-      "rateCount": "{count} صفوف أسعار",
+      "rateCount": "{{count}} صفوف أسعار",
       "sourceRef": "المرجع القانوني",
       "noSource": "غير مسجّل",
       "signOff": "الاعتماد",
@@ -49,9 +49,9 @@
         "ACTIVE": "ساري",
         "INACTIVE": "موقوف"
       },
-      "onlyUnsigned": "بحاجة إلى اعتماد ({count})",
+      "onlyUnsigned": "بحاجة إلى اعتماد ({{count}})",
       "noneUnsigned": "لا شيء بانتظار الاعتماد.",
-      "missing": "الناقص: {items}",
+      "missing": "الناقص: {{items}}",
       "missingSource": "المرجع القانوني",
       "missingSigner": "المعتمِد",
       "missingRate": "أي صف سعر"
