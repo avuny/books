@@ -142,7 +142,13 @@ const signInSupport = async (superCookie: string): Promise<string> => {
   return cookie
 }
 
-const tag = () => `${Date.now()}${Math.floor(Math.random() * 1000)}`
+let seq = 0
+/**
+ * Unique per call and short enough for the 12-character org code: a base-36 timestamp plus a
+ * counter. The earlier version sliced a 13-character tag to 12 and lost the random part, which
+ * collided across the tests in this file.
+ */
+const tag = () => `${Date.now().toString(36)}${(seq++).toString(36)}`
 const orgs: string[] = []
 
 const seedOrgWithTax = async () => {
@@ -152,7 +158,7 @@ const seedOrgWithTax = async () => {
   const [org] = await db
     .insert(organizations)
     .values({
-      code: `taxt${t}`.slice(0, 12),
+      code: `t${t}`.slice(0, 12),
       name: `Tax Test ${t}`,
       defaultCurrency: "EGP",
       timezone: "UTC",
