@@ -75,5 +75,8 @@
         "yearly": "سنوي"
       }
     }
+  },
+  "subscriptions": {
+    "entitlementOnly": "استحقاق فقط، بلا سجل اشتراك"
   }
 }
