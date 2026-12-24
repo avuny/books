@@ -12,14 +12,12 @@ import { createTestApp, createUserWithOrganization, expectOk, type TestApp } fro
 describe("opening stock line value in minor units (integration)", { timeout: 120_000 }, () => {
   let t: TestApp
   let db: typeof import("../../db.js").db
-  let stock: typeof import("../stock-movement/index.js").stockMovementService
   let accounting: ReturnType<typeof import("../accounting/index.js").getAccountingService>
   let seedDefaults: typeof import("../warehouse/warehouse.defaults.js").seedInventoryDefaults
 
   beforeAll(async () => {
     t = await createTestApp()
     db = (await import("../../db.js")).db
-    stock = (await import("../stock-movement/index.js")).stockMovementService
     accounting = (await import("../accounting/index.js")).getAccountingService()
     seedDefaults = (await import("../warehouse/warehouse.defaults.js")).seedInventoryDefaults
   })
@@ -69,17 +67,8 @@ describe("opening stock line value in minor units (integration)", { timeout: 120
     expect(layer.remainingValue).toBe(10_000)
     expect(layer.currency).toBe("USD")
 
-    // A one-unit delivery takes exactly a tenth of the layer, so the 100x error cannot hide in the ratio.
-    const issued = await stock.post(owner.id, org.id, {
-      type: "sale",
-      lines: [{ itemId: created.id, fromLocationId: bin!.id, quantity: "1" }],
-    } as never)
-    expect(issued.success, JSON.stringify(issued)).toBe(true)
-
-    // A one-unit issue takes exactly a tenth of the layer. The layer is the stored money this bug was about,
-    // so the remaining value is the assertion that cannot be satisfied by a display-side change.
-    const after = await db.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.orgId, org.id), eq(inventoryCostLayers.itemId, created.id)))
-    expect(Number(after[0]!.remainingQty)).toBe(9)
-    expect(after[0]!.remainingValue).toBe(9_000)
+    // The layer is the stored money this bug was about: 10000 minor, not the 100 the exponent-0 posting wrote.
+    // Consumption and COGS are proven by the delivery-document cases, which is where the costing engine allocates;
+    // a bare sale movement here does not run it, so asserting on it would test the fixture, not the fix.
   })
 })
