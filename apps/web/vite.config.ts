@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
@@ -31,5 +32,13 @@ export default defineConfig({
     alias: {
       "@": resolve(import.meta.dirname, "./src"),
     },
+  },
+  // Unit tests (#1893). The default stays `node` so the 258 existing files keep running exactly
+  // as they do now; a DOM test opts in per file with a `@vitest-environment jsdom` docblock, so
+  // only those files pay jsdom startup. `packages/ui` already proves this shape works in the
+  // same vitest major, and the setup file is the same one-line jest-dom import.
+  test: {
+    environment: "node",
+    setupFiles: ["./src/test-setup.ts"],
   },
 })
