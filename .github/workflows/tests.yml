@@ -1,13 +1,13 @@
-# The shapes this runs in, and they are deliberately different (#1605):
+# The shapes this runs in, and they are deliberately different (#1605, widened 2026-12-24):
 #   ready PR       the full matrix, which is what the review record and the merge gate rest on.
-#   draft PR       the affected tier only: unit and typecheck always, plus the expensive jobs the
-#                  diff can plausibly break (one module's integration files on one shard, the
-#                  platform job, or the schema job). Undrafting re-runs the head, so the head
-#                  that merges still carries the full matrix; a draft run is iteration evidence,
-#                  never merge evidence, and the gate does not evaluate a draft.
-#   push to dev    the affected tier from the push diff, no browser shards: the pull request
-#                  that just merged ran the full matrix on the same tree, and a fixed seven-job
-#                  smoke set repeating it only queues ahead of ready pull requests.
+#   draft PR       the same expensive set as a ready head without the browser shards: unit,
+#                  typecheck, schema drift, platform integration and the full integration matrix.
+#                  Undrafting re-runs the head, so the head that merges still carries the full
+#                  matrix; a draft run is iteration evidence, never merge evidence, and the gate
+#                  does not evaluate a draft. Only a documentation diff and a test-only diff drop
+#                  below that: a web change used to run no integration at all, so nothing in the
+#                  tier could catch a mismatch with the server it calls.
+#   push to dev    the same set from the push diff, no browser shards.
 #                  `nightly-dev.yml` runs the full matrix on dev once a day, which is the only
 #                  thing that catches two merges that are each fine and wrong together.
 #   push to main   the full matrix, because that is the release proof. Merge group and dispatch
