@@ -339,9 +339,12 @@ describe("organization creation consumes the new-organization defaults (integrat
   })
 
   it("lands a new organization on Pro with its 14-day trial, so a first sale is possible (#1919)", async () => {
-    // The ruling of 2026-12-22: a new organisation lands on Pro with a 14-day trial. It used to land
-    // on the plan flagged `isDefaultForNewOrgs` - Free - so with a configured trial length it started
-    // a trial of Free: sales off, no Sales mode, no first sale.
+    // A fleet default from #2012, not an owner ruling: a new organisation lands on Pro with a 14-day
+    // trial. The owner's direction, 8 Dec, is that the plan a trial is on and its length are
+    // configured in platform admin; this is the shipped default that setting resolves to when no
+    // admin has saved a row. It used to land on the plan flagged `isDefaultForNewOrgs` - Free - so
+    // with a configured trial length it started a trial of Free: sales off, no Sales mode, no first
+    // sale.
     await db.delete(platformSettings).where(eq(platformSettings.key, NEW_ORG_DEFAULTS_SETTING_KEY))
     const owner = await createUser(t.app)
     const org = await createOrganization(owner)

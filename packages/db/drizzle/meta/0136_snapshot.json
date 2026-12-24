@@ -1,5 +1,5 @@
 {
-  "id": "bbfc5f5f-fbc1-48a8-9b60-af9a055840fe",
+  "id": "e0d8d699-664f-4100-8464-66316aa88b85",
   "prevId": "742ce62b-6c23-4e2f-8712-7441923afd75",
   "version": "7",
   "dialect": "postgresql",
@@ -33510,6 +33510,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "label_translations": {
+          "name": "label_translations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
         "icon": {
           "name": "icon",
           "type": "text",
@@ -33821,6 +33828,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "label_translations": {
+          "name": "label_translations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         },
         "icon": {
           "name": "icon",
@@ -49752,263 +49766,6 @@
         "ck_warehouse_virtual_no_address": {
           "name": "ck_warehouse_virtual_no_address",
           "value": "\"warehouses\".\"type\" = 'physical'\n                or (\"warehouses\".\"address_line\" is null and \"warehouses\".\"city\" is null and \"warehouses\".\"region\" is null\n                    and \"warehouses\".\"postal_code\" is null and \"warehouses\".\"country_code\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.operational_branches": {
-      "name": "operational_branches",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "org_id": {
-          "name": "org_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'store'"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ACTIVE'"
-        },
-        "is_default": {
-          "name": "is_default",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "address_line": {
-          "name": "address_line",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "city": {
-          "name": "city",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "region": {
-          "name": "region",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "postal_code": {
-          "name": "postal_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "country_code": {
-          "name": "country_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contact_name": {
-          "name": "contact_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contact_phone": {
-          "name": "contact_phone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "contact_email": {
-          "name": "contact_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "ux_operational_branch_org_code": {
-          "name": "ux_operational_branch_org_code",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"code\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ux_operational_branch_org_default": {
-          "name": "ux_operational_branch_org_default",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"operational_branches\".\"is_default\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_operational_branch_org_status": {
-          "name": "ix_operational_branch_org_status",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ix_operational_branch_org_created": {
-          "name": "ix_operational_branch_org_created",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "operational_branches_org_id_organizations_id_fk": {
-          "name": "operational_branches_org_id_organizations_id_fk",
-          "tableFrom": "operational_branches",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "org_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "ux_operational_branch_org_id": {
-          "name": "ux_operational_branch_org_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "org_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "ck_operational_branch_code_len": {
-          "name": "ck_operational_branch_code_len",
-          "value": "char_length(\"operational_branches\".\"code\") BETWEEN 1 AND 32"
-        },
-        "ck_operational_branch_code_fmt": {
-          "name": "ck_operational_branch_code_fmt",
-          "value": "\"operational_branches\".\"code\" = upper(\"operational_branches\".\"code\") and position('/' in \"operational_branches\".\"code\") = 0"
-        },
-        "ck_operational_branch_name_len": {
-          "name": "ck_operational_branch_name_len",
-          "value": "char_length(\"operational_branches\".\"name\") BETWEEN 1 AND 120"
-        },
-        "ck_operational_branch_type": {
-          "name": "ck_operational_branch_type",
-          "value": "\"operational_branches\".\"type\" IN ('store', 'distribution_center', 'office', 'showroom', 'workshop', 'other')"
-        },
-        "ck_operational_branch_status": {
-          "name": "ck_operational_branch_status",
-          "value": "\"operational_branches\".\"status\" IN ('ACTIVE', 'INACTIVE')"
-        },
-        "ck_operational_branch_address_len": {
-          "name": "ck_operational_branch_address_len",
-          "value": "(\"operational_branches\".\"address_line\" is null or char_length(\"operational_branches\".\"address_line\") <= 200)\n                and (\"operational_branches\".\"city\" is null or char_length(\"operational_branches\".\"city\") <= 100)\n                and (\"operational_branches\".\"region\" is null or char_length(\"operational_branches\".\"region\") <= 100)\n                and (\"operational_branches\".\"postal_code\" is null or char_length(\"operational_branches\".\"postal_code\") <= 20)"
-        },
-        "ck_operational_branch_country_code": {
-          "name": "ck_operational_branch_country_code",
-          "value": "\"operational_branches\".\"country_code\" is null or char_length(\"operational_branches\".\"country_code\") = 2"
-        },
-        "ck_operational_branch_contact_len": {
-          "name": "ck_operational_branch_contact_len",
-          "value": "(\"operational_branches\".\"contact_name\" is null or char_length(\"operational_branches\".\"contact_name\") <= 120)\n                and (\"operational_branches\".\"contact_phone\" is null or char_length(\"operational_branches\".\"contact_phone\") <= 40)\n                and (\"operational_branches\".\"contact_email\" is null or char_length(\"operational_branches\".\"contact_email\") <= 200)"
         }
       },
       "isRLSEnabled": false
