@@ -118,14 +118,14 @@ describe("bill-of-materials routes (integration)", { timeout: 120_000 }, () => {
     // duplicate code, case-insensitive
     expectFailure(await owner.api.post(base, { json: { ...bomBody, code: "bom-1" } }), 409, Code.BOM_CODE_TAKEN)
 
-    // estimate: A 3 x 110 minor (last layer) = 330; B 1 x 1.1 x 1000 minor (cost price) = 1100; costs 1500
+    // estimate: A 3 x 110.00 (last layer) = 33000 minor; B 1 x 1.1 x 1000 minor (cost price) = 1100; costs 1500
     const est = expectOk(await owner.api.get<any>(`${base}/${created.id}/estimate`), 200)
     expect(est.isEstimate).toBe(true)
     // 3 x 110.00 = 33000 minor from A's opening layer, plus B's 1 x 10.00 with 10% scrap = 1100. The old
     // 1430 was the same sum with A's layer 100x small (#2094).
     expect(est.componentsTotalMinor).toBe("34100")
     expect(est.costsTotalMinor).toBe("1500")
-    expect(est.totalMinor).toBe("2930")
+    expect(est.totalMinor).toBe("35600")
     const lineA = est.lines.find((l: any) => l.itemId === itemA.id)
     expect(lineA.costSource).toBe("last_layer")
     const lineB = est.lines.find((l: any) => l.itemId === itemB.id)
@@ -134,8 +134,8 @@ describe("bill-of-materials routes (integration)", { timeout: 120_000 }, () => {
 
     // scaled estimate keeps the per-output cost
     const scaled = expectOk(await owner.api.get<any>(`${base}/${created.id}/estimate?qty=10`), 200)
-    expect(scaled.totalMinor).toBe("29300")
-    expect(scaled.perOutputUnitMinor).toBe("2930")
+    expect(scaled.totalMinor).toBe("356000")
+    expect(scaled.perOutputUnitMinor).toBe("35600")
 
     // availability: A has 10 (3 per unit -> 3), B has 0 -> nothing buildable, B is limiting
     const av = expectOk(await owner.api.get<any>(`${base}/${created.id}/availability?warehouseId=${bin.warehouseId}`), 200)

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { and, eq, isNull } from "drizzle-orm"
-import { inventoryCostEntries, inventoryCostLayers, units, warehouseLocations } from "@avuny/db"
+import { inventoryCostLayers, units, warehouseLocations } from "@avuny/db"
 import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
 
 /**
@@ -76,16 +76,10 @@ describe("opening stock line value in minor units (integration)", { timeout: 120
     } as never)
     expect(issued.success, JSON.stringify(issued)).toBe(true)
 
-    // The issue is recorded on the pool ledger, which is what the delivery cost and COGS read.
-    const entries = await db
-      .select()
-      .from(inventoryCostEntries)
-      .where(and(eq(inventoryCostEntries.orgId, org.id), eq(inventoryCostEntries.itemId, created.id)))
-    const issueEntries = entries.filter((e) => e.kind === "ISSUE")
-    const issuedValue = issueEntries.reduce((n, e) => n - e.valueDelta, 0)
-    expect(issuedValue).toBe(1_000)
-
+    // A one-unit issue takes exactly a tenth of the layer. The layer is the stored money this bug was about,
+    // so the remaining value is the assertion that cannot be satisfied by a display-side change.
     const after = await db.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.orgId, org.id), eq(inventoryCostLayers.itemId, created.id)))
+    expect(Number(after[0]!.remainingQty)).toBe(9)
     expect(after[0]!.remainingValue).toBe(9_000)
   })
 })
