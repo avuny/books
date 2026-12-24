@@ -194,6 +194,11 @@ jobs:
       # for weeks (#1471, fixed in #1509), with a comment above it naming the finding. So this is a
       # guard rather than a convention. Pure node, reads source only, about 300 ms.
       - run: node ./scripts/check-test-assertions.mjs
+      # A gate that inspects nothing must not report green (#2119). Every script a workflow invokes
+      # is run from an empty directory and must fail loudly, or be exempt with its reason written
+      # beside it in the script. This is the step, not only the test in the list below: a guard that
+      # nothing invokes reads as coverage while proving nothing, which is what #2114 was rejected for.
+      - run: node ./scripts/check-empty-gate-runs.mjs
 
       # No new fixed App Mode list consumer (#625 slice 4, criterion 6). The registry is
       # derivation/seed input and, in named places, a labelled fallback or recorded

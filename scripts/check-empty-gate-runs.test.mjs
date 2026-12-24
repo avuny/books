@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import test from "node:test"
@@ -189,4 +189,16 @@ test("the real tree is enumerated completely, every gate is placed, and every me
   assert.deepEqual(found.missing, [])
   assert.deepEqual(found.ambiguous, [])
   assert.deepEqual(coverageFailures(found), [], "every unaccounted mention must be declared in UNPARSED")
+})
+
+test("the guard is a workflow step, not only an entry in the node --test list", () => {
+  // A guard cannot fail on its own absence: if nothing invokes it, it never runs. This test does run,
+  // inside the node --test list, so the assertion lives here - the day somebody deletes the step,
+  // this fails and says so.
+  const testsYaml = readFileSync(join(ROOT, ".github", "workflows", "tests.yml"), "utf8")
+  assert.match(
+    testsYaml,
+    /^\s*-\s*run: node \.\/scripts\/check-empty-gate-runs\.mjs$/m,
+    "tests.yml must run node ./scripts/check-empty-gate-runs.mjs as a step; a guard in the test list only is inert",
+  )
 })

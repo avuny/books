@@ -48,6 +48,8 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const WORKFLOW_DIRS = [".github/workflows", ".github/actions"]
 const TIMEOUT_MS = 20000
+/** This guard is a gate in its own workflow, and it is the one gate that cannot be probed this way. */
+const SELF = "scripts/check-empty-gate-runs.mjs"
 const MIN_REASON = 40
 
 /**
@@ -346,8 +348,13 @@ function main() {
   const { files, gates, missing, ambiguous, unaccounted } = discover(ROOT)
   // Exempt scripts are not run: their exit code is not what the rule is about, and one of them
   // reads stdin, so running it would only spend the timeout.
-  const results = gates.filter((rel) => !(rel in EXEMPT) && !missing.includes(rel)).map((rel) => runGate(ROOT, rel))
-  const failures = [...coverageFailures({ files, gates, missing, ambiguous, unaccounted }), ...evaluate(gates, results, EXEMPT)]
+  // The guard is not run against itself: it resolves the repository from its own path, so a run from
+  // an empty directory would inspect the real tree and then run every gate again, one level deeper.
+  // Its own coverage is asserted by its test file and by the wiring assertion there, which is the only
+  // place a self-check can live - a guard that is not invoked never runs.
+  const measured = gates.filter((rel) => rel !== SELF)
+  const results = measured.filter((rel) => !(rel in EXEMPT) && !missing.includes(rel)).map((rel) => runGate(ROOT, rel))
+  const failures = [...coverageFailures({ files, gates, missing, ambiguous, unaccounted }), ...evaluate(measured, results, EXEMPT)]
   for (const result of results) {
     const state = result.timedOut ? "loud" : result.status === 0 ? "GREEN" : "loud"
     console.log(`  ${state.padEnd(5)} ${result.rel}${result.timedOut ? " (did not finish; loud)" : ` (exit ${result.status})`}`)
