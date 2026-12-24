@@ -14,7 +14,7 @@ Record each answer at the top of `docs/modules/SAAS-OVERVIEW.md` as a Decisions 
 
 | # | Decision | Options | Recommendation | Unblocks |
 |---|----------|---------|----------------|----------|
-| D1 | Database driver for real transactions | (a) `@neondatabase/serverless` over WebSocket (`drizzle-orm/neon-serverless`); (b) postgres.js via Cloudflare Hyperdrive | **(a)** — smallest change, one driver for prod and the existing local test proxy | Phase 2, Phase 3 schema, the main plan's Phase 6.4 locking |
+| D1 | Database driver for real transactions | (a) `@neondatabase/serverless` over WebSocket (`drizzle-orm/neon-serverless`); (b) postgres.js via Cloudflare Hyperdrive | **Open. This repository records no answer, and two readings of it are in circulation.** One holds that on 2026-11-26 17:23 EET he said to test the driver in production and revert if it fails, keeping the same connection string, with Hyperdrive offered as an option. Another holds that on 2026-11-27 14:44 EET he chose (b), postgres.js via Cloudflare Hyperdrive. Both are attributed to team memory; neither is quotable from here, so neither is written down as his answer. This row recommended (a) until 24 Dec 2026, and that recommendation was never his answer either, so Phase 2 must not be run from it. **What `dev` @ `6da1e2b5` does**: plain queries on `drizzle-orm/neon-http`, `db.transaction` replaced by a short-lived Neon WebSocket pool per call, and no Hyperdrive binding in either wrangler config. Question and the two ways to close it: #1585 | Phase 2 (blocked on #1585), Phase 3 schema, the main plan's Phase 6.4 locking |
 | D2 | Money representation | Confirm repo rule: `money()` bigint minor units + `currency()` char(3) in schema; minor-unit **strings** in DTOs | Confirm — the specs' `numeric(12,2)` is the outlier, `_helpers.ts:57` and accounting already use minor units | All Phase 1 spec edits |
 | D3 | Immediate-cancellation compensation | (a) Account credit (never expires); (b) Partial Stripe refund | **(a)** — no refund fees, matches the existing "credits never expire" rule | Task 1.8 |
 | D4 | Per-plan audit-log retention | (a) Visibility window (read filter); (b) Deletion job | **(a)** — activity-log is deliberately append-only; deleting audit history is a compliance hazard in an ERP | Task 1.19 |
@@ -22,6 +22,8 @@ Record each answer at the top of `docs/modules/SAAS-OVERVIEW.md` as a Decisions 
 | D6 | Billing currency & Egypt | (a) USD-only via Stripe at launch, MENA processor (Paymob/Fawry) on the roadmap; (b) local processing now | **(a)** — but verify Stripe Tax support for Egypt's 14% VAT before charging Egyptian cards; many Egyptian cards block or surcharge USD | Go-to-market, not Phase 1 code |
 | D7 | Enterprise "custom" plans | (a) Exclude from self-serve v1; (b) build admin grant flow now | **(a)** — state it in the specs; an admin grant flow can reuse the existing admin module post-launch | Task 1.17 |
 | D8 | Plan versioning | (a) v1 rule: "changes apply at renewal"; (b) full plan versions (`plans.version`, `subscriptions.plan_version_id`) | **(a)** — versioning columns are real schema work for a promise no v1 customer will exercise | Task 1.7, Phase 3 |
+
+> **D1 is open; Phase 2 is not unblocked.** No answer to D1 is recorded in this repository, and the two readings of it that circulate (26 Nov: test in production and revert if it fails; 27 Nov: choose Hyperdrive) are both attributed to team memory that is not quotable from here. What `dev` does today is a per-transaction Neon WebSocket pool: real rollback, but a shape nobody says he chose. The question, and the choice between implementing the binding and recording the current shape as the decision, is his, recorded on #1585. Two things hold under either reading, and they are why this correction matters more than the attribution: the document must not keep instructing the Neon WebSocket switch, because no reading has him choosing it, and Phase 2 must not read as unblocked while the code does something else. Nothing in Phase 2 runs until the question is settled.
 
 ---
 
@@ -134,12 +136,13 @@ Independent edits; batch them per file. All paths under `docs/modules/`.
 
 ## Phase 2 — Real database transactions (code)
 
-Depends on D1.
+Depends on D1, which is open. Phase 2 stays blocked until #1585 is settled.
 
-### 2.1 Switch the db client to a transaction-capable driver
-- **File**: `packages/db/src/client.ts`
-- **Change** (recommended option): import `drizzle` from `drizzle-orm/neon-serverless`, construct with the WebSocket client from `@neondatabase/serverless`, and **delete the `db.transaction` override** (the sequential fallback, lines ~50-58). Keep `LOCAL_NEON_PROXY_HOST` handling; the local neon proxy speaks WebSocket too.
-- **Done when**: a test that writes two rows inside `db.transaction` and throws rolls back **both** rows; `pnpm --filter @avuny/db build` passes.
+### 2.1 Switch the db client to the recorded driver (blocked on #1585)
+- **Status**: blocked. No answer to D1 is recorded in this repository: the two readings that circulate are 26 Nov (test the driver in production, revert if it fails, keep the connection string, Hyperdrive as an option) and 27 Nov (choose Hyperdrive with postgres.js), both attributed to team memory that is not quotable from here. `dev` @ `6da1e2b5` does not implement Hyperdrive: plain queries run on `drizzle-orm/neon-http`, and `db.transaction` is replaced by `createPoolTransactionRunner`, a short-lived Neon WebSocket `Pool` per call (BEGIN / COMMIT / ROLLBACK on one connection, then closed). Rollback works today; the shape is not one anybody says he chose.
+- **Files**: `packages/db/src/client.ts`, and a Hyperdrive binding in `apps/server/wrangler.jsonc` (neither config has one today).
+- **Change**: do not write this from the earlier recommendation, and do not write it from either reading of the answer. This task used to instruct switching to `drizzle-orm/neon-serverless` and deleting the override, which is option (a), and nobody says that is what he chose. The ways to close the gap - add the Hyperdrive binding with postgres.js and delete the per-transaction pool, keep the current shape and record it as the decision, or test the current driver in production and revert if it fails - are his call, recorded on #1585.
+- **Done when**: #1585 is settled and this task is rewritten to match the answer; then a test that writes two rows inside `db.transaction` and throws rolls back **both** rows, and `pnpm --filter @avuny/db build` passes.
 
 ### 2.2 Verify advisory locks hold inside transactions
 - **Files**: `apps/server/src/api/modules/organization/organization.repository.ts` (`lockOwner`, line ~101), plus the `pg_advisory_xact_lock` users in item, role, organization-user, accounting, unit-collection repositories
