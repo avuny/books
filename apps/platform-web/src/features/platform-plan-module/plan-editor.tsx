@@ -45,6 +45,13 @@ import {
 } from "./plan-draft"
 import { PlanMarketing } from "./plan-marketing"
 import { PlanMatrix } from "./plan-matrix"
+import { PlanPrices } from "./plan-prices"
+import {
+  diffPrices,
+  hasPriceChanges,
+  toPriceMap,
+  type PriceMap,
+} from "./plan-prices"
 
 type PlanEditorProps = { planId: string; onBack: () => void }
 
@@ -82,7 +89,19 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
   const [edited, setEdited] = useState<EntryMap | null>(null)
   const current = edited ?? saved
   const change = diffEntries(saved, current)
-  const dirty = edited !== null && hasChanges(change)
+
+  // Prices ride the same draft as the entitlements (#2095), so a price and a switch publish once.
+  const savedPrices: PriceMap = useMemo(
+    () => toPriceMap(plan?.draftPrices ?? plan?.publishedPrices),
+    [plan]
+  )
+  const [editedPrices, setEditedPrices] = useState<PriceMap | null>(null)
+  const currentPrices = editedPrices ?? savedPrices
+  const priceChange = diffPrices(savedPrices, currentPrices)
+
+  const dirty =
+    (edited !== null && hasChanges(change)) ||
+    (editedPrices !== null && hasPriceChanges(priceChange))
 
   const [reason, setReason] = useState("")
   const [message, setMessage] = useState<string | null>(null)
@@ -102,6 +121,7 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
       }),
     ])
     setEdited(null)
+    setEditedPrices(null)
   }
 
   const run = async (action: () => Promise<string | null>) => {
@@ -116,7 +136,10 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
 
   const onSave = () =>
     run(async () => {
-      await saveDraft.mutateAsync({ planId, data: change })
+      await saveDraft.mutateAsync({
+        planId,
+        data: { ...change, ...priceChange },
+      })
       await refresh()
       setIssues([])
       return t("plans.editor.saved")
@@ -124,7 +147,11 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
 
   const onValidate = () =>
     run(async () => {
-      if (dirty) await saveDraft.mutateAsync({ planId, data: change })
+      if (dirty)
+        await saveDraft.mutateAsync({
+          planId,
+          data: { ...change, ...priceChange },
+        })
       const res = await validate.mutateAsync({ planId })
       await refresh()
       setIssues(res.data.issues.map((i) => i.message))
@@ -133,7 +160,11 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
 
   const onPublish = () =>
     run(async () => {
-      if (dirty) await saveDraft.mutateAsync({ planId, data: change })
+      if (dirty)
+        await saveDraft.mutateAsync({
+          planId,
+          data: { ...change, ...priceChange },
+        })
       const res = await publish.mutateAsync({
         planId,
         data: {
@@ -253,6 +284,27 @@ export function PlanEditor({ planId, onBack }: PlanEditorProps) {
       />
 
       <PlanMarketing planId={planId} canEdit={canEdit && !busy} />
+
+      <PlanPrices
+        value={currentPrices}
+        onChange={setEditedPrices}
+        disabled={!canEdit || busy}
+        copy={{
+          title: t("plans.editor.prices.title"),
+          help: t("plans.editor.prices.help"),
+          empty: t("plans.editor.prices.empty"),
+          currency: t("plans.editor.prices.currency"),
+          interval: t("plans.editor.prices.interval"),
+          amount: t("plans.editor.prices.amount"),
+          amountHelp: t("plans.editor.prices.amountHelp"),
+          add: t("plans.editor.prices.add"),
+          remove: t("plans.editor.prices.remove"),
+          invalidAmount: t("plans.editor.prices.invalidAmount"),
+          duplicate: t("plans.editor.prices.duplicate"),
+          monthly: t("plans.editor.prices.monthly"),
+          yearly: t("plans.editor.prices.yearly"),
+        }}
+      />
 
       {plan.hasDraft && !dirty && impact && (
         <div className="space-y-2 rounded-md border border-border p-3">
