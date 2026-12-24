@@ -15,6 +15,7 @@
  *   pnpm check:imports                    # modules changed against origin/dev, plus the working tree
  *   pnpm check:imports -- src/a.ts src/b.ts
  *   pnpm check:imports --strict           # a module that cannot be resolved counts as a failure
+ *   pnpm check:imports --base origin/main # compare against another ref
  *
  * Exit codes: 0 when every module imports, 1 when one throws.
  *
@@ -30,12 +31,15 @@ import process from "node:process"
 
 const SERVER_ROOT = path.resolve(import.meta.dirname, "..")
 const STRICT = process.argv.includes("--strict")
-const argv = process.argv.slice(2).filter((a) => !a.startsWith("--"))
+const baseArg = process.argv.indexOf("--base")
+const BASE = baseArg === -1 ? "origin/dev" : (process.argv[baseArg + 1] ?? "origin/dev")
+const argv = process.argv
+  .slice(2)
+  .filter((a, i, all) => !a.startsWith("--") && all[i - 1] !== "--base")
 
 /** Modules changed against the base branch, plus anything uncommitted. */
 function changedModules(): string[] {
-  const base = process.env.IMPORT_CHECK_BASE ?? "origin/dev"
-  const out = spawnSync("git", ["diff", "--name-only", "--diff-filter=ACMR", base], {
+  const out = spawnSync("git", ["diff", "--name-only", "--diff-filter=ACMR", BASE], {
     cwd: SERVER_ROOT,
     encoding: "utf8",
   })
