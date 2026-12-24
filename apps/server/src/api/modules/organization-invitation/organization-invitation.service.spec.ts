@@ -13,6 +13,9 @@ function invitation(overrides: Partial<OrganizationInvitation> = {}): Organizati
     orgId: "org-1",
     identifier: "sara@example.com",
     roleId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    // The fingerprint this role had when the invitation was created (#706). The fake below returns the
+    // same value, so the default path is "role unchanged since the grant".
+    roleFingerprint: "fp-role-admin",
     inviteeUserId: null,
     tokenHash: "hash-of-token",
     status: "pending",
@@ -110,6 +113,8 @@ function setup() {
       })
     ),
     assignRole: vi.fn(async () => {}),
+    canGrantRoles: vi.fn(async () => ok({ data: null, msg: "Role grant allowed" })),
+    roleStatementsFingerprint: vi.fn(async () => "fp-role-admin"),
   }
 
   const permissions = { check: vi.fn(async () => true) }
@@ -201,6 +206,33 @@ describe("organizationInvitationService", () => {
         success: false,
         error: "ORGANIZATION_INVITATION_ROLE_NOT_FOUND",
       })
+    })
+
+    it("refuses a role the inviter could not assign through the roles route (#706)", async () => {
+      t.roleService.canGrantRoles.mockResolvedValueOnce(
+        fail({
+          error: "ROLE_ESCALATION_NOT_ALLOWED",
+          msg: "You can only assign roles whose permissions you already have",
+        }) as any
+      )
+      const res = await t.service.create("u-owner", "org-1", input)
+      expect(res).toMatchObject({
+        success: false,
+        error: "ORGANIZATION_INVITATION_FORBIDDEN",
+      })
+      expect(t.repository.insert).not.toHaveBeenCalled()
+    })
+
+    it("stores the role fingerprint the invitation was issued against (#706)", async () => {
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce("fp-at-creation")
+      await t.service.create("u-owner", "org-1", input)
+      expect(t.repository.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roleId: input.roleId,
+          roleFingerprint: "fp-at-creation",
+        }),
+        expect.anything()
+      )
     })
 
     it("rejects people who are already active members", async () => {
@@ -371,6 +403,7 @@ describe("organizationInvitationService", () => {
         expect.objectContaining({ acceptedOrgUserId: "m-new", inviteeUserId: "u-sara" }),
         expect.anything()
       )
+
       expect(t.repository.revokeOtherPending).toHaveBeenCalledWith(
         "org-1",
         "inv-1",
@@ -378,6 +411,48 @@ describe("organizationInvitationService", () => {
         NOW,
         expect.anything()
       )
+    })
+
+    it("accepts the membership without the role when the role's permissions changed since the invitation (#706)", async () => {
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce("fp-after-edit")
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.roleService.assignRole).not.toHaveBeenCalled()
+      expect(t.activityLog.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "organization_invitation.accepted",
+          metadata: {
+            roleWithheld: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            roleWithheldReason:
+              "the role's permissions changed after the invitation was created",
+          },
+        })
+      )
+    })
+
+    it("accepts the membership without the role when the role no longer exists (#706)", async () => {
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce(null)
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.roleService.assignRole).not.toHaveBeenCalled()
+      expect(t.activityLog.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: {
+            roleWithheld: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            roleWithheldReason: "the role no longer exists in this organization",
+          },
+        })
+      )
+    })
+
+    it("grants the role when the invitation carries no fingerprint, because absence of data is not a mismatch (#706)", async () => {
+      t.repository.findByTokenHash.mockResolvedValue(
+        invitation({ roleFingerprint: null })
+      )
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce("fp-whatever-now")
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.roleService.assignRole).toHaveBeenCalled()
     })
   })
 

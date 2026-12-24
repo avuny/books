@@ -20,6 +20,7 @@ import {
   type OptionListResponse,
   roleOptionCursorSchema,
 } from "@avuny/contracts"
+import { createHash } from "node:crypto"
 import { decodeCursor, fail, ok, toCursorPage, type Result } from "@avuny/utils"
 import { logger } from "@avuny/logger"
 import { RoleErrorCode, type RoleErrorCode as Code } from "./role.errors.js"
@@ -68,6 +69,22 @@ const MSG = {
 
 const keyOf = (s: { effect: string; resource: string; action: string; resourceId: string }) =>
   `${s.effect}|${s.resource}|${s.action}|${s.resourceId}`
+
+/**
+ * A stable fingerprint of a role's permission statements (#706).
+ *
+ * It exists for one question: does this role still mean what it meant when a grant was issued?
+ * The inviter's authority is judged when an invitation is created and honored when it is accepted,
+ * so the only thing that can have changed underneath the grant is the role itself. Sorted keys make
+ * the hash independent of statement order and of row ids, so a re-seed that rewrites the same policy
+ * fingerprints the same and a real change never does.
+ */
+const fingerprintOf = (
+  statements: readonly { effect: string; resource: string; action: string; resourceId: string }[]
+): string =>
+  createHash("sha256")
+    .update([...statements].map(keyOf).sort().join("\n"))
+    .digest("hex")
 const dedupe = <T extends { effect: string; resource: string; action: string; resourceId: string }>(
   list: readonly T[]
 ): T[] => [...new Map(list.map((s) => [keyOf(s), s])).values()]
@@ -128,6 +145,57 @@ export function createRoleService(deps: RoleServiceDeps) {
       return []
     }
     return [...new Set([...catalogModeIds(catalog.entries), ...catalog.retiredModeIds])]
+  }
+
+  type Actor = Awaited<ReturnType<typeof resolver.resolve>>
+  type TxArg = Parameters<typeof repo.listStatementsForRoles>[1]
+
+  /**
+   * The one role-grant policy (#706). Every path that gives somebody a role asks this and nothing
+   * else decides whether a role may be granted: the roles route through `setMemberRoles`, invitation
+   * creation before the mail goes out, and any future path that assigns a role.
+   *
+   * It keeps the invariants the staff-auth audit lists: only the owner bypasses the checks; a role can
+   * only be held by an active `managed` member; a non-owner cannot change their own roles; and a
+   * non-owner can only add roles whose allow-statements they already hold (`grantsAll`, so an explicit
+   * DENY in their own grants is respected).
+   *
+   * `subject` is the member being granted to, when there is one. Invitation creation has no member
+   * yet, so it passes the inviter as actor and no subject: the question there is only "may this person
+   * hand out this role at all", and the answer is the one the roles route would give.
+   */
+  async function grantViolation(params: {
+    orgId: string
+    actorId: string
+    addRoleIds: readonly string[]
+    subject?: { userId: string | null; type: string; isActive: boolean }
+    actor?: Actor
+    tx?: TxArg
+  }): Promise<Failure | null> {
+    const { orgId, actorId, addRoleIds, subject, tx } = params
+    if (subject && (subject.type !== "managed" || !subject.isActive))
+      return failure(
+        Err.ROLE_MEMBER_NOT_ASSIGNABLE,
+        "Roles can only be assigned to active managed members"
+      )
+    if (!addRoleIds.length) return null
+    const actor = params.actor ?? (await resolver.resolve(orgId, actorId))
+    if (actor.kind === "owner") return null
+    if (subject && subject.userId === actorId)
+      return failure(
+        Err.ROLE_ESCALATION_NOT_ALLOWED,
+        "You can only assign roles whose permissions you already have"
+      )
+    const statementsByRole = await repo.listStatementsForRoles(addRoleIds, tx)
+    const escalates = addRoleIds.some(
+      (id) => !grantsAll(actor, statementsByRole.get(id) ?? [])
+    )
+    if (escalates)
+      return failure(
+        Err.ROLE_ESCALATION_NOT_ALLOWED,
+        "You can only assign roles whose permissions you already have"
+      )
+    return null
   }
 
   return {
@@ -440,12 +508,6 @@ export function createRoleService(deps: RoleServiceDeps) {
         await repo.lockOrgRoles(orgId, tx)
         const member = await repo.findMember(orgId, memberId, tx)
         if (!member) return failure(Err.ROLE_MEMBER_NOT_FOUND, MSG.memberNotFound)
-        if (member.type !== "managed" || !member.isActive)
-          return failure(
-            Err.ROLE_MEMBER_NOT_ASSIGNABLE,
-            "Roles can only be assigned to active managed members"
-          )
-
         const found = await repo.findVisibleByIds(orgId, roleIds, tx)
         if (found.length !== roleIds.length)
           return failure(Err.ROLE_NOT_FOUND, MSG.notFound)
@@ -454,20 +516,19 @@ export function createRoleService(deps: RoleServiceDeps) {
         const have = new Set(currentRoles.map((r) => r.id))
         const add = roleIds.filter((id) => !have.has(id))
         const remove = [...have].filter((id) => !roleIds.includes(id))
-        if (!add.length && !remove.length) return { member, roles: currentRoles, add, remove }
 
-        if (actor.kind !== "owner") {
-          const selfChange = member.userId === actorId
-          const statementsByRole = await repo.listStatementsForRoles(add, tx)
-          const escalates = add.some(
-            (id) => !grantsAll(actor, statementsByRole.get(id) ?? [])
-          )
-          if (selfChange || escalates)
-            return failure(
-              Err.ROLE_ESCALATION_NOT_ALLOWED,
-              "You can only assign roles whose permissions you already have"
-            )
-        }
+        // The shared policy (#706): member assignability, self-change and escalation in one place.
+        const violation = await grantViolation({
+          orgId,
+          actorId,
+          addRoleIds: add,
+          subject: member,
+          actor,
+          tx,
+        })
+        if (violation) return violation
+
+        if (!add.length && !remove.length) return { member, roles: currentRoles, add, remove }
 
         await repo.applyMemberRoles(
           { orgId, orgUserId: member.id, add, remove, assignedByUserId: actorId },
@@ -511,6 +572,35 @@ export function createRoleService(deps: RoleServiceDeps) {
         },
         msg: "Permissions retrieved successfully",
       })
+    },
+
+    /**
+     * Whether this actor may grant these roles in this organization (#706).
+     *
+     * Invitation creation asks this before any mail goes out, and the roles route asks the same
+     * question through `setMemberRoles`. Authority is judged where the grant is issued.
+     */
+    async canGrantRoles(
+      orgId: string,
+      actorId: string,
+      roleIds: readonly string[]
+    ): Promise<Result<null, Code>> {
+      const violation = await grantViolation({ orgId, actorId, addRoleIds: roleIds })
+      return violation ? toFail(violation) : ok({ data: null, msg: "Role grant allowed" })
+    },
+
+    /**
+     * A fingerprint of the role's statements, or null when the role is not visible in this
+     * organization any more. Stored when a grant is issued so a later application can tell whether
+     * the role still means what it meant (#706).
+     */
+    async roleStatementsFingerprint(
+      orgId: string,
+      roleId: string
+    ): Promise<string | null> {
+      const role = await repo.findVisibleById(orgId, roleId)
+      if (!role) return null
+      return fingerprintOf(await repo.listStatements(roleId))
     },
 
     async assignRole(params: {
