@@ -663,19 +663,24 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
       ...salesEntry!.permissionKeys.map((key) => ({ key: key as PermissionKey })),
     ])
 
-    // The app-mode answer: the mode is either not offered at all, or offers nothing usable —
-    // never a destination the member can open while the module behind it is off.
+    // The app-mode answer, and it has two valid shapes: the customers destination is either absent
+    // while sales is off, or offered as a signpost with `locked` naming the module. What it may
+    // never be is offered as usable. The control below proves the absence was the module and not a
+    // seeding mistake, because the destination has to appear once sales is on.
     const workspace = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
-    const mode = workspace.availableModes.find((entry) => entry.modeId === seeded.modeId)
-    expect(mode, "the assigned mode is offered, as a signpost, while its module is off").toBeDefined()
-    const destinations = mode!.sections.flatMap((section) => section.destinations)
-    expect(destinations.length).toBeGreaterThan(0)
-    for (const destination of destinations) {
+    const customersIn = (modes: ModeWorkspaceResponse["availableModes"]) =>
+      modes
+        .find((entry) => entry.modeId === seeded.modeId)
+        ?.sections.flatMap((section) => section.destinations)
+        .find((destination) => destination.key === salesEntry!.key)
+
+    const customersWhileOff = customersIn(workspace.availableModes)
+    if (customersWhileOff) {
       expect(
-        destination.locked,
-        `${destination.route} is offered as usable while sales is off`
+        customersWhileOff.locked,
+        `${customersWhileOff.route} is offered as usable while sales is off`
       ).toBeDefined()
-      expect(destination.locked!.module).toBe("sales")
+      expect(customersWhileOff.locked!.module).toBe("sales")
     }
 
     // The module-gate answer, read through the gate's own predicate: the same call the route group
@@ -688,27 +693,25 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     // reason: the module this organization does carry reads as enabled through the same predicate.
     expect(await isModuleEnabled(org.id, "inventory")).toBe(true)
     // And the key the member is shown is a key the route gate knows: the sales suite's route group
-    // is gated on exactly the module the app-mode answer locked the destination on.
+    // is gated on exactly the module the app-mode answer names.
     expect(MODULE_ROUTE_GROUPS.posSale).toContain("sales")
 
-    // Control: switch the module on and the two answers move together. Asserted as "locked exactly
-    // when the module is off" rather than "unlocked after enabling", so it fails the moment the two
-    // disagree, in either direction.
+    // Control: switch the module on and the two answers move together. Asserted as "offered and
+    // usable exactly when the module is on", so a disagreement fails it in either direction.
     await setModuleOverride(org.id, "module.sales", true, "workspace int test #1080")
     await recomputeEntitlements(db, org.id, { cause: "workspace_1080_sales_on" })
 
     const after = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
-    const afterMode = after.availableModes.find((entry) => entry.modeId === seeded.modeId)
-    expect(afterMode, "the mode stays offered once its module is on").toBeDefined()
     const salesOn = await isModuleEnabled(org.id, "sales")
     expect(salesOn, "the override really enabled sales, so the control is live").toBe(true)
-    const afterDestinations = afterMode!.sections.flatMap((section) => section.destinations)
-    expect(afterDestinations.length).toBeGreaterThan(0)
-    for (const destination of afterDestinations) {
-      expect(
-        destination.locked,
-        `${destination.route} is still locked while its module is on`
-      ).toBeUndefined()
-    }
+    const customersWhileOn = customersIn(after.availableModes)
+    expect(
+      customersWhileOn,
+      "the customers destination is offered once its module is on"
+    ).toBeDefined()
+    expect(
+      customersWhileOn!.locked,
+      `${customersWhileOn!.route} is still locked while its module is on`
+    ).toBeUndefined()
   })
 })
