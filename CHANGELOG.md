@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- Invitation seat-limit race (#2144): creating or accepting an organization invitation now counts seats and writes under the per-organization advisory lock in one transaction, so parallel invitation creates/accepts can no longer push an organization past its plan's user limit. Accepting still succeeds at 1 active member + the invitation being accepted = 2/2.
+
 - Sales-return credit-note link (#967): a credit note created from a posted sales return now persists `salesReturnId` (validated: return exists, is posted, same customer as the invoice; a draft can be linked/unlinked on update), so the existing R27 guard actually blocks reversing the return while a live credit note exists instead of always answering false. The DTO carries the link; new refusal codes in English/Arabic.
 - Modules screen wording for a lapsed organization (#1995): Settings → Modules no longer tells an organization whose trial (or paid plan) has ended that every module is "Not included in your plan" — the free-plan sentence, false for modules it had and contradicting the trial-ended banner. The module list response now carries `planEnded` (`trial`/`plan`/null, live subscription wins, same rule as the billing overview), and the screen's intro and locked hint name the ending and say the data stays readable, in English and Arabic. A genuinely free organization keeps the existing wording.
 

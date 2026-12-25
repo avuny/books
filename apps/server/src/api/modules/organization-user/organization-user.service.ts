@@ -11,7 +11,7 @@ import {
   type PermissionKey,
 } from "@avuny/contracts"
 import { fail, ok, type Result } from "@avuny/utils"
-import type { OrganizationUser } from "@avuny/db"
+import type { OrganizationUser, Tx } from "@avuny/db"
 
 import {
   OrganizationUserErrorCode,
@@ -401,9 +401,20 @@ export function createOrganizationUserService(
 
     async findMember(
       orgId: string,
-      userId: string
+      userId: string,
+      tx?: Tx
     ): Promise<OrganizationUser | null> {
-      return repo.findByOrgAndUser(orgId, userId)
+      return repo.findByOrgAndUser(orgId, userId, tx)
+    },
+
+    /**
+     * Takes the per-organization membership advisory lock inside the caller's
+     * transaction (#2144). Invitation create/accept hold it across their seat
+     * count and write so parallel requests cannot both pass the limit check.
+     * Always take it first inside the transaction (see repository).
+     */
+    async lockOrgMembership(orgId: string, tx: Tx): Promise<void> {
+      return repo.lockOrgMembership(orgId, tx)
     },
 
     async findMemberById(
@@ -415,19 +426,23 @@ export function createOrganizationUserService(
 
     async countActive(
       orgId: string,
-      type: "owner" | "managed" | "portal"
+      type: "owner" | "managed" | "portal",
+      tx?: Tx
     ): Promise<number> {
-      return repo.countActiveByType(orgId, type)
+      return repo.countActiveByType(orgId, type, tx)
     },
 
-    async addMember(params: {
-      orgId: string
-      userId: string
-      type?: "managed" | "portal"
-      username?: string
-    }): Promise<Result<OrganizationUser, Code>> {
+    async addMember(
+      params: {
+        orgId: string
+        userId: string
+        type?: "managed" | "portal"
+        username?: string
+      },
+      tx?: Tx
+    ): Promise<Result<OrganizationUser, Code>> {
       const type = params.type ?? "managed"
-      const existing = await repo.findByOrgAndUser(params.orgId, params.userId)
+      const existing = await repo.findByOrgAndUser(params.orgId, params.userId, tx)
       if (existing) {
         if (existing.isActive) {
           return fail({
@@ -438,7 +453,8 @@ export function createOrganizationUserService(
         const reactivated = await repo.reactivate(
           params.orgId,
           existing.id,
-          params.username ?? existing.username
+          params.username ?? existing.username,
+          tx
         )
         if (!reactivated.ok) {
           return fail({
@@ -453,13 +469,16 @@ export function createOrganizationUserService(
       }
 
       const username = params.username ?? `user_${params.userId.slice(0, 8)}`
-      const inserted = await repo.insert({
-        orgId: params.orgId,
-        userId: params.userId,
-        type,
-        username,
-        isActive: true,
-      })
+      const inserted = await repo.insert(
+        {
+          orgId: params.orgId,
+          userId: params.userId,
+          type,
+          username,
+          isActive: true,
+        },
+        tx
+      )
 
       if (!inserted.ok) {
         if (inserted.reason === "username_taken") {
