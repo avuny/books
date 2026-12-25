@@ -16,7 +16,8 @@
     "ORGANIZATION_USER_POS_PIN_ORG_THROTTLED": "محاولات فاشلة كثيرة لرمز PIN لنقطة البيع في هذه المؤسسة. يُرجى المحاولة لاحقًا.",
     "ORGANIZATION_USER_POS_PIN_INACTIVE_MEMBER": "لا يمكن للعضويات غير النشطة أو الحسابات الموقوفة استخدام رمز PIN لنقطة البيع.",
     "ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED": "لا يمكن لعضويات البوابة تسجيل رمز PIN لنقطة البيع.",
-    "ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED": "تم تعيين رمز PIN لنقطة البيع بمفتاح أمان مختلف، ويجب أن يعيد المسؤول تعيينه."
+    "ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED": "تم تعيين رمز PIN لنقطة البيع بمفتاح أمان مختلف، ويجب أن يعيد المسؤول تعيينه.",
+    "ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED": "تم تعيين رمز PIN لنقطة البيع بمعلمات أمان قديمة، ويجب أن يعيد المسؤول تعيينه."
   },
   "labels": {
     "owner": "المالك",

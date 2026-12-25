@@ -170,6 +170,9 @@ describe("billing by gateway (integration)", () => {
       type: "payment_succeeded",
       paymentRef: pay!.providerRef,
       occurredAt: new Date().toISOString(),
+      // What the gateway collected. Without it the event is refused, which is the point of #2138.
+      amountMinor: 90_000,
+      currency: "EGP",
     }
     expect(await webhook(ev)).toEqual([
       { duplicate: false, outcome: "applied" },

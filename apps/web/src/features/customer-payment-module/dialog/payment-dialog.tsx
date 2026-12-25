@@ -24,7 +24,8 @@ type Props = {
   orgId: string
   invoice: {
     id: string
-    number: string
+    /** Null only before the invoice is issued (#2145); these dialogs open on a posted invoice, so it is set here. */
+    number: string | null
     partyId: string
     currency: string
     outstandingAmount: string
@@ -79,7 +80,7 @@ export function InvoicePaymentDialog({ orgId, invoice, onClose }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t("ui.dialog.title", { number: invoice.number })}
+            {t("ui.dialog.title", { number: invoice.number ?? "" })}
           </DialogTitle>
           <DialogDescription>
             {error ??

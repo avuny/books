@@ -1,13 +1,13 @@
-# The shapes this runs in, and they are deliberately different (#1605):
+# The shapes this runs in, and they are deliberately different (#1605, widened 2026-12-24):
 #   ready PR       the full matrix, which is what the review record and the merge gate rest on.
-#   draft PR       the affected tier only: unit and typecheck always, plus the expensive jobs the
-#                  diff can plausibly break (one module's integration files on one shard, the
-#                  platform job, or the schema job). Undrafting re-runs the head, so the head
-#                  that merges still carries the full matrix; a draft run is iteration evidence,
-#                  never merge evidence, and the gate does not evaluate a draft.
-#   push to dev    the affected tier from the push diff, no browser shards: the pull request
-#                  that just merged ran the full matrix on the same tree, and a fixed seven-job
-#                  smoke set repeating it only queues ahead of ready pull requests.
+#   draft PR       the same expensive set as a ready head without the browser shards: unit,
+#                  typecheck, schema drift, platform integration and the full integration matrix.
+#                  Undrafting re-runs the head, so the head that merges still carries the full
+#                  matrix; a draft run is iteration evidence, never merge evidence, and the gate
+#                  does not evaluate a draft. Only a documentation diff and a test-only diff drop
+#                  below that: a web change used to run no integration at all, so nothing in the
+#                  tier could catch a mismatch with the server it calls.
+#   push to dev    the same set from the push diff, no browser shards.
 #                  `nightly-dev.yml` runs the full matrix on dev once a day, which is the only
 #                  thing that catches two merges that are each fine and wrong together.
 #   push to main   the full matrix, because that is the release proof. Merge group and dispatch
@@ -194,6 +194,11 @@ jobs:
       # for weeks (#1471, fixed in #1509), with a comment above it naming the finding. So this is a
       # guard rather than a convention. Pure node, reads source only, about 300 ms.
       - run: node ./scripts/check-test-assertions.mjs
+      # A gate that inspects nothing must not report green (#2119). Every script a workflow invokes
+      # is run from an empty directory and must fail loudly, or be exempt with its reason written
+      # beside it in the script. This is the step, not only the test in the list below: a guard that
+      # nothing invokes reads as coverage while proving nothing, which is what #2114 was rejected for.
+      - run: node ./scripts/check-empty-gate-runs.mjs
 
       # No new fixed App Mode list consumer (#625 slice 4, criterion 6). The registry is
       # derivation/seed input and, in named places, a labelled fallback or recorded
@@ -209,6 +214,13 @@ jobs:
       # baseline only shrinks: a recorded gap passes at or below its number and fails if it grows.
       # Pure node, reads the locale JSON only, about 100 ms.
       - run: node ./scripts/check-translation-parity.mjs
+
+      # A project-reference tsconfig shell cannot be checked with a bare `tsc --noEmit`: the root
+      # config owns no source file, so the command reads an empty list, checks nothing and exits 0.
+      # apps/platform-web and apps/web are both shells; a local "clean" that way preceded the CI
+      # type error on #2098. This fails any script in such a package that invokes tsc without -b.
+      # Pure node, reads package.json and tsconfig.json only.
+      - run: node ./scripts/check-tsc-project-builds.mjs
 
       # No new per-language columns (#1932). Khaled froze the *_ar/*_en pattern on
       # 2026-12-20 in favour of a scalable translations pattern; this fails if a schema
@@ -398,7 +410,7 @@ jobs:
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
       # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
       # above runs the guard on the real tree, and this proves the guard still fails a lost write.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -563,6 +575,9 @@ jobs:
             fi
           else
             files=$(node scripts/int-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
+            # The affected tier above may legitimately have nothing left to run and says so; the
+            # full matrix may not. Vitest with no file arguments runs every integration file (#2129).
+            printf '%s\n' $files | node scripts/check-shard-files.mjs --shard "integration ${{ matrix.shard }}/4"
           fi
           echo "Shard ${{ matrix.shard }} ($INTEGRATION_MODE): $(echo "$files" | wc -w) test files"
           pnpm --filter @avuny/books-server exec vitest run --project integration $files \
@@ -661,6 +676,12 @@ jobs:
               case ",$INTEGRATION_FILES," in *",$file,"*) kept=$(printf '%s\n%s' "$kept" "$file") ;; esac
             done <<< "$files"
             files="$kept"
+          fi
+          if [ "$INTEGRATION_MODE" != "subset" ]; then
+            # The full matrix is the evidence run: an exclusive list that came back empty means the
+            # plan table lost them, not that there was nothing to do. The affected tier above keeps
+            # its documented empty case (#2129).
+            printf '%s\n' $files | node scripts/check-shard-files.mjs --shard "integration exclusive"
           fi
           if [ -z "$(echo "$files" | tr -d ' ')" ]; then
             echo "No exclusive files to run here."
@@ -887,6 +908,9 @@ jobs:
         run: |
           files=$(node scripts/e2e-shard-plan.mjs --files ${{ matrix.shard }} | tr '\n' ' ')
           echo "Shard ${{ matrix.shard }}: $(echo "$files" | wc -w) spec files"
+          # An empty list is not "run everything", it is a shard that would report green having run
+          # work it was not given: Playwright treats no arguments as no filter (#2129).
+          printf '%s\n' $files | node scripts/check-shard-files.mjs --shard "e2e ${{ matrix.shard }}/12"
           pnpm --filter @avuny/books-web exec playwright test $files --project=chromium --reporter=html,json
           # The org-defaults project runs afterwards, alone (#1736). Those specs set the
           # platform-wide new-organization defaults row, so nothing else may be creating

@@ -57,7 +57,7 @@ function setup() {
       deletedAt: null,
     })),
     insert: vi.fn(),
-    findInOrg: vi.fn(),
+    findInOrg: vi.fn(async () => invitation()),
     findByTokenHash: vi.fn(),
     findForInvitee: vi.fn(),
     findPreviewByTokenHash: vi.fn(),
@@ -92,6 +92,9 @@ function setup() {
     findMember: vi.fn(async (_o: string, _u: string): Promise<OrganizationUser | null> => inviter),
     findMemberById: vi.fn(async (_o: string, _m: string): Promise<OrganizationUser | null> => inviter),
     countActive: vi.fn(async () => 0),
+    lockOrgMembership: vi.fn<(orgId: string, tx?: unknown) => Promise<void>>(
+      async () => {}
+    ),
     addMember: vi.fn(async (v: { orgId: string; userId: string; username?: string }) =>
       ok({
         data: {
@@ -112,7 +115,7 @@ function setup() {
         data: { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", name: "Admin" },
       })
     ),
-    assignRole: vi.fn(async () => {}),
+    assignRole: vi.fn(async () => ok({ data: null, msg: "Role assigned" })),
     canGrantRoles: vi.fn(
       async (): Promise<{ success: boolean; error?: string; msg?: string }> =>
         ok({ data: null, msg: "Role grant allowed" })
@@ -266,6 +269,32 @@ describe("organizationInvitationService", () => {
       expect(t.repository.insert).not.toHaveBeenCalled()
     })
 
+    it("takes the per-org membership lock before counting seats or inserting (#2144)", async () => {
+      t.limits.getMax.mockResolvedValue(3)
+      const res = await t.service.create("u-owner", "org-1", input)
+      expect(res).toMatchObject({ success: true })
+      const lockOrder =
+        t.organizationUserService.lockOrgMembership.mock.invocationCallOrder[0]!
+      expect(lockOrder).toBeLessThan(
+        t.organizationUserService.countActive.mock.invocationCallOrder[0]!
+      )
+      expect(lockOrder).toBeLessThan(
+        t.repository.countPending.mock.invocationCallOrder[0]!
+      )
+      expect(lockOrder).toBeLessThan(
+        t.repository.insert.mock.invocationCallOrder[0]!
+      )
+      // Counts and insert run on the transaction the lock was taken in.
+      const tx = t.organizationUserService.lockOrgMembership.mock.calls[0]![1]
+      expect(t.organizationUserService.countActive).toHaveBeenCalledWith(
+        "org-1",
+        "managed",
+        tx
+      )
+      expect(t.repository.countPending).toHaveBeenCalledWith("org-1", NOW, tx)
+      expect(t.repository.insert).toHaveBeenCalledWith(expect.anything(), tx)
+    })
+
     it("maps the pending-unique index to ALREADY_PENDING", async () => {
       t.repository.insert.mockResolvedValue({ ok: false, reason: "already_pending" })
       const res = await t.service.create("u-owner", "org-1", input)
@@ -386,6 +415,42 @@ describe("organizationInvitationService", () => {
       })
     })
 
+    it("accepts at 1 active + this invite = 2/2, counting under the lock (#2144)", async () => {
+      t.limits.getMax.mockResolvedValue(2)
+      t.organizationUserService.countActive.mockResolvedValue(1)
+      // This invite plus another are pending; pending must not count here.
+      t.repository.countPending.mockResolvedValue(2)
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      const lockOrder =
+        t.organizationUserService.lockOrgMembership.mock.invocationCallOrder[0]!
+      expect(lockOrder).toBeLessThan(
+        t.organizationUserService.countActive.mock.invocationCallOrder[0]!
+      )
+      expect(lockOrder).toBeLessThan(
+        t.organizationUserService.addMember.mock.invocationCallOrder[0]!
+      )
+      const tx = t.organizationUserService.lockOrgMembership.mock.calls[0]![1]
+      expect(t.organizationUserService.countActive).toHaveBeenCalledWith(
+        "org-1",
+        "managed",
+        tx
+      )
+      expect(t.repository.countPending).not.toHaveBeenCalled()
+    })
+
+    it("refuses when the invitation stopped being pending under the lock (#2144)", async () => {
+      t.repository.findInOrg.mockResolvedValue(
+        invitation({ status: "accepted" })
+      )
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({
+        success: false,
+        error: "ORGANIZATION_INVITATION_NOT_PENDING",
+      })
+      expect(t.organizationUserService.addMember).not.toHaveBeenCalled()
+    })
+
     it("creates the membership, marks the invite accepted, and revokes sibling invites", async () => {
       const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
       expect(res).toMatchObject({ success: true })
@@ -394,7 +459,8 @@ describe("organizationInvitationService", () => {
           orgId: "org-1",
           userId: "u-sara",
           type: "managed",
-        })
+        }),
+        expect.anything()
       )
       expect(t.roleService.assignRole).toHaveBeenCalledWith(
         expect.objectContaining({

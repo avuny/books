@@ -171,7 +171,9 @@ async function listArchiveFiles(
       .select({ id: salesInvoices.id, number: salesInvoices.number })
       .from(salesInvoices)
       .where(eq(salesInvoices.orgId, orgId)))
-      put("sales_invoice", r.id, r.number)
+      // A draft holds no number until it is issued (#2145). An unlabelled target is named by its id
+      // in `document` below, so a draft's attachments keep a folder without inventing a number.
+      if (r.number) put("sales_invoice", r.id, r.number)
   if (kept.some((r) => r.targetType === "vendor_bill"))
     for (const r of await deps.db
       .select({ id: vendorBills.id, number: vendorBills.number })

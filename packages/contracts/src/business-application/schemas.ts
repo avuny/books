@@ -13,6 +13,11 @@ export const BusinessApplicationSectionSchema = z.object({
   key: z.string(),
   labelEn: z.string(),
   labelAr: z.string(),
+  /**
+   * Stored label translation map (#2073), read map-first with the legacy
+   * `label_ar` column as fallback for `labelAr` through the switch.
+   */
+  labelTranslations: TranslationMapSchema.optional(),
   icon: z.string().nullable(),
   sortOrder: z.number().int(),
   moduleKeys: z.array(z.string()),
@@ -25,6 +30,8 @@ export const BusinessApplicationModeSchema = z.object({
   key: z.string(),
   labelEn: z.string(),
   labelAr: z.string(),
+  /** Stored label translation map (#2073); see the section schema. */
+  labelTranslations: TranslationMapSchema.optional(),
   icon: z.string().nullable(),
   sortOrder: z.number().int(),
   sections: z.array(BusinessApplicationSectionSchema),

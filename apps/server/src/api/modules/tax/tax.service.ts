@@ -506,6 +506,17 @@ export function createTaxService(deps: TaxServiceDeps) {
     return done(true)
   }
 
+  /**
+   * A region on a tax rule is unusable until a jurisdiction source is wired (#1904): the classifier compares it
+   * with a value the document supplies, and nothing supplies one, so a rule carrying a region refuses every sale
+   * whose lines would have matched it - at the till, not at configuration. Blank counts as absent, because that
+   * is what an empty form field sends and an empty string is not a region the engine can match either.
+   */
+  function regionValue(value: string | null | undefined): string | null {
+    const trimmed = (value ?? "").trim()
+    return trimmed === "" ? null : trimmed
+  }
+
   async function createRule(
     actorId: string,
     orgId: string,
@@ -523,6 +534,8 @@ export function createTaxService(deps: TaxServiceDeps) {
     }
   ): Promise<Result<TaxRule, Code>> {
     if (!(await can(actorId, orgId, "create:tax-rule"))) return forbidden()
+    // #1904: refused where the setting is made, so it cannot become a checkout that fails at the till.
+    if (regionValue(input.region) !== null) return failWith(Err.TAX_REGION_NOT_USABLE)
     const hasCode = !!input.resultTaxCodeId
     const hasGroup = !!input.resultTaxGroupId
     if (hasCode === hasGroup) return failWith(Err.TAX_RULE_INVALID)
@@ -544,7 +557,7 @@ export function createTaxService(deps: TaxServiceDeps) {
       effectiveTo: input.effectiveTo ?? null,
       direction: input.direction ?? null,
       documentType: input.documentType ?? null,
-      region: input.region ?? null,
+      region: regionValue(input.region),
       itemClassId: input.itemClassId ?? null,
       partyClassId: input.partyClassId ?? null,
       resultTaxCodeId: input.resultTaxCodeId ?? null,
@@ -596,6 +609,14 @@ export function createTaxService(deps: TaxServiceDeps) {
     if (!(await can(actorId, orgId, "update:tax-rule"))) return forbidden()
     const before = (await repo.listRules(orgId)).find((r) => r.id === ruleId) ?? null
     if (!before) return failWith(Err.TAX_RULE_NOT_FOUND)
+    // #1904: a region already on a rule can be cleared - that is the cure for a rule configured before this
+    // guard existed - but it cannot be set or changed while no jurisdiction source is wired. Echoing the
+    // stored value is not a change, so editing another field of such a rule still saves.
+    if ("region" in patch) {
+      const nextRegion = regionValue(patch.region)
+      if (nextRegion !== null && nextRegion !== (before.region ?? null)) return failWith(Err.TAX_REGION_NOT_USABLE)
+      patch = { ...patch, region: nextRegion }
+    }
     const next = { ...before, ...patch }
     const hasCode = !!next.resultTaxCodeId
     const hasGroup = !!next.resultTaxGroupId

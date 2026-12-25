@@ -38,6 +38,17 @@ export const SCREENS: CaptureScreen[] = [
     // mounts and would photograph a skeleton (review on #1055).
     ready: "h1",
   },
+  // #218 gap 3: the dashboard with data in it. `dashboard` above is the fresh organization a new
+  // customer meets first, which is the right picture for the empty state and proves nothing about
+  // a populated one. PROGRESS.md recorded populated coverage for English/light desktop and
+  // Arabic/dark phone (#394) and posted sales/purchase/aging cards in English/light desktop (#396)
+  // - representative, not the full grid. This entry shoots the populated dashboard at every
+  // combination, which is what closes that gap rather than widening it by one more pair.
+  {
+    slug: "dashboard-populated",
+    path: ({ orgId }) => `/organization/${orgId}`,
+    ready: "h1",
+  },
 
   // The mode workspace screen (P5 #736): the application an organization is assigned, rendered as
   // a mode with its sections and destinations. #1075 asked for the populated layout rather than
@@ -314,7 +325,14 @@ export const LOCALE_PROBE_COMBOS: Combo[] = [
  * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
  */
 export const GROUP_SCREENS = {
-  shell: ["dashboard", "items", "workspace", "route-no-mode", "sales-invoices"],
+  shell: [
+    "dashboard",
+    "dashboard-populated",
+    "items",
+    "workspace",
+    "route-no-mode",
+    "sales-invoices",
+  ],
   settings: ["modules", "features", "application", "billing"],
   masterData: [
     "units",

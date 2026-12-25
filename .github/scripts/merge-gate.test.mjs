@@ -939,3 +939,358 @@ test("the policy ref is the pull request's base branch, never the default branch
   // ...and asks the API where it does not, which is the comment and review paths.
   assert.match(yaml, /gh api "repos\/\$\{\{ github\.repository \}\}\/pulls\/\$\{PR\}" --jq \.base\.ref/)
 })
+
+// --- sensitive classes need two records (#2109) -------------------------------------------
+//
+// The owner ruled on 2026-12-24 that pricing and plan edits are sensitive alongside payments,
+// entitlements, money columns and migrations. These cases hold the gate to that: one record is
+// enough for an ordinary head, two are not enough to skip for a sensitive one, and the failure
+// names the class and the file that matched so the presser learns it from the row.
+
+const secondRecord = (login = "avuny-agent-007[bot]", n = "007") => ({
+  user: { login },
+  body: `**Bot-${n} review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
+  created_at: "2026-12-08T09:05:00Z",
+})
+
+const PRICE_FILE = [
+  {
+    filename: "apps/platform-web/src/features/plans/plans.tsx",
+    patch: "+  const priceMinor = 4999\n-  const priceMinor = 3999",
+  },
+]
+
+test("an ordinary head still needs only one record", async () => {
+  const out = await run(pull(), { comments: [record()] })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+test("a pricing change with one record fails, and says which class and file", async () => {
+  const out = await run(pull(), { comments: [record()], files: PRICE_FILE })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /needs \*\*two\*\* review records/)
+  assert.match(out.text, /pricing and plan edits/)
+  assert.match(out.text, /plans\.tsx/)
+})
+
+test("a pricing change with two records from different Apps passes", async () => {
+  const out = await run(pull(), { comments: [record(), secondRecord()], files: PRICE_FILE })
+  assert.equal(out.conclusion, "success")
+  assert.match(
+    out.text,
+    /sensitive class of change \([^)]*pricing and plan edits[^)]*\): 2 records required/
+  )
+})
+
+test("a migration with one record fails even though its path says nothing about money", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "packages/db/drizzle/0138_operational_branches.sql" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /migrations/)
+  assert.match(out.text, /0138_operational_branches\.sql/)
+})
+
+test("a money column is classified from the change, not from the directory", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "packages/db/src/schema/catalog/items.ts",
+        patch: '+  priceMinor: integer("price_minor"),',
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money columns/)
+})
+
+test("a payment path is classified by where it lives", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/server/src/api/modules/payment-gateway/stripe.ts", patch: "+ x" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /payments/)
+})
+
+test("a docs-only head that mentions a price is not sensitive", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "docs/PRICING.md", patch: "+ the price is 5 per seat" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+test("a sensitive head with no record at all reports the class, not the generic message", async () => {
+  const out = await run(pull(), { comments: [], files: PRICE_FILE })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /has 0/)
+  assert.match(out.text, /pricing and plan edits/)
+})
+
+test("a change to the gate's own policy is sensitive", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: ".github/scripts/merge-gate.cjs", patch: "+ // rule" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /gate and CI policy/)
+})
+
+test("a change to the classifier itself is sensitive, because it is a change to the gate", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: ".github/scripts/sensitive-change-classes.cjs", patch: "+ // class" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /gate and CI policy/)
+})
+
+test("#2096's shape - minor units in server code - is sensitive with no schema path", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/item/item-opening-stock.rules.ts",
+        patch:
+          "+  const minor = Math.round(qty * price * 10 ** currencyMinorUnitExponent(currency))",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money arithmetic/)
+})
+
+test("a test-only assertion edit is not money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/item/item-opening-stock-value.int.test.ts",
+        patch: "+  expect(stored.remainingValueMinor).toBe(9000)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a bare amount column is a money column, not only the _minor spellings", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      { filename: "packages/db/src/schema/catalog/charges.ts", patch: '+  amount: integer("amount"),' },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money columns/)
+})
+
+// --- tax is a class because #2118 got through without one --------------------------------
+//
+// #2118 (the platform admin's organization tax section) merged at c508f617 one class outside the
+// rule: a tax rate is neither a minor-unit identifier nor a schema column, so nothing caught it and
+// two seats recorded it out of habit rather than because the gate asked. These cases hold the new
+// class to both halves - the display path and the write path - and to the same test-file exemption
+// money arithmetic has.
+
+// The regression case is #2118's real file list, not a line that resembles it. The first version of
+// this class passed a synthetic `+ const taxRate = input.taxRate` and still classified the real PR as
+// insensitive, because its path segment is `platform-tax-module` and its identifiers are compounds
+// (`usePlatformListTaxCodes`). These are the six files from `GET /pulls/2118/files` with the lines
+// the diff actually added, trimmed to a few per file.
+const TAX_2118_FILES = [
+  {
+    filename: "apps/platform-web/src/features/platform-organization-module/organization-detail.tsx",
+    patch: '+import { OrganizationTaxSection } from "../platform-tax-module"\n+      <OrganizationTaxSection orgId={orgId} />',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/index.ts",
+    patch: '+export { OrganizationTaxSection } from "./organization-tax-section"',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/organization-tax-section.test.tsx",
+    patch:
+      '+// The organisation tax section (#1266, slice S1).\n+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/organization-tax-section.tsx",
+    patch:
+      '+import { usePlatformListTaxCodes, usePlatformListTaxRates } from "@/api"\n+import { useCurrentAdmin } from "../platform-auth-module"',
+  },
+  {
+    filename: "packages/contracts/src/platform-admin/locales/ar.json",
+    patch: '+    "tax": {\n+      "title": "رموز الضريبة وأسعارها",',
+  },
+  {
+    filename: "packages/contracts/src/platform-admin/locales/en.json",
+    patch: '+      "title": "Tax codes and rates",\n+      "rateCount": "{count} rate rows",',
+  },
+]
+
+test("#2118's real file list is sensitive, which is why this class exists", async () => {
+  const out = await run(pull(), { comments: [record()], files: TAX_2118_FILES })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("the #2118 tax test file alone is not sensitive, same as money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [TAX_2118_FILES[2]],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a tax path with no patch is sensitive on the path alone", async () => {
+  // #2118's segment is `platform-tax-module`, which does not start with "tax": the first path rule
+  // required that, so the whole PR matched nothing.
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename:
+          "apps/platform-web/src/features/platform-tax-module/organization-tax-section.tsx",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a taxonomy file is not a tax change", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/web/src/taxonomy/labels.ts", patch: "+const label = category.name" }],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("the compound and constant shapes #2118 contained are caught outside a tax path", async () => {
+  for (const patch of [
+    '+import { usePlatformListTaxCodes, usePlatformListTaxRates } from "@/api"',
+    '+const TAX_READ_PERMISSION = "read:platform-tax"',
+    "+  const label = defaultTaxRate",
+    "+  organizations.tax.title",
+  ]) {
+    const out = await run(pull(), {
+      comments: [record()],
+      files: [{ filename: "apps/web/src/components/rates-table.tsx", patch }],
+    })
+    assert.equal(out.conclusion, "failure", `not caught: ${patch}`)
+    assert.match(out.text, /\btax\b/)
+  }
+})
+
+test("retiring a rate moves money too, so delete and remove are write verbs", async () => {
+  for (const patch of [
+    "+  await repo.deleteTaxRate(id)",
+    "+  await repo.deleteTaxCode(id)",
+    "+  await repo.removeTaxRate(id)",
+  ]) {
+    const out = await run(pull(), {
+      comments: [record()],
+      files: [{ filename: "apps/server/src/api/modules/billing/rates.service.ts", patch }],
+    })
+    assert.equal(out.conclusion, "failure", `not caught: ${patch}`)
+  }
+})
+
+test("a tax rate changed in a service is caught by the write verb, not only by a component", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/billing/rates.service.ts",
+        patch: "+  await repo.updateTaxRate(id, input.rate)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a tax test-only edit is not sensitive, same as money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/party/party.test.ts",
+        patch: "+  expect(taxRate.percent).toBe(14)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("an ordinary head with no tax in it is still one record", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/web/src/components/button.tsx", patch: "+ red" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+// --- a record's sha is a prefix, not a spelling test (#2126) ------------------------------
+//
+// #2120's second record named the full 40-character head. The gate wanted exactly eight and
+// discarded it without a word, so a gate-and-CI policy head read "may merge" on one record while
+// two reviewers had approved it. A longer sha is a more precise answer, and the only thing worth
+// refusing is a prefix that could mean another commit.
+
+const fullSha = (over = {}) => ({
+  user: { login: "avuny-agent-003[bot]" },
+  body: `**Bot-003 review, #999 at head \`${HEAD}\`.**\n\nReview: approved`,
+  created_at: "2026-12-08T09:00:00Z",
+  html_url: "https://github.com/avuny/books/pull/999#issuecomment-1",
+  ...over,
+})
+
+test("a record naming the whole head sha counts, instead of being discarded for its length", async () => {
+  const out = await run(pull(), { comments: [fullSha()] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-003\[bot\]/)
+})
+
+test("a record naming a seven-character prefix counts", async () => {
+  const out = await run(pull(), { comments: [fullSha({ body: `**Bot-003 review, #999 at head \`${HEAD.slice(0, 7)}\`.**\n\nReview: approved` })] })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a prefix that could name another commit on the pull request is refused, and says which", async () => {
+  const out = await run(pull(), {
+    comments: [fullSha({ body: `**Bot-003 review, #999 at head \`${HEAD.slice(0, 7)}\`.**\n\nReview: approved` })],
+    commits: [
+      botCommit({ sha: HEAD }),
+      botCommit({ sha: `${HEAD.slice(0, 7)}ffeeddccbbaa99887766` }),
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /ambiguous/)
+})
+
+test("a record naming another head is not counted, and the gate names it rather than dropping it", async () => {
+  const out = await run(pull(), {
+    comments: [fullSha({ body: "**Bot-003 review, #999 at head `deadbeef`.**\n\nReview: approved" })],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /did not count/)
+  assert.match(out.text, /https:\/\/github\.com\/avuny\/books\/pull\/999#issuecomment-1/)
+  assert.match(out.text, /which is not this head/)
+})
+
+test("a sensitive head with one short-sha record and one full-sha record has its two", async () => {
+  const out = await run(pull(), {
+    comments: [
+      record(),
+      fullSha({ user: { login: "avuny-agent-004[bot]" } }),
+    ],
+    files: [{ filename: ".github/workflows/tests.yml", patch: "+  pull_request:" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /2 records required/)
+})

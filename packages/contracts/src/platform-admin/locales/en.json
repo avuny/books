@@ -382,7 +382,22 @@
         "saveFirst": "Save the draft to see its impact."
       },
       "applyNow": "Apply now to everyone, including removals",
-      "applyNowHelp": "Takes things away from current subscribers immediately. Needs a reason."
+      "applyNowHelp": "Takes things away from current subscribers immediately. Needs a reason.",
+      "prices": {
+        "title": "Prices",
+        "help": "One row per currency and interval. A plan with no price cannot be bought, and the tenant's billing page shows it as unavailable in that currency.",
+        "empty": "No price yet. Add one below.",
+        "currency": "Currency",
+        "interval": "Interval",
+        "amount": "Amount",
+        "amountHelp": "Type the price the customer pays, in the currency above: 29.00, not 2900.",
+        "add": "Add price",
+        "remove": "Remove",
+        "invalidAmount": "Enter an amount with at most two decimals, for example 29.00.",
+        "duplicate": "That currency and interval already has a price.",
+        "monthly": "Monthly",
+        "yearly": "Yearly"
+      }
     },
     "history": {
       "title": "History",
@@ -584,6 +599,37 @@
       "loadFailed": "The app type section could not be loaded.",
       "retry": "Retry",
       "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned."
+    },
+    "tax": {
+      "title": "Tax codes and rates",
+      "note": "Read only. Rates are entered and signed off in the organisation's own workspace; nothing here can change them.",
+      "empty": "This organisation has no tax codes.",
+      "loadFailed": "The tax codes could not be loaded.",
+      "rateCount": "{{count}} rate rows",
+      "sourceRef": "Source reference",
+      "noSource": "none recorded",
+      "signOff": "Signed off",
+      "notSigned": "not signed",
+      "showRates": "Show rates",
+      "hideRates": "Hide rates",
+      "noRates": "No rate rows yet.",
+      "rate": "Rate",
+      "from": "From",
+      "to": "To",
+      "rateNote": "Note",
+      "openEnded": "open",
+      "noNote": "—",
+      "status": {
+        "DRAFT": "Draft",
+        "ACTIVE": "Active",
+        "INACTIVE": "Inactive"
+      },
+      "onlyUnsigned": "Needs sign-off ({{count}})",
+      "noneUnsigned": "Nothing is waiting for sign-off.",
+      "missing": "Missing: {{items}}",
+      "missingSource": "source reference",
+      "missingSigner": "signer",
+      "missingRate": "any rate row"
     }
   },
   "users": {

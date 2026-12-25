@@ -42,11 +42,40 @@ export class InvoiceError extends Error {
       | "INVOICE_NEGATIVE_TOTAL"
       | "PAYMENT_NOT_FOUND"
       | "PAYMENT_NOT_PENDING"
-      | "PAYMENT_CURRENCY_MISMATCH",
+      | "PAYMENT_CURRENCY_MISMATCH"
+      | "PAYMENT_AMOUNT_MISMATCH",
     message?: string
   ) {
     super(message ?? code)
   }
+}
+
+export type ProviderCollectionCheck =
+  | { ok: true }
+  | { ok: false; code: "PAYMENT_AMOUNT_MISMATCH" | "PAYMENT_CURRENCY_MISMATCH" }
+
+/**
+ * Does what the gateway collected match the invoice this payment settles (#2138, BKS-09)?
+ *
+ * Only the gateway's own numbers are evidence: the payment row is written from the invoice, so it
+ * agrees with the invoice by construction. A field the gateway did not report is not evidence
+ * either way, and the caller decides what an unreported amount means; this check only refuses a
+ * reported value that disagrees. A short payment is refused rather than recorded as a partial
+ * settlement: partial settlement of a plan invoice is a policy nobody has set.
+ */
+export const checkProviderCollection = (
+  collected: { amountMinor?: number; currency?: string },
+  payment: { amountMinor: number; currency: string },
+  invoice: { currency: string }
+): ProviderCollectionCheck => {
+  if (collected.currency !== undefined && collected.currency !== invoice.currency)
+    return { ok: false, code: "PAYMENT_CURRENCY_MISMATCH" }
+  if (
+    collected.amountMinor !== undefined &&
+    collected.amountMinor !== payment.amountMinor
+  )
+    return { ok: false, code: "PAYMENT_AMOUNT_MISMATCH" }
+  return { ok: true }
 }
 
 /** Format a per-organization number. The prefix is a parameter so a product can change it. */
@@ -225,10 +254,25 @@ export type PaymentSettlement = {
  * payment is a no-op (`changed: false`), so a retried confirmation never double-counts.
  * The caller then sends `payment_succeeded` to the subscription machine when `invoicePaid`.
  */
+/**
+ * Settle a pending payment.
+ *
+ * `providerAmountMinor` and `providerCurrency` are what the gateway says it actually collected, and
+ * they exist because the payment row cannot vouch for itself: the row is written from the invoice,
+ * so comparing the row's currency to the invoice's was a check that could never fail (#2138, BKS-09).
+ * A gateway that collected less than the invoice asked for must not settle it in full, so a mismatch
+ * throws before any write and the caller records the failure.
+ */
 export async function confirmPayment(
   tx: Exec,
   paymentId: string,
-  opts: { reviewedBy?: string | null; now?: Date } = {}
+  opts: {
+    reviewedBy?: string | null
+    now?: Date
+    /** What the gateway collected, when the caller has it (webhooks). Manual review passes neither. */
+    providerAmountMinor?: number
+    providerCurrency?: string
+  } = {}
 ): Promise<PaymentSettlement> {
   const now = opts.now ?? new Date()
   const [p] = await tx
@@ -253,6 +297,15 @@ export async function confirmPayment(
   if (p.status === "succeeded")
     return { ...base, invoicePaid: inv.status === "paid", changed: false }
   if (p.status !== "pending") throw new InvoiceError("PAYMENT_NOT_PENDING")
+  // What the gateway says it collected is checked against the invoice. The row's own currency is
+  // checked too, but only as row consistency: a row written from the invoice agrees with it by
+  // construction, which is why the row alone could never catch a short payment.
+  const check = checkProviderCollection(
+    { amountMinor: opts.providerAmountMinor, currency: opts.providerCurrency },
+    p,
+    inv
+  )
+  if (!check.ok) throw new InvoiceError(check.code)
   if (p.currency !== inv.currency)
     throw new InvoiceError("PAYMENT_CURRENCY_MISMATCH")
   if (inv.status !== "open") throw new InvoiceError("INVOICE_NOT_OPEN")

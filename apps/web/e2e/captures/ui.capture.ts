@@ -33,7 +33,11 @@ import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
 import { call } from "../support/sales.ts"
-import { seedConfirmedOrder, seedDraftInvoice } from "../support/sales.ts"
+import {
+  postDraftInvoice,
+  seedConfirmedOrder,
+  seedDraftInvoice,
+} from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
@@ -392,7 +396,10 @@ function buildScreens(
 ): CaptureScreen[] {
   const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
     (screen): CaptureScreen =>
-      screen.slug === "workspace" || screen.slug === "application"
+      screen.slug === "workspace" ||
+      screen.slug === "application" ||
+      // #218 gap 3: the populated dashboard is the same screen on the organization that has data.
+      screen.slug === "dashboard-populated"
         ? { ...screen, orgId: base.populated.id }
         : screen
   )
@@ -3207,16 +3214,14 @@ async function captureSalesInvoicePrint(
 ) {
   const { api, account, organization } = base
   const orgId = organization.id
-  const headers = { authorization: `Bearer ${account.accessToken}` }
   const invoice = await seedDraftInvoice(api, account, orgId)
-  const posted = await api.post(
-    `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}/post`,
-    { headers, data: {} }
+  // A draft holds no number until it is issued (#2145): post it and read the number the document got.
+  const invoiceNumber = await postDraftInvoice(
+    api,
+    account,
+    orgId,
+    invoice.invoiceId
   )
-  if (!posted.ok())
-    throw new Error(
-      `capture seed invoice post: ${posted.status()} ${await posted.text()}`
-    )
   for (const locale of LOCALES) {
     const copyFor = copyLocale("sales-invoice", locale)
     for (const scheme of SCHEMES) {
@@ -3252,7 +3257,7 @@ async function captureSalesInvoicePrint(
           document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await expect(
-          document.getByText(invoice.invoiceNumber, { exact: false }).first()
+          document.getByText(invoiceNumber, { exact: false }).first()
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
         await document.scrollIntoViewIfNeeded()
         await page.waitForTimeout(400)
@@ -3993,13 +3998,9 @@ async function captureSalesCreditCreatePaths(
     return (await res.json()).data
   }
   const owed = await seedDraftInvoice(api, account, orgId)
-  await post(
-    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${owed.invoiceId}/post`
-  )
+  const owedNumber = await postDraftInvoice(api, account, orgId, owed.invoiceId)
   const paid = await seedDraftInvoice(api, account, orgId)
-  await post(
-    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}/post`
-  )
+  const paidNumber = await postDraftInvoice(api, account, orgId, paid.invoiceId)
   const paidInvoice = await (
     await api.get(
       `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}`,
@@ -4028,8 +4029,11 @@ async function captureSalesCreditCreatePaths(
   // #1616: a third posted invoice with a posted credit note for part of
   // what it is owed, so its detail has a credited amount to show.
   const credited = await seedDraftInvoice(api, account, orgId)
-  await post(
-    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${credited.invoiceId}/post`
+  const creditedNumber = await postDraftInvoice(
+    api,
+    account,
+    orgId,
+    credited.invoiceId
   )
   const creditedInvoice = await (
     await api.get(
@@ -4119,11 +4123,11 @@ async function captureSalesCreditCreatePaths(
               .first()
           ).toBeVisible({ timeout: step })
           await expect(
-            dialog.getByText(owed.invoiceNumber).first()
+            dialog.getByText(owedNumber).first()
           ).toBeVisible({
             timeout: step,
           })
-          await expect(dialog.getByText(paid.invoiceNumber)).toHaveCount(0)
+          await expect(dialog.getByText(paidNumber)).toHaveCount(0)
           await shoot(extra.screen)
         }
         const creditCopy = copyLocale("sales-credit-note", locale)
@@ -4183,7 +4187,7 @@ async function captureSalesCreditCreatePaths(
           page.getByText(invoiceCopy("ui.credited"), { exact: true }).first()
         ).toBeVisible({ timeout: step })
         await expect(
-          page.getByText(credited.invoiceNumber).first()
+          page.getByText(creditedNumber).first()
         ).toBeVisible({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailCredited.screen)
         // #1644: the invoices list itself, on the same seeded org - the
@@ -4198,7 +4202,7 @@ async function captureSalesCreditCreatePaths(
         await expect(
           page.getByPlaceholder(invoiceCopy("ui.searchPlaceholder"))
         ).toBeVisible({ timeout: step })
-        await expect(page.getByText(owed.invoiceNumber).first()).toBeVisible({
+        await expect(page.getByText(owedNumber).first()).toBeVisible({
           timeout: step,
         })
         await expect(

@@ -15,8 +15,13 @@ export const POS_PIN_MIN_LENGTH = 4
 export const POS_PIN_MAX_LENGTH = 8
 export const POS_PIN_PATTERN = /^\d{4,8}$/
 
-/** PBKDF2-SHA256 parameters (docs/memory/decisions.md). */
-export const POS_PIN_PBKDF2_ITERATIONS = 600_000
+/** PBKDF2-SHA256 parameters (docs/memory/decisions.md).
+ * 100,000 is the Cloudflare Workers `deriveBits` cap — above it the runtime
+ * throws NotSupportedError (#2143, same cap as tenant password hashing in
+ * #1641) — so this is the platform maximum, not a chosen weakening. The
+ * iteration count is stored per credential; a stored count above the cap
+ * can never verify on the Worker and must be reset and re-enrolled. */
+export const POS_PIN_PBKDF2_ITERATIONS = 100_000
 export const POS_PIN_SALT_BYTES = 16
 export const POS_PIN_HASH_BYTES = 32
 export const POS_PIN_PEPPER_MIN_BYTES = 32

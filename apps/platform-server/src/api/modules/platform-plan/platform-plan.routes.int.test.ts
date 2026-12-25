@@ -292,11 +292,9 @@ describe("plan configurator (A2-02)", () => {
       { set: [{ key: "module.inventory", value: true }], remove: [] },
       cookie
     )
-    const warned = await post<{ issues: { code: string; severity?: string }[] }>(
-      `${base}/draft/validate`,
-      {},
-      cookie
-    )
+    const warned = await post<{
+      issues: { code: string; severity?: string }[]
+    }>(`${base}/draft/validate`, {}, cookie)
     expect(warned.body.data!.issues).toEqual([
       expect.objectContaining({ code: "PRICE_REQUIRED", severity: "warning" }),
     ])
@@ -329,12 +327,18 @@ describe("plan configurator (A2-02)", () => {
       },
       cookie
     )
-    const removed = await patch(
+    const removed = await patch<PlatformPlanDetail>(
       `${base}/draft`,
       { removePrices: [{ currency: "EGP", interval: "monthly" }] },
       cookie
     )
     expect(removed.status, JSON.stringify(removed.body)).toBe(200)
+    // The detail has to hand the prices back (#2095): a screen that cannot read what a plan costs
+    // would re-send or drop rows it never saw.
+    expect(removed.body.data!.draftPrices).toEqual([
+      { currency: "EGP", interval: "yearly", amountMinor: 120000 },
+    ])
+    expect(removed.body.data!.publishedPrices).toEqual([])
 
     const [draft] = await db
       .select()
@@ -376,6 +380,11 @@ describe("plan configurator (A2-02)", () => {
         (p) => `${p.currency}:${p.interval}:${p.amountMinor}:${p.isActive}`
       )
     ).toEqual(["EGP:yearly:120000:true"])
+    // And the published version reads back through the same detail (#2095).
+    const publishedDetail = await get<PlatformPlanDetail>(base, cookie)
+    expect(publishedDetail.body.data!.publishedPrices).toEqual([
+      { currency: "EGP", interval: "yearly", amountMinor: 120000 },
+    ])
   })
 
   it("needs a signed-in admin", async () => {

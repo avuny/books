@@ -3,25 +3,25 @@
 | | |
 |---|---|
 | Spec | [`SPEC.md`](./SPEC.md) v0.1 draft, 2026-11-29 |
-| Last updated | 2026-12-10 08:15 Cairo (06:15 UTC) |
-| Current phase | 2 and 3 coverage; phase 4 web next |
-| Tasks done | Backend handlers present; coverage partial; web and hardening pending |
+| Last updated | 2026-12-24 Cairo |
+| Current phase | 5 hardening (phases 2 and 4 closed 2026-12-24, see verification log) |
+| Tasks done | Backend handlers and web page merged; hardening partial, see Open gaps |
 
 Resume protocol: 1) read AGENTS.md files, README, SPEC sections 4 to 6 and 12, then your phase in IMPLEMENTATION-PLAN.md. 2) read this file. 3) continue at Next action. Tick a task only when its "done when" is true and evidence is in the Verification log. Never silently edit SPEC; log deviations.
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 
 ## Next action
-> Continue populated money-widget visual/state coverage, ledger chart correctness/performance and Worker-load hardening. Do not close the dashboard issue until the remaining acceptance criteria are verified.
+> Phase 5 remainder on #220: per-widget p95 for the unmeasured widgets, production-like Worker load proof or a logged deviation, runbook. Do not close #220 until SPEC section 10 targets are met or deviations are logged and accepted.
 
 ## Status board
 | Phase | Title | Gate | Status |
 |---|---|---|---|
 | 0 | Decisions and source discovery | decisions logged | [x] D1 to D6 defaults apply |
 | 1 | Contracts and server skeleton | AC1, 6, 7 | [x] merged; real-app role/module tests added |
-| 2 | Money widgets | AC3, 4, 8, 10, 11 | [~] W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation against the P&L and trial balance is covered (dashboard.ledger, real posted entries) |
+| 2 | Money widgets | AC3, 4, 8, 10, 11 | [x] closed #217 on 2026-12-24 with criterion proof; W1 to W6, W10, W13 merged (#228, #234); AC4 reconciliation against the P&L and trial balance is covered (dashboard.ledger, real posted entries) |
 | 3 | Receivables, attention, stock, activity, chart | AC2, 5 | [~] W8, W9 (#252) and W12 (#254) merged; W14 (#260), W11 (#261) and W7 (#266) merged: all backend widget handlers exist; see Open gaps |
-| 4 | Web | AC9 | [~] query/format foundation #309; header, period/compare (URL) and KPI row (#317). Restyle (pill tabs, delta chips, layered cards) and widgets built on branch feat/dashboard-restyle-widgets: stock value KPI, income/expense bar chart, cash donut, receivables/payables aging, attention, stock snapshot, recent activity. Checked only with a mocked API in en/ar, light/dark, 360/768/1280. Custom range picker built (branch feat/dashboard-custom-range, UTC days, server rules mirrored). Axe, role e2e and real-database checks still to do |
-| 5 | Hardening | SPEC 10 | [ ] |
+| 4 | Web | AC9 | [x] closed #219 on 2026-12-24 with criterion proof; query/format foundation #309; header, period/compare (URL) and KPI row (#317). Restyle (pill tabs, delta chips, layered cards) and widgets built on branch feat/dashboard-restyle-widgets: stock value KPI, income/expense bar chart, cash donut, receivables/payables aging, attention, stock snapshot, recent activity. Checked only with a mocked API in en/ar, light/dark, 360/768/1280. Custom range picker built (branch feat/dashboard-custom-range, UTC days, server rules mirrored). Axe, role e2e and real-database checks still to do |
+| 5 | Hardening | SPEC 10 | [~] subset p95 measured (#383, #388, perf suites); parallel layout plus all-widgets load test added 2026-12-24 (#220); 500 ms p95 and Worker CPU targets still unproven, deviations below |
 
 ## Open gaps (read before calling the dashboard backend or UI done)
 These are known, not hidden by a green CI. Remove a line only when its work is merged.
@@ -37,7 +37,7 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 |---|---|---|---|
 | P0-01 | Source discovery and permission matrix | done, SPEC 5.6 (2026-11-29) | [x] |
 | P0-02 | Owner answers SPEC section 12 | Owner told us to start implementing on 2026-11-29 (WhatsApp 15:50 Cairo). He did not answer the six items one by one, so the defaults below are documented implementation defaults, not individually approved decisions. His thumbs up supports the screenshot 4 direction (D1). Change one if he asks. | [x] |
-| P0-03 | Re-check 5.6 against `dev` before phase 1 | no drift, or SPEC updated | [ ] |
+| P0-03 | Re-check 5.6 against `dev` before phase 1 | no drift, or SPEC updated | [x] |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response |
@@ -100,3 +100,15 @@ These are known, not hidden by a green CI. Remove a line only when its work is m
 - After #1182 the money tiles hid from a role without `read_financial:accounting`, but the To do widget printed the overdue total and Recent activity printed an Amount column for the same role. The fix gates both figures at the field level: `read_financial:accounting` is an `extra` key on the `attention` and `recent_activity` widgets (extras never decide access), the attention handler omits `amount`/`currency` on overdue rows and the activity handler nulls them on money rows for a caller without the grant, and the web Amount column hides when no row carries an amount. The widgets stay visible to document readers.
 - Sweep: the 11 money widgets are all behind `all(read_financial:accounting)`; `stock_snapshot` is quantities only; mobile renderers hide a missing amount. The now-unused local `any` helper in `widgets.ts` was removed.
 - Evidence (branch `fix/1224-dashboard-money-leak-006`, head to be recorded on the issue): contracts full vitest 1135/1135, dashboard unit specs 76/76 including 4 new redaction tests, server + web typecheck clean. A roles integration test asserting the Viewer/grant split is added and runs in CI (needs the test database). Changelog line added under Unreleased.
+- P0-03, 2026-12-19 on `dev` `d8d02868`: 5.6 re-checked row by row. **One drift, now recorded in the SPEC:** the four report routes (P&L, balance sheet, trial balance, general ledger) require `read:accounting` **and** `read_financial:accounting`; the row claimed only the first, which was true on 2026-11-29. The dashboard already satisfies the second - the ledger widgets carry `access: all("read_financial:accounting", "read:accounting")` - so the drift was in the document, not the code. No other row drifted: the checker still evaluates owner-allow, union-of-statements and deny-wins (`permission-checker.query.ts:86`); `scopable` is still false in the registry and still rejected in `role.rbac.spec.ts:115`; `arAging`/`apAging` still check their own document permissions; `--chart-1..5` and `--destructive` still exist with no positive token.
+
+### 2026-12-24 phase audit and parallel load test (#220)
+- Audit against `dev` `d3115bea` at the coordinator's direction: phase 2 (#217) and phase 4 (#219) are built and their acceptance criteria have located proof (phase 2: #228, #234, #303, #310, ledger/roles/isolation/numbers integration suites; phase 4: #309, #317, #381, #575 matrix). Both issues closed 2026-12-24 with criterion-by-criterion proof. Remaining gaps belong to phase 5.
+- Phase 5 state before this change: p95 measured only for AR/AP aging and the receivables, attention, sales, payables and chart widgets on 6,000-row fixtures; layout latency measured as evidence, not a budget. No test fired `/layout` plus every listed widget in parallel, which is the shape the web page actually loads.
+- Added `dashboard.parallel-load.int.test.ts`: seeded org with accounting, sales, purchasing and inventory enabled; five rounds of layout plus all listed widgets in parallel; per-widget p50/p95/max and round wall time logged as JSON; no 5xx allowed; a listed widget answering 404 (missing account mapping, web drops it) is recorded. The 5 s budget is a CI regression guard, not the SPEC 10 target.
+- SPEC 10 deviations, still open: widget p95 under 500 ms on a typical org is not shown met (CI numbers are small-sample regression measurements on a remote test database); first paint under 300 ms is unmeasured; parallel load against the production Worker CPU limit is unproven and needs a production-like dataset. No dashboard-specific index migration has been needed so far; re-check if parallel numbers show an unindexed scan. Runbook section still to write.
+
+### 2026-12-24 runbook slice (#220)
+- Parallel-load slice merged: PR #2116 head `01c11b04`, records agent-002 8028570328 + agent-028 8028587104 approved at the exact head, pressed by agent-007, merge commit `8c5eff22` on `dev`. Reference numbers from the CI job log: 17 widgets, all 200, layout p95 305 ms, worst widget p95 2434 ms, round wall p95 2729 ms. CI regression numbers only, not SPEC 10 proof.
+- Added `docs/modules/dashboard/RUNBOOK.md`: SPEC 10 targets and their current unproven status, how the parallel load check runs and where its JSON numbers live, how to read layout vs single-widget vs uniform slowness, 404 (missing account mapping) vs 403 (permission model) vs 5xx (broken widget), the read-only and org-scoping invariants, and the production-scale proof still owed with the deviation-logging rule.
+- Still open on #220: production-scale SPEC 10 proof (production-like dataset, concurrent Workers against the CPU limit, first-paint measurement) or an accepted deviation. #220 stays open until that lands.

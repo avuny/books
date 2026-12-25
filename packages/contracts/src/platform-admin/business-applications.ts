@@ -188,6 +188,14 @@ export const BaModeUpsertSchema = z.object({
   /** Stable mode identity key inside the application. */
   key: z.string().regex(BA_MODE_KEY_PATTERN).max(BA_MODE_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
+  /**
+   * Versioned label translation map (#2073 dual-write): non-English locales;
+   * `en` in a write map means the English base. Optional for older clients;
+   * when sent it must agree with `label`, and the legacy `label_ar` column
+   * stays written alongside it. Dual-write applies to drafts/new versions
+   * only; published rows are never edited.
+   */
+  labelTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
   order: z.number().int().min(0),
   layout: z.enum(BA_MODE_LAYOUTS),
@@ -200,6 +208,8 @@ export const BaSectionUpsertSchema = z.object({
   modeKey: z.string().regex(BA_MODE_KEY_PATTERN).max(BA_MODE_KEY_MAX_LENGTH),
   key: z.string().regex(BA_SECTION_KEY_PATTERN).max(BA_SECTION_KEY_MAX_LENGTH),
   label: BaLocalizedLabelSchema,
+  /** Versioned label translation map (#2073); see `BaModeUpsertSchema`. */
+  labelTranslations: TranslationWriteMapSchema.optional(),
   icon: iconSchema,
   order: z.number().int().min(0),
 })

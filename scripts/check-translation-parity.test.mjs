@@ -246,3 +246,21 @@ test("the CLI exits non-zero when the baseline names a namespace that is gone", 
   assert.notEqual(result.status, 0)
   assert.match(result.stderr, /records gone, which no longer ships/)
 })
+
+// A guard that inspects nothing must not report success. Discovery is a directory walk, so a moved
+// contracts directory or a wrong working directory yields zero namespaces and zero findings; before
+// this case the guard printed `0 namespace(s) compared` and exited 0, which is a green line for a
+// check that never looked at a file.
+test("a tree with no namespaces fails instead of reporting zero findings", () => {
+  const root = makeTree({})
+  const run = runGuard(root)
+  assert.equal(run.status, 1, `expected exit 1, got ${run.status}: ${run.stdout}${run.stderr}`)
+  assert.match(run.stderr, /nothing was inspected/)
+  assert.match(run.stdout, /0 namespace\(s\) compared/)
+})
+
+test("the real tree is inspected, so the empty-tree guard does not fire on it", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url))
+  const { namespaces } = checkTree({ root })
+  assert.ok(namespaces > 0, "the repository root must yield namespaces, or the guard is inert")
+})

@@ -75,4 +75,9 @@ export const organizationUserErrorsHttpMap = {
     responseMessage:
       "This POS PIN was set under a different security key and must be reset by an administrator",
   },
+  ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED: {
+    statusCode: 409,
+    responseMessage:
+      "This POS PIN was set with outdated security parameters and must be reset by an administrator",
+  },
 } as const satisfies Record<OrganizationUserErrorCode, ErrorMeta>

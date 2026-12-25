@@ -15,7 +15,10 @@ import {
   type PermissionKey,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { supplierCreditNoteErrorMap } from "../supplier-credit-note.error-map.js"
@@ -25,7 +28,7 @@ import type { SupplierCreditNoteService } from "../supplier-credit-note.service.
 export interface RouteDeps {
   service: SupplierCreditNoteService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 const errorMap = supplierCreditNoteErrorMap as any

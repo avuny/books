@@ -6,23 +6,23 @@
 | Plan | [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md) |
 | Tests | [TEST-PLAN.md](./TEST-PLAN.md) |
 | Architecture | [ORGANIZATION-STAFF-AUTH](../../architecture/ORGANIZATION-STAFF-AUTH.md) |
-| Last updated | 2026-12-08 |
-| Status | P3 (#708) implemented on branch `feat/pos-pin-credentials`; PR pending review/CI |
-| Current phase | P3 — Membership POS PIN credential lifecycle (#708) |
-| Implementation tasks done | 0 / 10 |
+| Last updated | 2026-12-24 |
+| Status | P1 (#706) and P3 (#708) merged and closed; no phase in flight as of 2026-12-24 |
+| Current phase | None in flight as of 2026-12-24; the next phase is not named here (allocation is Khaled's) |
+| Implementation tasks done | 2 / 10 |
 | Gates passed | 0 / 11 |
 
 ## Delivery tracking
 
 - Overall initiative: [#703](https://github.com/avuny/books/issues/703)
-- Documentation PR task: [#704](https://github.com/avuny/books/issues/704) · open docs PR: [#717](https://github.com/avuny/books/pull/717)
+- Documentation PR task: [#704](https://github.com/avuny/books/issues/704) · closed 2026-12-08 · docs PR [#717](https://github.com/avuny/books/pull/717) merged 2026-12-04
 
 | Phase | Issue | Status | Hard prerequisite / coordination |
 |---|---:|---|---|
 | P0 — architecture/security decisions | [#705](https://github.com/avuny/books/issues/705) | Not started | Staff-auth scope; coordinate with POS #681 |
-| P1 — shared role-grant policy | [#706](https://github.com/avuny/books/issues/706) | Not started | P0; POS permission contract #682 |
+| P1 — shared role-grant policy | [#706](https://github.com/avuny/books/issues/706) | Merged — PR [#2101](https://github.com/avuny/books/pull/2101); issue closed 2026-12-24 | P0; POS permission contract #682 |
 | P2 — invitation username | [#707](https://github.com/avuny/books/issues/707) | Not started | P1; P0 username policy |
-| P3 — PIN credential lifecycle | [#708](https://github.com/avuny/books/issues/708) | In review (feat/pos-pin-credentials) | P0 KDF/lockout decision (docs/memory/decisions.md) |
+| P3 — PIN credential lifecycle | [#708](https://github.com/avuny/books/issues/708) | Merged — issue closed 2026-12-10 | P0 KDF/lockout decision (docs/memory/decisions.md) |
 | P4 — session scope enforcement | [#709](https://github.com/avuny/books/issues/709) | Not started | P0 session decision; POS #682/#683 |
 | P5 — trusted terminal binding | [#710](https://github.com/avuny/books/issues/710) | Not started | POS register #683; coordinate #684 |
 | P6 — POS PIN authentication | [#711](https://github.com/avuny/books/issues/711) | Not started | P3/P4/P5; POS #682/#683 |
@@ -31,7 +31,7 @@
 | P9 — POS unlock/switch UI | [#714](https://github.com/avuny/books/issues/714) | Not started | P5/P6; POS #683/#684/#685 |
 | P10 — security/sync/release | [#715](https://github.com/avuny/books/issues/715) | Not started | P1–P9; POS #688 |
 
-All implementation issues are unassigned. Khaled owns allocation and priority. Do not infer bot ownership from area labels.
+#705 is assigned to avuny-agent-001 by the owner's comment of 2026-12-07 (7482290128). #707 and the later slices are unassigned. Khaled owns allocation and priority. Do not infer bot ownership from area labels.
 
 ## How to resume
 
@@ -46,7 +46,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 
 ## Next action
 
-> **P3 — [#708](https://github.com/avuny/books/issues/708)**. Review and merge PR on `feat/pos-pin-credentials` into `dev` (migration `0107_pos_pin_credentials.sql` allocated; verify CI `integration` job passes against the test database).
+> **No phase in flight as of 2026-12-24.** P3 (#708) is merged and closed, so the action this file used to carry is spent. The next phase is not named here: allocation and priority are Khaled's, and naming a phase in this file would be a decision this file does not own.
 
 ## Verified current state
 
@@ -57,7 +57,7 @@ Legend: [ ] todo · [~] in progress · [x] done · [!] blocked · [-] not applic
 | Organization membership | Implemented | packages/db/src/schema/organization/organizations.ts; Organization User service |
 | Org username | Implemented on membership, not selected in invitation | organization_users.username; addMember({ username? }); invitation accept omits it |
 | Invitations | Implemented | organization_invitations; Organization Invitation service/SPEC |
-| Role assignment | Partially inconsistent | setMemberRoles uses escalation guard; assignRole helper does not |
+| Role assignment | Unified by P1 | One role-grant policy on the roles route and the invitation path (PR #2101, merged 2026-12-24); this row described the pre-P1 baseline |
 | App Modes | Foundation exists | packages/contracts/src/modes/; App Modes SPEC: navigation access is not business authorization |
 | POS sale | Existing canonical orchestration | apps/server/src/api/modules/pos-sale/pos-sale.engine.ts, pos-sale.service.ts |
 | POS register/shift | Planned, not in current POS schema/service baseline | POS tracker #656; issues #681–#685 |
@@ -71,11 +71,11 @@ This matrix describes the inspected baseline, not completion state for the new i
 
 | Phase | Outcome | Gate | Status |
 |---|---|---|---|
-| Documentation | Publish planning baseline | Review/merge docs PR #717 | [~] [#704](https://github.com/avuny/books/issues/704) · [#717](https://github.com/avuny/books/pull/717) |
+| Documentation | Publish planning baseline | Review/merge docs PR #717 | [x] [#704](https://github.com/avuny/books/issues/704) closed 2026-12-08 · [#717](https://github.com/avuny/books/pull/717) merged 2026-12-04 |
 | P0 | Architecture/security decisions | Owner decisions recorded | [ ] #705 |
-| P1 | Shared role-grant policy | Unit + route integration regression | [ ] #706 |
+| P1 | Shared role-grant policy | Unit + route integration regression | [x] #706 · PR #2101 merged 2026-12-24 |
 | P2 | Invitation username | New/existing/reactivated member acceptance tests | [ ] #707 |
-| P3 | PIN credentials | KDF, lockout, tenant and DB tests | [~] #708 (`feat/pos-pin-credentials`) |
+| P3 | PIN credentials | KDF, lockout, tenant and DB tests | [x] #708 closed 2026-12-10 |
 | P4 | Scoped sessions | Global/org/POS route isolation | [ ] #709 |
 | P5 | Trusted terminal | Register binding and revoke tests | [ ] #710 |
 | P6 | POS PIN auth | PIN→POS-only session and attribution tests | [ ] #711 |
@@ -112,3 +112,4 @@ None. Any change to source ownership, auth context, offline scope or role policy
 | 2026-12-04 | GitHub backlog | Searched related staff/PIN issues, open PRs and POS tracker/issues | No separate staff PIN issue found; POS issues #656 and #681–#688 retained as dependencies |
 | 2026-12-04 | Documentation | Authored architecture, ADR, SPEC, plan, progress and test plan | Documentation baseline only; no code/schema/migration/CI change |
 | 2026-12-08 | P3 (#708) implementation | Contracts (`packages/contracts/src/organization-user/`), DB schema + migration `0107_pos_pin_credentials.sql` (with per-credential `pin_iterations`), WebCrypto PBKDF2-SHA256 hasher (600k iter on enroll/change, stored `pin_iterations` on verify, 16B salt, >=32B pepper), durable lockout/org-throttle, service + 7 Hono routes, unit & integration tests | `pnpm --filter @avuny/db db:audit-schema` (0 drift), contracts tests (7/7 organization-user), organization-user/role/invitation unit tests (144 tests) passed; `test:int` deferred to CI (no local Docker daemon) |
+| 2026-12-24 | Status correction | Read live issue state for #704–#715 and PRs #717, #2101, #2102; cross-checked #703's tracker | P1 (#706) and P3 (#708) are merged and closed, #704 closed and #717 merged, and #705 carries the owner's 2026-12-07 assignment. No code, schema or CI change; the `Gates passed 0 / 11` count is deliberately left as it was, because the eleven gates are enumerated in IMPLEMENTATION-PLAN.md and this pass did not re-audit each one |

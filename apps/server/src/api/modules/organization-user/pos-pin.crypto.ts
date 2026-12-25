@@ -95,17 +95,29 @@ export interface PosPinHasher {
 }
 
 /**
- * Worker-compatible native WebCrypto PBKDF2-SHA256 PIN hasher (600,000 iterations
- * by default on enroll/change, 16-byte random salt, >=32-byte server pepper,
- * constant-time comparison). Verification reads the iteration count from the
- * stored credential row so iterations can be raised later without invalidating
- * existing PINs. See docs/memory/decisions.md.
+ * Worker-compatible native WebCrypto PBKDF2-SHA256 PIN hasher (100,000 iterations
+ * by default on enroll/change — the Cloudflare Workers `deriveBits` cap, above
+ * which the runtime throws NotSupportedError (#2143); 16-byte random salt,
+ * >=32-byte server pepper, constant-time comparison). Verification reads the
+ * iteration count from the stored credential row so the count can move within
+ * the cap without invalidating existing PINs; a stored count above the cap can
+ * never verify on the Worker and is rejected here (the service routes it to an
+ * administrator reset, not a failed attempt). See docs/memory/decisions.md.
  */
 export function createWebCryptoPosPinHasher(
   pepper: string,
   defaultIterations: number = POS_PIN_PBKDF2_ITERATIONS
 ): PosPinHasher {
   const pepperBytes = assertPepper(pepper)
+  if (
+    !Number.isInteger(defaultIterations) ||
+    defaultIterations <= 0 ||
+    defaultIterations > POS_PIN_PBKDF2_ITERATIONS
+  ) {
+    throw new Error(
+      `POS PIN PBKDF2 iterations must be within the Workers cap of ${POS_PIN_PBKDF2_ITERATIONS}`
+    )
+  }
 
   return {
     async hash(pin: string): Promise<PosPinHashResult> {
@@ -130,7 +142,13 @@ export function createWebCryptoPosPinHasher(
       storedSalt: string,
       iterations: number
     ): Promise<boolean> {
-      if (!Number.isInteger(iterations) || iterations <= 0) return false
+      if (
+        !Number.isInteger(iterations) ||
+        iterations <= 0 ||
+        iterations > POS_PIN_PBKDF2_ITERATIONS
+      ) {
+        return false
+      }
       const saltBytes = fromHex(storedSalt)
       const expectedBytes = fromHex(storedHash)
       if (!saltBytes || !expectedBytes) return false

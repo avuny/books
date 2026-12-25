@@ -13,6 +13,7 @@ import { deleteRoleRoute } from "../hono-routes/delete-role.route.js"
 import { getMemberRolesRoute } from "../hono-routes/get-member-roles.route.js"
 import { setMemberRolesRoute } from "../hono-routes/set-member-roles.route.js"
 import { myPermissionsRoute } from "../hono-routes/my-permissions.route.js"
+import type { RoleService } from "../role.types.js"
 
 describe("role routes", () => {
   const mockUser = { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a01" }
@@ -173,6 +174,110 @@ describe("role routes", () => {
       expect(res.status).toBe(201)
       const json: any = await res.json()
       expect(json.data.name).toBe("Accountant")
+    })
+  })
+
+  // #2155: the refusal the escalation guard (#2148) returns must be readable as a refusal at the HTTP
+  // boundary. These assert the status and the code a caller receives, not the service's failure object:
+  // the two were unmapped here, so a 403 arrived as 500 SERVER_ERROR and two records plus a press passed it.
+  describe("createRoleRoute escalation refusal", () => {
+    it("answers 403 with ROLE_ESCALATION_NOT_ALLOWED, not 500", async () => {
+      const mockService = {
+        create: vi.fn().mockResolvedValue(
+          fail({ error: RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED, msg: "You can only grant permissions you already have" })
+        ),
+      } as unknown as RoleService
+
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        createRoleRoute({
+          service: mockService,
+          requireAuth: mockRequireAuth,
+          requirePermission: mockAllowPermission,
+        })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/roles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "QA Escalate",
+          permissions: [{ effect: "allow", resource: "item", action: "update", resourceId: "*" }],
+        }),
+      })
+
+      expect(res.status).toBe(403)
+      const json = (await res.json()) as { success: boolean; code: string }
+      expect(json.success).toBe(false)
+      expect(json.code).toBe(RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED)
+    })
+  })
+
+  describe("createRoleRoute permission refusal", () => {
+    it("answers 403 with ROLE_PERMISSION_DENIED, not 500", async () => {
+      const mockService = {
+        create: vi.fn().mockResolvedValue(
+          fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
+        ),
+      } as unknown as RoleService
+
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        createRoleRoute({
+          service: mockService,
+          requireAuth: mockRequireAuth,
+          requirePermission: mockAllowPermission,
+        })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/roles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "QA Denied",
+          permissions: [{ effect: "allow", resource: "item", action: "read", resourceId: "*" }],
+        }),
+      })
+
+      expect(res.status).toBe(403)
+      const json = (await res.json()) as { success: boolean; code: string }
+      expect(json.success).toBe(false)
+      expect(json.code).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
+    })
+  })
+
+  describe("updateRoleRoute escalation refusal", () => {
+    it("answers 403 with ROLE_ESCALATION_NOT_ALLOWED, not 500", async () => {
+      const mockService = {
+        update: vi.fn().mockResolvedValue(
+          fail({ error: RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED, msg: "You can only grant permissions you already have" })
+        ),
+      } as unknown as RoleService
+
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        updateRoleRoute({
+          service: mockService,
+          requireAuth: mockRequireAuth,
+          requirePermission: mockAllowPermission,
+        })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/roles/${roleId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          permissions: [{ effect: "allow", resource: "item", action: "update", resourceId: "*" }],
+        }),
+      })
+
+      expect(res.status).toBe(403)
+      const json = (await res.json()) as { success: boolean; code: string }
+      expect(json.success).toBe(false)
+      expect(json.code).toBe(RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED)
     })
   })
 

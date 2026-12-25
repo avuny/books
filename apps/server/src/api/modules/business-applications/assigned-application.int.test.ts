@@ -73,6 +73,7 @@ describe("assigned application pin verification (#625 criterion 2)", () => {
         modeId: mode!.id,
         labelEn: "Main",
         labelAr: "الرئيسي",
+        labelTranslations: { ar: "الرئيسي" },
         icon: "box",
         sortOrder: 0,
         isDefault: true,
@@ -85,6 +86,7 @@ describe("assigned application pin verification (#625 criterion 2)", () => {
         key: `section-${uniqueId()}`,
         labelEn: "Catalog",
         labelAr: "الكتالوج",
+        labelTranslations: { ar: "الكتالوج" },
         icon: "box",
         sortOrder: 0,
       })
@@ -111,6 +113,25 @@ describe("assigned application pin verification (#625 criterion 2)", () => {
     expect(
       served.application.modes[0]!.sections.flatMap((s) => s.moduleKeys)
     ).toEqual(["general.items"])
+    // Row-for-row backfill shape (#2073): every label_ar appears as
+    // label_translations.ar identical, base is label_en, rendered ar same.
+    expect(served.application.modes[0]!.labelEn).toBe("Main")
+    expect(served.application.modes[0]!.labelAr).toBe("الرئيسي")
+    expect(served.application.modes[0]!.labelTranslations).toEqual({
+      ar: "الرئيسي",
+    })
+    expect(served.application.modes[0]!.sections[0]!.labelTranslations).toEqual(
+      { ar: "الكتالوج" }
+    )
+    // Read resolution is map-first through the switch.
+    await db
+      .update(businessApplicationVersionModes)
+      .set({ labelTranslations: { ar: "من الخريطة" } })
+      .where(eq(businessApplicationVersionModes.id, versionMode!.id))
+    const mapFirst = await service.forOrganization(org.id)
+    expect(mapFirst.ok).toBe(true)
+    if (!mapFirst.ok) throw new Error("expected the assigned application")
+    expect(mapFirst.application.modes[0]!.labelAr).toBe("من الخريطة")
 
     // A retired mode identity is never listed, whatever the version composes.
     await db

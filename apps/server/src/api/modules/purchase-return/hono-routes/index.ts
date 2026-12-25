@@ -17,7 +17,10 @@ import {
   type PermissionKey,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { purchaseReturnErrorMap } from "../purchase-return.error-map.js"
@@ -27,7 +30,7 @@ import type { PurchaseReturnService } from "../purchase-return.service.js"
 export interface RouteDeps {
   service: PurchaseReturnService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 const errorMap = purchaseReturnErrorMap as any

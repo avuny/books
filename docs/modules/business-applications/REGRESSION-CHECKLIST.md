@@ -383,10 +383,11 @@ Truths stated plainly, not overstated:
   `pnpm --filter @avuny/books-mobile test` (vitest + module-roots check) and
   mobile typecheck rides the turbo typecheck task. No dev-build/emulator
   run is claimed for criterion 8 (default 5, board #1997).
-- Draft PRs run the affected tier (unit + typecheck always, expensive jobs
-  by diff); undrafting re-runs the head at the full tier, so the merged head
-  carries the full matrix. A skipped e2e template row on a draft/dev push
-  is not e2e evidence.
+- Draft PRs run the expensive set without the browser shards (unit,
+  typecheck, schema, platform integration, full integration matrix); only a
+  documentation diff and a test-only diff skip it. Undrafting re-runs
+  the head with the browser shards, so the merged head carries the full
+  matrix. A skipped e2e template row on a draft/dev push is not e2e evidence.
 
 Local guard runs quoted at this slice's base (`dev` `0464a5fe`,
 2026-12-22, all exit 0): `gate-required-checks.mjs --check` → "gate
