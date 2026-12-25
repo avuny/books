@@ -159,7 +159,12 @@ describe("access gate (real database)", () => {
     expect(refused.message ?? "").not.toMatch(/Renewing the subscription/)
 
     // Reads and export stay open: a suspended tenant keeps its own data.
-    const list = expectOk(await owner.api.get<{ data?: unknown[] }>(base), 200)
+    const list = expectOk(
+      await owner.api.get<{ data?: unknown[] }>(base, {
+        query: { role: "CUSTOMER", page: 1, pageSize: 20 },
+      }),
+      200
+    )
     expect(JSON.stringify(list)).toContain("Suspended Co")
     const exported = expectOk(
       await owner.api.post<{ content: string }>(
