@@ -4750,8 +4750,14 @@ async function captureSalesReturnCreditNote(
         await page.goto(`${WEB_URL}/organization/${orgId}/sales-returns`, {
           waitUntil: "load",
         })
+        // Both layouts are in the DOM at once - the table is `hidden md:block`, the cards are
+        // `md:hidden` - so a bare `.first()` resolves to the table's copy of the number and, on a
+        // phone, waits on a hidden element until it times out. Ask for the one that is visible.
         await expect(
-          page.getByText(seeded.returnNumber, { exact: false }).first()
+          page
+            .getByText(seeded.returnNumber, { exact: false })
+            .filter({ visible: true })
+            .first()
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
         // The row with its action, while the dialog is still shut (#2170). Taken here rather than
         // from the documents group because that group arranges no sales data and would photograph

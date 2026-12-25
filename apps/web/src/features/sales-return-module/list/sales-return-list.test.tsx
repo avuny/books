@@ -30,7 +30,12 @@ vi.mock("react-i18next", () => ({
 }))
 
 vi.mock("../sales-return-api", () => ({
-  useSalesReturns: () => ({ returns: state.returns, isLoading: false }),
+  useSalesReturns: () => ({
+    returns: state.returns,
+    isLoading: false,
+    error: null,
+    refetch: () => {},
+  }),
   useSalesReturnAbilities: () => state.abilities,
   usePostReturnMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReverseReturnMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -67,6 +72,18 @@ describe("sales return list, credit note action (#2167)", () => {
   it("offers the credit note action on a posted return when the person may create and post a note", () => {
     state.returns = [salesReturn()]
     expect(render()).toContain("ui.creditNote.action")
+  })
+
+  /**
+   * #2172: the list renders two layouts at once - the table, hidden below `md`, and the card,
+   * hidden from `md` up - so the action has to be in both. One occurrence would mean one of the
+   * two layouts lost it, which is exactly the defect that put the buttons past the edge of a
+   * seven-column table on a phone.
+   */
+  it("carries the action in the table cell and on the phone card, not one of them", () => {
+    state.returns = [salesReturn()]
+    const html = render()
+    expect(html.split("ui.creditNote.action").length - 1).toBe(2)
   })
 
   it("does not offer it on a draft return - there is no posted return to link the note to", () => {
