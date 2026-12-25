@@ -3,6 +3,8 @@
  *
  *   npx tsx scripts/repair-opening-stock-value.ts --cutoff 2026-12-24T01:00:00Z           report candidates, write nothing
  *   npx tsx scripts/repair-opening-stock-value.ts --cutoff ... --json                     the same, one JSON document
+ *   npx tsx scripts/repair-opening-stock-value.ts --cutoff ... --manifest /tmp/m.json     also write the row-level manifest
+ *   npx tsx scripts/repair-opening-stock-value.ts --verify-manifest /tmp/m.json           re-read and refuse on any drift
  *   npx tsx scripts/repair-opening-stock-value.ts --apply ...                            REFUSED, see below
  *
  * `--cutoff` is the moment the fixed posting (#2096) reached the environment. It is required for any candidate
@@ -10,37 +12,75 @@
  * both equal their posting's journal amount. With no cutoff this script reports classes and refuses to name
  * candidates.
  *
- * **There is no apply path, on purpose.** Three things are missing before one can exist, and pretending
- * otherwise would be worse than having none:
+ * **There is no apply path, on purpose.** Of the three things a defensible repair needs, two are now in place and
+ * one is a decision that is not this script's to make:
  *
- * 1. Selection anchored in the posting path or the cutoff, not journal equality (the cutoff above is the start,
- *    not the proof: a layer posted in flight around the deploy needs its own check).
- * 2. Exact row-level agreement between the rows a dry run listed and the rows an apply touches, with a refusal
- *    if any row's before-value moved in between.
- * 3. A decision on journals, allocations and delivery costs. A layer-only change makes the layer disagree with
- *    its own journal and breaks the stock reconciliation that exists to prove the ledger. Restating posted money
- *    is an accounting event, not an UPDATE.
+ * 1. DONE — selection is anchored in the posting path, not journal equality. The population is read through
+ *    `stock_movements` where `type = 'opening'` and `source_type = 'item_opening'` with the journal joined on the
+ *    same source, so no layer written by any other posting can enter it; within it the cutoff separates legacy
+ *    from post-fix rows, an already-multiplied row is excluded by arithmetic, and a row created inside the window
+ *    before the cutoff is excluded as `AMBIGUOUS_AT_CUTOFF` instead of being guessed either way. What is NOT
+ *    proved: that the cutoff timestamp equals the deploy. It is an operator input and the report says so.
+ * 2. DONE as preparation — `--manifest` writes the candidate rows with their before-values and a digest, and
+ *    `--verify-manifest` re-reads and refuses on a moved cutoff, a row that left the candidate set, a candidate
+ *    that appeared, or any before-value that moved. An apply, when one exists, must refuse without a passing
+ *    verification; today it refuses because it does not exist.
+ * 3. OPEN — a decision on journals, allocations and delivery costs. A layer-only change makes the layer disagree
+ *    with its own journal and breaks the stock reconciliation that exists to prove the ledger. Restating posted
+ *    money is an accounting event, not an UPDATE.
  *
  * It reads only. Nothing here routes, schedules or deploys, and it has never touched a real environment.
  */
 import "dotenv/config"
 import { sql } from "drizzle-orm"
 import { db } from "../src/db.js"
-import { selectOpeningStockRepairCandidates, type OpeningLayerRow } from "../src/api/modules/inventory-costing/opening-stock-value-repair.js"
+import {
+  buildRepairManifest,
+  DEFAULT_CUTOFF_WINDOW_MINUTES,
+  selectOpeningStockRepairCandidates,
+  verifyRepairManifest,
+  type OpeningLayerRow,
+  type RepairManifest,
+} from "../src/api/modules/inventory-costing/opening-stock-value-repair.js"
 
 interface Args {
   json: boolean
   cutoff: string | null
   apply: boolean
+  cutoffWindowMinutes: number
+  manifestPath: string | null
+  verifyManifestPath: string | null
 }
 
 function parseArgs(argv: string[]): Args {
-  const out: Args = { json: false, cutoff: null, apply: false }
+  const out: Args = {
+    json: false,
+    cutoff: null,
+    apply: false,
+    cutoffWindowMinutes: DEFAULT_CUTOFF_WINDOW_MINUTES,
+    manifestPath: null,
+    verifyManifestPath: null,
+  }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === "--json") out.json = true
     else if (arg === "--apply") out.apply = true
-    else if (arg === "--cutoff") {
+    else if (arg === "--cutoff-window-minutes") {
+      const value = argv[i + 1]
+      if (!value) throw new Error("--cutoff-window-minutes needs a number")
+      out.cutoffWindowMinutes = Number(value)
+      i += 1
+    } else if (arg === "--manifest") {
+      const value = argv[i + 1]
+      if (!value) throw new Error("--manifest needs a file path")
+      out.manifestPath = value
+      i += 1
+    } else if (arg === "--verify-manifest") {
+      const value = argv[i + 1]
+      if (!value) throw new Error("--verify-manifest needs a file path")
+      out.verifyManifestPath = value
+      i += 1
+    } else if (arg === "--cutoff") {
       const value = argv[i + 1]
       if (!value) throw new Error("--cutoff needs an ISO timestamp")
       out.cutoff = value
@@ -132,9 +172,35 @@ async function main(): Promise<void> {
   }
 
   const layers = await readOpeningLayers()
-  const selection = selectOpeningStockRepairCandidates(layers, args.cutoff)
+
+  if (args.verifyManifestPath !== null) {
+    const { readFileSync } = await import("node:fs")
+    const manifest = JSON.parse(readFileSync(args.verifyManifestPath, "utf8")) as RepairManifest
+    const fresh = selectOpeningStockRepairCandidates(layers, manifest.cutoff, {
+      cutoffWindowMinutes: manifest.cutoffWindowMinutes,
+    })
+    const verification = verifyRepairManifest(manifest, fresh)
+    console.log(JSON.stringify({ writes: "none", ...verification }, null, 2))
+    if (!verification.ok) {
+      console.error("refused: the fresh read does not match the manifest, so no apply could be bound to it")
+      process.exit(4)
+    }
+    return
+  }
+
+  const selection = selectOpeningStockRepairCandidates(layers, args.cutoff, {
+    cutoffWindowMinutes: args.cutoffWindowMinutes,
+  })
   const derived = await readDerivedCounts()
   const report = { ...selection.summary, cutoff: selection.cutoff, ...derived, writes: "none" }
+
+  if (args.manifestPath !== null) {
+    const manifest = buildRepairManifest(selection)
+    const { writeFileSync } = await import("node:fs")
+    writeFileSync(args.manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8")
+    console.log(`manifest written: ${args.manifestPath} (${manifest.rows.length} rows, digest ${manifest.digest})`)
+    console.log("a manifest is not a repair list either: it binds a later apply to these exact before-values.")
+  }
 
   if (args.json) {
     console.log(JSON.stringify(report, null, 2))
