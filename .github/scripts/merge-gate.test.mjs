@@ -815,6 +815,28 @@ test("an `identity-exception` label applied by the coordinator passes and report
   assert.match(out.text, /fedcba98/)
 })
 
+test("a `local` label applied by the owner's own account passes the head (#1420)", async () => {
+  const out = await run(pull({ labels: [{ name: "local" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("abcdef0123456789")],
+    events: [labelled("local", "avuny")],
+  })
+  assert.equal(out.conclusion, "success", out.text)
+  assert.match(out.text, /passed by the `local` label, applied by `avuny`/)
+  assert.match(out.text, /abcdef01/)
+})
+
+test("an `identity-exception` label applied by the owner's own account still fails (#1420)", async () => {
+  const out = await run(pull({ labels: [{ name: "identity-exception" }] }), {
+    comments: [record()],
+    commits: [sharedCommit("0123456789abcdef")],
+    events: [labelled("identity-exception", "avuny")],
+  })
+  assert.equal(out.conclusion, "failure", "identity-exception stays coordinator-only")
+  assert.match(out.text, /applied by `avuny`/)
+  assert.match(out.text, /coordinator alone/)
+})
+
 test("an exception label applied by anyone else does not excuse the head (#1203)", async () => {
   const out = await run(pull({ labels: [{ name: "identity-exception" }] }), {
     comments: [record()],
