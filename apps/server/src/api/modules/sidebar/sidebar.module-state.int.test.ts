@@ -35,7 +35,9 @@ import {
  */
 describe("sidebar module state for a new organization (#1080)", { timeout: 120_000 }, () => {
   let t: TestApp
-  const base = (orgId: string) => `/organizations/${orgId}/sidebar`
+  // The router mounts at /sidebar and the route path carries the org: /sidebar/{orgId}/sidebar,
+  // the same shape the web client calls (/api/sidebar/{orgId}/sidebar).
+  const base = (orgId: string) => `/sidebar/${orgId}/sidebar`
 
   /** Options whose registry spec sets `requiresModuleEnabled` and whose module is sales or purchasing. */
   const GATED = ["customer", "salesInvoice", "vendor", "purchaseOrder"] as const
