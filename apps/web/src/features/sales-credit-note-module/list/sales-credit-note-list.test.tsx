@@ -21,6 +21,14 @@ vi.mock("react-i18next", () => ({
     t: (key: string) => key,
     i18n: { language: "en", dir: () => "ltr" },
   }),
+  // The list reaches `@/api` for the organization name, and that barrel initialises i18n on
+  // import (`src/i18n/i18n.ts` calls `.use(initReactI18next)`). A mock without this export
+  // fails the file in CI, where the generated barrel exists (#2175's unit red).
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}))
+
+vi.mock("@/api", () => ({
+  useGetOrganization: () => ({ data: { data: { name: "Org" } } }),
 }))
 
 vi.mock("../sales-credit-note-api", () => ({
