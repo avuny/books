@@ -184,7 +184,7 @@ describe("role routes", () => {
     it("answers 403 with ROLE_ESCALATION_NOT_ALLOWED, not 500", async () => {
       const mockService = {
         create: vi.fn().mockResolvedValue(
-          fail({ error: RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED, msg: "You can only grant permissions you already have" })
+          fail({ error: RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED, msg: "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself" })
         ),
       } as unknown as RoleService
 
@@ -252,7 +252,7 @@ describe("role routes", () => {
     it("answers 403 with ROLE_ESCALATION_NOT_ALLOWED, not 500", async () => {
       const mockService = {
         update: vi.fn().mockResolvedValue(
-          fail({ error: RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED, msg: "You can only grant permissions you already have" })
+          fail({ error: RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED, msg: "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself" })
         ),
       } as unknown as RoleService
 
@@ -275,9 +275,15 @@ describe("role routes", () => {
       })
 
       expect(res.status).toBe(403)
-      const json = (await res.json()) as { success: boolean; code: string }
+      const json = (await res.json()) as { success: boolean; code: string; message: string }
       expect(json.success).toBe(false)
       expect(json.code).toBe(RoleErrorCode.ROLE_ESCALATION_NOT_ALLOWED)
+      // The response sentence is the locale/map one, not the service's msg, and it has to be true for
+      // every path this code answers - including the one where a person is removing a DENY from a role
+      // they hold rather than granting anything (#2166 review).
+      expect(json.message).toBe(
+        "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself"
+      )
     })
   })
 

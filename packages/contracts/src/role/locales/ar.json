@@ -9,7 +9,7 @@
     "ROLE_INVALID_PERMISSION": "إحدى الصلاحيات غير صالحة.",
     "ROLE_MEMBER_NOT_FOUND": "العضو غير موجود.",
     "ROLE_MEMBER_NOT_ASSIGNABLE": "يمكن إسناد الأدوار فقط للأعضاء المُدارين النشطين.",
-    "ROLE_ESCALATION_NOT_ALLOWED": "يمكنك فقط منح صلاحيات لديك بالفعل."
+    "ROLE_ESCALATION_NOT_ALLOWED": "لا يمكنك منح صلاحيات لا تملكها، أو إسناد دور لنفسك، أو تعديل دور تحمله أنت."
   },
   "labels": {
     "resources": {

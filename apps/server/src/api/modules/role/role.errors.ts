@@ -35,15 +35,18 @@ export const roleErrorsHttpMap = {
     responseMessage: "Roles can only be assigned to active managed members",
   },
   /**
-   * One code, one sentence, because the same rule is behind four refusals: assigning a role whose
-   * permissions the actor lacks, assigning one to themselves, writing a role's contents with
-   * permissions they do not hold, and rewriting a role they hold (#2136, #2158, #2163). The sentence
-   * is action-neutral so it is true for all four - an assign-only sentence was answering a person
-   * who was writing a role's contents (#2163). Splitting the code per action would make every client
-   * learn a second code to render the same refusal, so the sentence carries the generality instead.
+   * One code for four refusals, and one sentence that names all three rules behind them: assigning a
+   * role whose permissions the actor lacks, assigning any role to themselves, writing a role's
+   * contents beyond what they hold, and rewriting a role they hold (#2136, #2158, #2163).
+   *
+   * The first sentence here answered only the granting case. It was true for two of the four paths
+   * and described the opposite of the third: a person removing a DENY from a role they hold, or
+   * renaming it, does already hold the permissions in question - they are taking access away, not
+   * granting it (#2166 review). The sentence now names each rule, so it is true whichever refusal
+   * the person met, and the client still learns one code for the one 403.
    */
   ROLE_ESCALATION_NOT_ALLOWED: {
     statusCode: 403,
-    responseMessage: "You can only grant permissions you already have",
+    responseMessage: "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself",
   },
 } as const satisfies Record<RoleErrorCode, ErrorMeta>
