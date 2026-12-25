@@ -731,3 +731,95 @@ export async function seedTaxedPurchase(
     whtCode: wht.code,
   }
 }
+
+export interface PostedReturnSeed {
+  returnId: string
+  returnNumber: string
+  deliveryId: string
+  /** The posted invoice the delivery was billed on: the document a credit note is issued against. */
+  invoiceId: string
+  invoiceNumber: string
+}
+
+/**
+ * A posted sales return, its posted invoice, and the invoice still owing - the three things the
+ * sales-returns screen needs to show anything but an empty state (#2170).
+ *
+ * The invoice has to be **posted with money still owed**, because a credit note cannot exceed what
+ * is still due and the invoice picker deliberately does not offer a fully paid one. The return has
+ * to be **posted**, because the credit-note action only exists on a posted return: a draft return
+ * cannot be linked to a note at all (`checkReturnLink` refuses a non-posted return).
+ *
+ * The return line names its allocation because a posted delivery has them, and the service refuses
+ * a line on a delivery with allocations that does not say which batch slice it gives back.
+ */
+export async function seedPostedReturnWithOwedInvoice(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<PostedReturnSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const returnable = await call<{
+    lines: {
+      salesDeliveryLineId: string
+      allocations: { stockMovementLineId: string; returnableBaseQty: string }[]
+      returnableBaseQty: string
+    }[]
+  }>(
+    request,
+    account,
+    "GET",
+    `/salesReturn${org}/sales-deliveries/${draft.deliveryId}/returnable-lines`
+  )
+  const line = returnable.lines.find((l) => l.returnableBaseQty !== "0")
+  if (!line)
+    throw new Error(
+      `delivery ${draft.deliveryId} has nothing returnable after invoicing`
+    )
+  const allocation = line.allocations.find((a) => a.stockMovementLineId)
+  if (!allocation)
+    throw new Error(
+      `delivery line ${line.salesDeliveryLineId} has no allocation to return against`
+    )
+  const today = new Date().toISOString().slice(0, 10)
+  const created = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/salesReturn${org}/sales-returns`,
+    {
+      salesDeliveryId: draft.deliveryId,
+      returnDate: today,
+      lines: [
+        {
+          salesDeliveryLineId: line.salesDeliveryLineId,
+          quantity: "1",
+          stockMovementLineId: allocation.stockMovementLineId,
+          condition: "RESTOCK",
+          reasonCode: "NOT_NEEDED",
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/salesReturn${org}/sales-returns/${created.id}/post`,
+    {}
+  )
+  return {
+    returnId: created.id,
+    returnNumber: created.number,
+    deliveryId: draft.deliveryId,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+  }
+}

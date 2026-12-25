@@ -96,6 +96,17 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
     ready: "h1",
   },
+  // #2170: the sales-returns list had no captured path at all, so every change to it landed on a
+  // written exemption instead of a picture. This entry photographs the routed screen itself - its
+  // headings, its table and its empty state, in every combination - which is the half a route
+  // capture can carry. The row action and the dialog it opens are the other half, and they need a
+  // posted return to exist at all: `salesReturnCreditNote` below seeds one and captures them.
+  {
+    slug: "sales-returns",
+    path: ({ orgId }) => `/organization/${orgId}/sales-returns`,
+    ready: "h1",
+    covers: ["features/sales-return-module/list/sales-return-list.tsx"],
+  },
   {
     slug: "customer-payments",
     path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
@@ -347,6 +358,7 @@ export const GROUP_SCREENS = {
     "sales-orders",
     "customer-statement",
     "sales-credit-notes",
+    "sales-returns",
     "customer-payments",
     "boms",
     "boms-new",
@@ -465,6 +477,16 @@ export const EXTRA_CAPTURES = {
   // prints itself from. Shot in every combination: it follows the page direction, so Arabic is a
   // different picture.
   salesCreditNotePrint: { screen: "sales-credit-note-print", combos: ALL_COMBOS },
+  // #2170: the credit-note dialog the sales-returns list opens. No routed screen reaches it - it is
+  // a dialog behind the row action on a posted return - so the capture seeds a posted return with
+  // its posted, partly-owed invoice, opens that action and waits for the dialog. It is the surface
+  // #2167 added and the reason the list is captured at all: the picture has to show the dialog open
+  // with the return's own invoice in it, not an empty form.
+  salesReturnCreditNote: {
+    screen: "sales-return-credit-note",
+    combos: ALL_COMBOS,
+    covers: ["features/sales-return-module/credit/return-credit-note-dialog.tsx"],
+  },
   // #1936: the printable sales order. The detail screen prints it from a dialog, so the capture opens
   // that action on a seeded confirmed order and waits for `#sales-order-document`, the element the
   // document prints itself from. Shot in every combination: it follows the page direction, so Arabic
