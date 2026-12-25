@@ -47,16 +47,19 @@ export function DocumentMobileCard({
 }: DocumentMobileCardProps) {
   return (
     <div
-      className={cn("space-y-3 p-4", onClick && "cursor-pointer active:bg-muted/60")}
+      className={cn(
+        "space-y-3 p-4",
+        onClick && "cursor-pointer active:bg-muted/60"
+      )}
       onClick={onClick}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <div className="break-words text-sm font-medium text-foreground">
+          <div className="text-sm font-medium break-words text-foreground">
             {title}
           </div>
           {subtitle ? (
-            <div className="break-words text-xs text-muted-foreground">
+            <div className="text-xs break-words text-muted-foreground">
               {subtitle}
             </div>
           ) : null}
@@ -84,7 +87,9 @@ export function DocumentMobileCard({
               that action instead of stretching across an empty band. One rule for every card -
               the alternative, a second mode for cards with one action, is how five shared cards
               turn back into five behaviours. */}
-          <div className="flex w-fit flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex w-fit flex-wrap items-center gap-2">
+            {actions}
+          </div>
         </div>
       ) : null}
     </div>
