@@ -1,3 +1,4 @@
+import { DocumentMobileCard } from "@/components/document-mobile-card"
 import { useCallback, useMemo, useState } from "react"
 import type { ColumnDef, PaginationState } from "@tanstack/react-table"
 import { CheckCircle2, Eye, Trash2, XCircle } from "lucide-react"
@@ -8,7 +9,6 @@ import { ApiErrorState } from "@/components/query-error-state"
 import {
   ConfirmDialog,
   DataTable,
-  DataTableMobileCard,
   DataTablePagination,
   DataTableRowActions,
   DataTableSearch,
@@ -325,7 +325,7 @@ export function PurchaseOrderList({ orgId, onViewOrder, createAction }: Props) {
           // #2173: at 390px the seven-column table put the row actions past the right
           // edge with nothing saying they were there. The card carries the same fields
           // and the same action list, so the two layouts cannot drift apart.
-          <DataTableMobileCard
+          <DocumentMobileCard
             title={row.original.number}
             subtitle={row.original.partyName ?? "—"}
             badge={
@@ -350,6 +350,7 @@ export function PurchaseOrderList({ orgId, onViewOrder, createAction }: Props) {
                   row.original.currency,
                   i18n.language
                 ),
+                wide: true,
               },
             ]}
             actions={

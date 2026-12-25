@@ -1,10 +1,10 @@
+import { DocumentMobileCard } from "@/components/document-mobile-card"
 import { useState } from "react"
 import { Printer } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useGetOrganization } from "@/api"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
-import { DataTableMobileCard } from "@workspace/ui/blocks/data-table"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
   Dialog,
@@ -212,7 +212,7 @@ export function SalesCreditNoteList({ orgId }: Props) {
               </p>
             ) : (
               notes.map((p) => (
-                <DataTableMobileCard
+                <DocumentMobileCard
                   key={p.id}
                   title={p.number}
                   subtitle={p.customerName ?? ""}
@@ -227,10 +227,11 @@ export function SalesCreditNoteList({ orgId }: Props) {
                       label: t("ui.invoice"),
                       value: p.salesInvoiceNumber ?? p.salesInvoiceId,
                     },
-                    { label: t("ui.reason"), value: p.reason, wrap: true },
+                    { label: t("ui.reason"), value: p.reason, wide: true },
                     {
                       label: t("ui.amount"),
                       value: formatMinorAmount(p.total, p.currency, i18n.language),
+                      wide: true,
                     },
                   ]}
                   actions={rowActions(p)}

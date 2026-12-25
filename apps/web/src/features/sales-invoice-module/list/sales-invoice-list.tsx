@@ -1,10 +1,10 @@
+import { DocumentMobileCard } from "@/components/document-mobile-card"
 import { useCallback, useMemo, useState } from "react"
 import type { ColumnDef, PaginationState } from "@tanstack/react-table"
 import { useTranslation } from "react-i18next"
 import { ApiErrorState } from "@/components/query-error-state"
 import {
   DataTable,
-  DataTableMobileCard,
   DataTablePagination,
   DataTableSearch,
   DataTableToolbar,
@@ -204,7 +204,7 @@ export function SalesInvoiceList({
         renderMobileCard={(row) => (
           // #2173: eight columns at 390px put `status` and `payment` off the right edge
           // with no affordance saying so. The card carries every column the table does.
-          <DataTableMobileCard
+          <DocumentMobileCard
             title={row.original.number}
             subtitle={row.original.customerName ?? ""}
             badge={
@@ -225,6 +225,7 @@ export function SalesInvoiceList({
                   row.original.currency,
                   i18n.language
                 ),
+                wide: true,
               },
               {
                 label: t("ui.outstanding"),

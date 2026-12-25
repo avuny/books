@@ -1,8 +1,8 @@
+import { DocumentMobileCard } from "@/components/document-mobile-card"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
-import { DataTableMobileCard } from "@workspace/ui/blocks/data-table"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
   Dialog,
@@ -201,7 +201,7 @@ export function CustomerPaymentList({ orgId }: Props) {
               </p>
             ) : (
               payments.map((p) => (
-                <DataTableMobileCard
+                <DocumentMobileCard
                   key={p.id}
                   title={p.number}
                   subtitle={p.partyName ?? ""}
@@ -219,13 +219,14 @@ export function CustomerPaymentList({ orgId }: Props) {
                     {
                       label: t("ui.amount"),
                       value: formatMinorAmount(p.amount, p.currency, i18n.language),
+                      wide: true,
                     },
                     {
                       label: t("ui.invoices"),
                       value: p.allocations
                         .map((a) => a.salesInvoiceNumber ?? a.salesInvoiceId)
                         .join(", "),
-                      wrap: true,
+                      wide: true,
                     },
                   ]}
                   actions={rowActions(p)}
