@@ -147,7 +147,9 @@ export function SalesInvoiceDetails({ orgId, invoiceId, onBack }: Props) {
             <ArrowLeft className="size-4 rtl:rotate-180" />
             {t("ui.back")}
           </Button>
-          <h1 className="text-xl font-semibold">{invoice.number}</h1>
+          {/* #2145: a draft has no number until it is issued, so the heading says what it is instead of showing
+              a number that does not exist yet - or, worse, one that could still change. */}
+          <h1 className="text-xl font-semibold">{invoice.number ?? t(`labels.status.${invoice.status}`)}</h1>
           <span className="rounded-md border px-2 py-0.5 text-xs">
             {t(`labels.status.${invoice.status}`)}
           </span>

@@ -14,6 +14,7 @@ import {
   customerPaymentAllocations,
   customerPayments,
   salesCreditNotes,
+  salesInvoiceCounters,
   units,
   type DB,
   type Tx,
@@ -173,12 +174,20 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
       return db.transaction(fn)
     },
 
-    async maxNumberSuffix(orgId, tx) {
+    /**
+     * Takes the next number from the organization's counter (#2145). One statement, so two posting
+     * transactions cannot read the same value: the upsert advances the row and returns the new number.
+     */
+    async nextNumber(orgId, tx) {
       const [r] = await ex(tx)
-        .select({ max: sql<string | null>`max(substring(${salesInvoices.number} from 5)::bigint)` })
-        .from(salesInvoices)
-        .where(eq(salesInvoices.orgId, orgId))
-      return Number(r?.max ?? 0)
+        .insert(salesInvoiceCounters)
+        .values({ orgId, lastNumber: 1 })
+        .onConflictDoUpdate({
+          target: salesInvoiceCounters.orgId,
+          set: { lastNumber: sql`${salesInvoiceCounters.lastNumber} + 1` },
+        })
+        .returning({ lastNumber: salesInvoiceCounters.lastNumber })
+      return Number(r?.lastNumber ?? 1)
     },
 
     async insertAggregate(orgId, values, lines, tx) {

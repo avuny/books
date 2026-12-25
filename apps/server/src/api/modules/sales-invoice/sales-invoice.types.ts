@@ -76,7 +76,8 @@ export interface CustomerStatementSource {
 
 export interface SalesInvoiceRepository {
   transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>
-  maxNumberSuffix(orgId: string, tx?: Tx): Promise<number>
+  /** The next invoice number for this organization, taken atomically (#2145). */
+  nextNumber(orgId: string, tx?: Tx): Promise<number>
   insertAggregate(
     orgId: string,
     values: Omit<NewSalesInvoice, "orgId">,

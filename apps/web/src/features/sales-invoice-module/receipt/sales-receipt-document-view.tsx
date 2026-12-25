@@ -81,7 +81,7 @@ export function SalesReceiptDocumentView({
           />
           <DocumentField
             label={t("ui.receiptDocument.invoice")}
-            value={invoice.number}
+            value={invoice.number ?? ""}
             ltr
           />
           <DocumentField

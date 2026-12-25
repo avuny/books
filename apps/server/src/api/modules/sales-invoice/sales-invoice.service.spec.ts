@@ -31,13 +31,16 @@ const deliveryLine = (over: Partial<InvoiceableDeliveryLine> = {}): InvoiceableD
 
 function setup(opts: { allowed?: boolean; credited?: boolean; arInvoices?: any[]; statement?: any; ledger?: string; lines?: InvoiceableDeliveryLine[]; orderStatus?: string; noOrder?: boolean; paid?: boolean; payments?: any; quota?: any; tax?: FakeTax; reverseFails?: boolean } = {}) {
   const invoices = new Map<string, any>()
+  /** The organization's number counter (#2145): advanced only when an invoice is issued. */
+  let issued = 0
+  let seq = 0
   const lines = opts.lines ?? [deliveryLine()]
   const counters: Record<string, string> = { "sol-1": "0" }
   const repository = {
     transaction: async (fn: any) => fn({}),
-    maxNumberSuffix: async () => invoices.size,
+    nextNumber: async () => ++issued,
     insertAggregate: async (_o: string, values: any, ls: any[]) => {
-      const row = { id: `inv-${invoices.size + 1}`, ...values, createdAt: new Date(), updatedAt: new Date() }
+      const row = { id: `inv-${++seq}`, ...values, createdAt: new Date(), updatedAt: new Date() }
       invoices.set(row.id, { row, lines: ls.map((l, i) => ({ id: `il-${i}`, salesInvoiceId: row.id, ...l })) })
       return { ok: true, row }
     },
@@ -187,7 +190,8 @@ describe("sales invoice service", () => {
     const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
     expect(res.success).toBe(true)
     if (!res.success) return
-    expect(res.data.number).toBe("INV-000001")
+    // #2145: a draft carries no number; it is taken when the invoice is issued.
+    expect(res.data.number).toBeNull()
     expect(res.data.customerName).toBe("Acme Trading")
     expect(res.data.subtotal).toBe("90000")
     expect(res.data.discountAmount).toBe("10000")
@@ -208,6 +212,49 @@ describe("sales invoice service", () => {
     if (!res.success) return
     expect(res.data.subtotal).toBe("36000")
     expect(res.data.discountAmount).toBe("4000")
+  })
+
+  it("takes the number at issue, so a deleted draft cannot hand its number to the next invoice (#2145)", async () => {
+    // Today: the first draft is created as INV-000001 and the second as INV-000002, deleting the first frees
+    // its number, and the next create takes max + 1 = INV-000002 again - a number that is already on the
+    // second draft, and on it for good once it posts. After #2145 a draft holds no number at all and the
+    // counter only moves when an invoice is issued.
+    const { service } = setup()
+    const first = await service.create(ACTOR, ORG, {
+      salesOrderId: SO,
+      invoiceDate: "2026-11-26",
+      lines: [{ salesDeliveryLineId: DL1, quantity: "4" }],
+    })
+    if (!first.success) throw new Error(first.error)
+    const second = await service.create(ACTOR, ORG, {
+      salesOrderId: SO,
+      invoiceDate: "2026-11-26",
+      lines: [{ salesDeliveryLineId: DL1, quantity: "3" }],
+    })
+    if (!second.success) throw new Error(second.error)
+
+    // A draft has no number, so nothing can be shown, quoted or printed from one before it is issued.
+    expect(first.data.number).toBeNull()
+    expect(second.data.number).toBeNull()
+
+    // Deleting the first draft must not leave a number for anything to inherit.
+    expect((await service.delete(ACTOR, ORG, first.data.id)).success).toBe(true)
+
+    const issuedFirst = await service.post(ACTOR, ORG, second.data.id)
+    if (!issuedFirst.success) throw new Error(issuedFirst.error)
+    expect(issuedFirst.data.number).toBe("INV-000001")
+
+    // The counter keeps moving: the next invoice issued takes the next number, not the last one back.
+    const third = await service.create(ACTOR, ORG, {
+      salesOrderId: SO,
+      invoiceDate: "2026-11-26",
+      lines: [{ salesDeliveryLineId: DL1, quantity: "1" }],
+    })
+    if (!third.success) throw new Error(third.error)
+    expect(third.data.number).toBeNull()
+    const issuedSecond = await service.post(ACTOR, ORG, third.data.id)
+    if (!issuedSecond.success) throw new Error(issuedSecond.error)
+    expect(issuedSecond.data.number).toBe("INV-000002")
   })
 
   it("says nothing to invoice when everything is already invoiced", async () => {
