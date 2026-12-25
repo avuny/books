@@ -52,7 +52,7 @@ A pending row past its `expires_at` is treated as `expired` even before the back
 - **`roleId` is required** — invitations without a role are rejected with `ORGANIZATION_INVITATION_ROLE_NOT_FOUND`.
 - The resolved role must exist in the organization (`roleService.getById`).
 - If the identifier matches an existing verified user and that user is already an **active member**, return `ORGANIZATION_INVITATION_ALREADY_MEMBER`.
-- If the organization's plan member limit is reached (active + pending ≥ max), return `ORGANIZATION_INVITATION_LIMIT_REACHED`.
+- If the organization's plan member limit is reached (active + pending ≥ max), return `ORGANIZATION_INVITATION_LIMIT_REACHED`. The count and the insert run in one transaction under the per-org `org_members:` advisory lock (#2144), so parallel creates cannot both pass the check.
 - Stale (expired) pending invitations for the same target are flipped to `expired` before inserting.
 - If a live pending invitation for the same identifier/user already exists, return `ORGANIZATION_INVITATION_ALREADY_PENDING`.
 - A plaintext 256-bit random token is generated; only its SHA-256 hash is stored.
@@ -100,7 +100,7 @@ Used when a **signed-in user** follows an email/WhatsApp link.
 - Invitation must be pending and not expired.
 - Organization must be active.
 - Actor must not already be an active member.
-- Plan member limit checked; `ORGANIZATION_INVITATION_LIMIT_REACHED` if exceeded.
+- Plan member limit checked against **active** members only (the invitation being accepted does not count against itself: 1 active + this invite = 2/2 succeeds); `ORGANIZATION_INVITATION_LIMIT_REACHED` if exceeded. The count, the member insert and the accepted marking commit in one transaction under the per-org `org_members:` advisory lock (#2144), so parallel accepts cannot exceed the cap.
 - Calls `organizationUserService.addMember` to add the user (re-activates if previously inactive).
 - If invitation specifies a `role_id`, calls `roleService.assignRole` to assign the role.
 - Sets invitation to `accepted`, revokes other pending invitations for the same person in the same org.

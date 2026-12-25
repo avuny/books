@@ -114,6 +114,7 @@
     "src/api/modules/opportunity/opportunity.routes.int.test.ts": 118.8,
     "src/api/modules/org-structure/org-structure.routes.int.test.ts": 87.5,
     "src/api/modules/organization-feature/organization-feature.routes.int.test.ts": 0.9,
+    "src/api/modules/organization-invitation/organization-invitation.seat-limit.int.test.ts": 6.5,
     "src/api/modules/organization-module/organization-module.routes.int.test.ts": 5.3,
     "src/api/modules/organization-user/pos-pin.routes.int.test.ts": 12.9,
     "src/api/modules/organization-user/remove-member.int.test.ts": 6.5,
