@@ -62,6 +62,15 @@ class Fake {
     this.rules.push(row)
     return { ok: true as const, row }
   }
+  async updateRule(o: string, id: string, patch: Row) {
+    const r = this.rules.find((x) => x.orgId === o && x.id === id)
+    if (!r) return { ok: false as const, reason: "not_found" as const }
+    if (patch.priority !== undefined && this.rules.some((x) => x.orgId === o && x.id !== id && x.priority === patch.priority)) {
+      return { ok: false as const, reason: "priority_taken" as const }
+    }
+    Object.assign(r, patch)
+    return { ok: true as const, row: r }
+  }
   async findCodeById(o: string, id: string) {
     return this.codes.find((c) => c.orgId === o && c.id === id) ?? null
   }
@@ -349,6 +358,34 @@ describe("tax service", () => {
     ])
     expect(code(await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: 500, effectiveFrom: "2026-03-01" }))).toBe(Err.TAX_RATE_OVERLAP)
     expect(fake.rates).toHaveLength(2)
+  })
+
+  const mkRule = async (over: Record<string, unknown> = {}) => {
+    const c = await mkCode()
+    const r = await svc.createRule(PERSON, ORG, { priority: 10, effectiveFrom: "2026-01-01", resultTaxCodeId: c.id, ...over })
+    if (!r.success) throw new Error(r.error)
+    return r.data
+  }
+
+  it("refuses a region on a new rule, because no jurisdiction source can match it (#1904)", async () => {
+    const c = await mkCode()
+    const refused = await svc.createRule(PERSON, ORG, { priority: 10, effectiveFrom: "2026-01-01", resultTaxCodeId: c.id, region: "EG" })
+    expect(code(refused)).toBe(Err.TAX_REGION_NOT_USABLE)
+    expect(fake.rules).toHaveLength(0)
+    // A blank region is not a region: an empty form field must still save, and it is stored as absent.
+    const blank = await svc.createRule(PERSON, ORG, { priority: 10, effectiveFrom: "2026-01-01", resultTaxCodeId: c.id, region: "   " })
+    expect(blank.success).toBe(true)
+    expect(fake.rules[0]?.region).toBeNull()
+  })
+
+  it("a region already on a rule can be cleared but not set or changed (#1904)", async () => {
+    const rule = await mkRule()
+    fake.rules[0]!.region = "EG" // a rule configured before this guard existed
+    expect(code(await svc.updateRule(PERSON, ORG, rule.id, { region: "Cairo" }))).toBe(Err.TAX_REGION_NOT_USABLE)
+    // Echoing the stored value is not a change, so an edit of another field on such a rule still saves.
+    expect((await svc.updateRule(PERSON, ORG, rule.id, { priority: 20, region: "EG" })).success).toBe(true)
+    expect((await svc.updateRule(PERSON, ORG, rule.id, { region: null })).success).toBe(true)
+    expect(fake.rules[0]?.region).toBeNull()
   })
 
   describe("calculate", () => {
