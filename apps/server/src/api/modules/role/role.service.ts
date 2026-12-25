@@ -65,6 +65,9 @@ const MSG = {
   systemReadonly: "System roles cannot be changed or deleted",
   nameTaken: "A role with this name already exists",
   memberNotFound: "Member not found",
+  // The published sentence is the locale/map one; this copy keeps the log line saying the same thing
+  // as the response, and names all three rules so a log reader is not told the wrong one (#2166).
+  escalation: "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself",
 } as const
 
 const keyOf = (s: { effect: string; resource: string; action: string; resourceId: string }) =>
@@ -184,7 +187,7 @@ export function createRoleService(deps: RoleServiceDeps) {
     if (subject && subject.userId === actorId)
       return failure(
         Err.ROLE_ESCALATION_NOT_ALLOWED,
-        "You can only assign roles whose permissions you already have"
+        MSG.escalation
       )
     const statementsByRole = await repo.listStatementsForRoles([...addRoleIds], tx)
     const escalates = addRoleIds.some(
@@ -193,7 +196,7 @@ export function createRoleService(deps: RoleServiceDeps) {
     if (escalates)
       return failure(
         Err.ROLE_ESCALATION_NOT_ALLOWED,
-        "You can only assign roles whose permissions you already have"
+        MSG.escalation
       )
     return null
   }
@@ -225,7 +228,7 @@ export function createRoleService(deps: RoleServiceDeps) {
     if (params.statements.every((s) => grantsAll(actor, [s]))) return null
     return failure(
       Err.ROLE_ESCALATION_NOT_ALLOWED,
-      "You can only grant permissions you already have"
+      MSG.escalation
     )
   }
 
@@ -453,7 +456,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         if (actor.kind !== "owner" && (await holdsRole({ orgId, actorId, roleId, tx })))
           return failure(
             Err.ROLE_ESCALATION_NOT_ALLOWED,
-            "You cannot change a role you hold yourself"
+            MSG.escalation
           )
 
         if (rawStatements) {

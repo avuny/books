@@ -72,7 +72,7 @@ The role module provides Role-Based Access Control (RBAC) and permissions manage
 
 ### 3.4 Member Role Assignment (`PUT /organizations/{orgId}/members/{memberId}/roles`)
 - Roles can only be assigned to active members of type `managed` (`ROLE_MEMBER_NOT_ASSIGNABLE`).
-- Privilege escalation guard: the assigner must already possess every permission grant contained within the assigned roles (`ROLE_ESCALATION_NOT_ALLOWED`).
+- Privilege escalation guard (`ROLE_ESCALATION_NOT_ALLOWED`), one code over three rules: the assigner must already possess every permission grant contained within the assigned roles; no one assigns a role to themselves; and a non-owner may not rewrite a role they hold, because replacing its statements is how a DENY gets shed (#2136).
 - Invalidates the cached permissions for the target member.
 
 ### 3.5 Permissions Discovery (`GET /me/organizations/{orgId}/permissions`)
@@ -93,7 +93,7 @@ The role module provides Role-Based Access Control (RBAC) and permissions manage
 | `ROLE_INVALID_PERMISSION` | 422 | A permission statement action or resource is unknown. |
 | `ROLE_MEMBER_NOT_FOUND` | 404 | Target member not found. |
 | `ROLE_MEMBER_NOT_ASSIGNABLE` | 409 | Target member is not an active managed user. |
-| `ROLE_ESCALATION_NOT_ALLOWED` | 403 | Assigner attempted to grant permissions they do not possess. |
+| `ROLE_ESCALATION_NOT_ALLOWED` | 403 | The change would grant permissions the actor does not hold, assign a role to the actor themselves, or rewrite a role the actor holds. |
 
 ---
 

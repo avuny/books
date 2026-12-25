@@ -6,6 +6,11 @@ import type { PermissionResolver } from "./role.permissions.js"
 import type { RoleRepository } from "./role.repository.js"
 import type { OrganizationModeCatalogSource } from "../shared/organization-mode-catalog.source.js"
 
+// The sentence the caller is shown (#2166 review): asserted here so a wrong one cannot ship through
+// a green suite that only checks the code.
+const ESCALATION_MSG =
+  "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself"
+
 vi.mock("../../db.js", () => ({ db: {} }))
 
 const NOW = new Date("2026-10-28T09:00:00Z")
@@ -294,7 +299,7 @@ describe("roleService", () => {
       it("a manager cannot grant a role with permissions they do not hold", async () => {
         t.repository.listStatementsForRoles.mockResolvedValue(new Map([["admin", [allow("*", "*")]]]))
         const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-sara", { roleIds: ["admin"] })
-        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
         expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
       })
 
@@ -308,7 +313,7 @@ describe("roleService", () => {
         t.repository.findMember.mockResolvedValue(member({ id: "m-mgr", userId: "u-mgr" }))
         t.repository.listStatementsForRoles.mockResolvedValue(new Map([["reader", [allow("role", "read")]]]))
         const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-mgr", { roleIds: ["reader"] })
-        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
       })
     })
   })
@@ -339,7 +344,7 @@ describe("roleService", () => {
         name: "Sneaky",
         permissions: [wildcard],
       })
-      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
       expect(t.repository.insertRole).not.toHaveBeenCalled()
       expect(t.repository.replaceStatements).not.toHaveBeenCalled()
     })
@@ -366,7 +371,7 @@ describe("roleService", () => {
       const res = await t.service.update("u-actor", "org-1", "role-held", {
         permissions: [wildcard],
       })
-      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
       expect(t.repository.replaceStatements).not.toHaveBeenCalled()
     })
 
@@ -383,7 +388,7 @@ describe("roleService", () => {
       const res = await t.service.update("u-actor", "org-1", "role-custom", {
         permissions: [wildcard],
       })
-      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
       expect(t.repository.replaceStatements).not.toHaveBeenCalled()
     })
 
@@ -396,7 +401,7 @@ describe("roleService", () => {
       const res = await t.service.update("u-actor", "org-1", "role-other", {
         permissions: [allow("role", "read"), wildcard],
       })
-      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
       expect(t.repository.replaceStatements).not.toHaveBeenCalled()
     })
 
@@ -673,7 +678,7 @@ describe("roleService", () => {
       const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-sara", {
         roleIds: ["sales-role"],
       })
-      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
       expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
     })
 
