@@ -113,7 +113,7 @@ export const taxRuleRoutes = ({
       201: jsonOk("Tax rule created", TaxRuleDtoSchema),
       403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
       404: jsonError("Not found", [Code.TAX_CODE_NOT_FOUND, Code.TAX_GROUP_NOT_FOUND, Code.TAX_CLASS_NOT_FOUND]),
-      422: jsonError("Invalid rule", [Code.TAX_RULE_INVALID]),
+      422: jsonError("Invalid rule", [Code.TAX_RULE_INVALID, Code.TAX_REGION_NOT_USABLE]),
       ...globalErrorResponses,
     },
   })
@@ -128,7 +128,7 @@ export const taxRuleRoutes = ({
       c,
       result: result.success ? { success: true, data: toTaxRuleDto(result.data) } : result,
       successStatus: 201,
-      errorMap: pickTaxErrors("TAX_CODE_NOT_FOUND", "TAX_GROUP_NOT_FOUND", "TAX_CLASS_NOT_FOUND", "TAX_RULE_INVALID"),
+      errorMap: pickTaxErrors("TAX_CODE_NOT_FOUND", "TAX_GROUP_NOT_FOUND", "TAX_CLASS_NOT_FOUND", "TAX_RULE_INVALID", "TAX_REGION_NOT_USABLE"),
       errorTrans,
       moduleName: "tax",
     })
@@ -154,7 +154,7 @@ export const taxRuleRoutes = ({
         Code.TAX_GROUP_NOT_FOUND,
         Code.TAX_CLASS_NOT_FOUND,
       ]),
-      422: jsonError("Invalid rule", [Code.TAX_RULE_INVALID]),
+      422: jsonError("Invalid rule", [Code.TAX_RULE_INVALID, Code.TAX_REGION_NOT_USABLE]),
       ...globalErrorResponses,
     },
   })
@@ -169,7 +169,7 @@ export const taxRuleRoutes = ({
       c,
       result: result.success ? { success: true, data: toTaxRuleDto(result.data) } : result,
       successStatus: 200,
-      errorMap: pickTaxErrors("TAX_RULE_NOT_FOUND", "TAX_CODE_NOT_FOUND", "TAX_GROUP_NOT_FOUND", "TAX_CLASS_NOT_FOUND", "TAX_RULE_INVALID"),
+      errorMap: pickTaxErrors("TAX_RULE_NOT_FOUND", "TAX_CODE_NOT_FOUND", "TAX_GROUP_NOT_FOUND", "TAX_CLASS_NOT_FOUND", "TAX_RULE_INVALID", "TAX_REGION_NOT_USABLE"),
       errorTrans,
       moduleName: "tax",
     })
