@@ -661,7 +661,7 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     // The app-mode answer: the mode is either not offered at all, or offers nothing usable —
     // never a destination the member can open while the module behind it is off.
     const workspace = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
-    const mode = workspace.modes.find((entry) => entry.modeId === seeded.modeId)
+    const mode = workspace.availableModes.find((entry) => entry.modeId === seeded.modeId)
     if (mode) {
       const destinations = mode.sections.flatMap((section) => section.destinations)
       expect(destinations.length).toBeGreaterThan(0)
@@ -686,7 +686,7 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     await recomputeEntitlements(db, org.id, { cause: "workspace_1080_sales_on" })
 
     const after = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
-    const afterMode = after.modes.find((entry) => entry.modeId === seeded.modeId)
+    const afterMode = after.availableModes.find((entry) => entry.modeId === seeded.modeId)
     expect(afterMode, "the mode is offered once its module is on").toBeDefined()
     const afterDestinations = afterMode!.sections.flatMap((section) => section.destinations)
     expect(afterDestinations.some((destination) => !destination.locked)).toBe(true)
