@@ -4,6 +4,8 @@ import {
   type ModeWorkspaceResponse,
   type PermissionKey,
 } from "@avuny/contracts"
+import { APP_MODULE_CATALOG } from "@avuny/contracts/app-catalog"
+import { EntitlementErrorCode } from "@avuny/contracts/entitlement"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import {
   businessApplicationModes,
@@ -639,5 +641,54 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
     const taxOn = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
     expect(taxOn.globals.map((global) => global.key)).toContain("global.tax")
+  })
+  it("gives one answer when an organization sits in a mode whose module is off (#1080 criterion 4)", async () => {
+    // Criterion 4: the app-mode gate and the module gate cannot disagree. Both are read here on
+    // the same organization in the same state, and the assertion is not "both refuse" but "both
+    // name the same module", because two refusals that name different reasons are the defect the
+    // second reproduction on #1080 reported.
+    const org = await entitledOrg() // inventory on; sales is not
+    const salesEntry = APP_MODULE_CATALOG.find((entry) => entry.modules.includes("customer"))
+    expect(salesEntry, "the catalog derives a module for the customers destination").toBeDefined()
+
+    const seeded = await seedApplication("Sales", [salesEntry!.key])
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      ...salesEntry!.permissionKeys.map((key) => ({ key: key as PermissionKey })),
+    ])
+
+    // The app-mode answer: the mode is either not offered at all, or offers nothing usable —
+    // never a destination the member can open while the module behind it is off.
+    const workspace = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const mode = workspace.modes.find((entry) => entry.modeId === seeded.modeId)
+    if (mode) {
+      const destinations = mode.sections.flatMap((section) => section.destinations)
+      expect(destinations.length).toBeGreaterThan(0)
+      for (const destination of destinations) {
+        expect(
+          destination.locked,
+          `${destination.route} is offered as usable while sales is off`
+        ).toBeDefined()
+        expect(destination.locked!.module).toBe("sales")
+      }
+    }
+
+    // The module-gate answer: the route behind that destination refuses, and names the module.
+    const refused = await member.api.post(`/posSale/organizations/${org.id}/pos-sales`, { json: {} })
+    expect(refused.status).toBe(403)
+    expect((refused.body as { code?: string }).code).toBe(EntitlementErrorCode.MODULE_NOT_ENABLED)
+    expect((refused.body as { message?: string }).message ?? "").toContain("sales")
+
+    // Control: switch the module on and both answers change together, so the test is not passing
+    // on an organization that refuses everything for an unrelated reason.
+    await setModuleOverride(org.id, "module.sales", true, "workspace int test #1080")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_1080_sales_on" })
+
+    const after = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const afterMode = after.modes.find((entry) => entry.modeId === seeded.modeId)
+    expect(afterMode, "the mode is offered once its module is on").toBeDefined()
+    const afterDestinations = afterMode!.sections.flatMap((section) => section.destinations)
+    expect(afterDestinations.some((destination) => !destination.locked)).toBe(true)
   })
 })
