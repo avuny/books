@@ -198,6 +198,55 @@ export function createRoleService(deps: RoleServiceDeps) {
     return null
   }
 
+  /**
+   * The other half of the same policy (#2136): writing a role's statements is itself a grant.
+   * `grantViolation` covers handing an existing role to somebody; this covers writing its contents,
+   * which had no guard at all and let a holder of `update:role` turn a held role into `*:*`, or
+   * replace the statements of a custom role it holds and drop the DENY that role was carrying.
+   *
+   * Only statements the actor does not already hold are judged, so a narrow administrator can still
+   * save a role whose stored grants it does not hold itself - the same rule that keeps stored mode
+   * grants out of validation (#1402). The owner bypasses, as everywhere else.
+   */
+  async function mintViolation(params: {
+    orgId: string
+    actorId: string
+    statements: readonly PermissionStatement[]
+    actor?: Actor
+  }): Promise<Failure | null> {
+    if (!params.statements.length) return null
+    const actor = params.actor ?? (await resolver.resolve(params.orgId, params.actorId))
+    if (actor.kind === "owner") return null
+    if (actor.kind === "none")
+      return failure(
+        Err.ROLE_PERMISSION_DENIED,
+        "You do not have permission to perform this action"
+      )
+    if (params.statements.every((s) => grantsAll(actor, [s]))) return null
+    return failure(
+      Err.ROLE_ESCALATION_NOT_ALLOWED,
+      "You can only grant permissions you already have"
+    )
+  }
+
+  /**
+   * Whether the actor holds this role themselves. A non-owner who holds a role may not edit it
+   * (#2136): `replaceStatements` rewrites the whole set, so an "edit" that only removes a DENY is
+   * the same operation as dropping it, and a check that only looked at added statements would miss
+   * exactly that.
+   */
+  async function holdsRole(params: {
+    orgId: string
+    actorId: string
+    roleId: string
+    tx?: TxArg
+  }): Promise<boolean> {
+    const membership = await repo.findMembership(params.orgId, params.actorId, params.tx)
+    if (!membership) return false
+    const held = await repo.listMemberRoles(membership.id, params.tx)
+    return held.some((r) => r.id === params.roleId)
+  }
+
   return {
     /** What the "create role" screen offers. */
     getCatalog(): Result<PermissionCatalogResponse, Code> {
@@ -343,6 +392,11 @@ export function createRoleService(deps: RoleServiceDeps) {
       if (invalid) return toFail(invalid)
       const statements = rawStatements as PermissionStatement[]
 
+      // A new role is nothing but new statements, so all of them are judged (#2136).
+      const actor = await resolver.resolve(orgId, actorId)
+      const minted = await mintViolation({ orgId, actorId, statements, actor })
+      if (minted) return toFail(minted)
+
       const outcome = await repo.transaction(async (tx) => {
         await repo.lockOrgRoles(orgId, tx)
         if (await repo.nameTaken(orgId, input.name, undefined, tx))
@@ -383,6 +437,7 @@ export function createRoleService(deps: RoleServiceDeps) {
       // read-only refusal and against the stored statements (#1402).
       const knownModeIds = rawStatements ? await knownModeIdsFor(orgId) : undefined
       const statements = rawStatements as PermissionStatement[] | undefined
+      const actor = await resolver.resolve(orgId, actorId)
 
       const outcome = await repo.transaction(async (tx) => {
         await repo.lockOrgRoles(orgId, tx)
@@ -393,6 +448,13 @@ export function createRoleService(deps: RoleServiceDeps) {
         // read-only, and a round-trip of its own mode grants can fail that check on an
         // organization with no application assigned.
         if (role.orgId === null) return failure(Err.ROLE_SYSTEM_READONLY, MSG.systemReadonly)
+        // A role the actor holds is not theirs to rewrite: removing a statement from it is how a
+        // DENY gets shed (#2136).
+        if (actor.kind !== "owner" && (await holdsRole({ orgId, actorId, roleId, tx })))
+          return failure(
+            Err.ROLE_ESCALATION_NOT_ALLOWED,
+            "You cannot change a role you hold yourself"
+          )
 
         if (rawStatements) {
           // Only statements being added or changed are validated (#1402). A statement identical
@@ -404,6 +466,13 @@ export function createRoleService(deps: RoleServiceDeps) {
           const changed = rawStatements.filter((s) => !storedKeys.has(keyOf(s)))
           const invalid = invalidPermission(changed, knownModeIds)
           if (invalid) return invalid
+          const minted = await mintViolation({
+            orgId,
+            actorId,
+            statements: changed as PermissionStatement[],
+            actor,
+          })
+          if (minted) return minted
         }
 
         if (
@@ -603,12 +672,28 @@ export function createRoleService(deps: RoleServiceDeps) {
       return fingerprintOf(await repo.listStatements(roleId))
     },
 
+    /**
+     * The one write path that gives a role without going through `setMemberRoles`, kept for the
+     * invitation acceptance (#706). It is guarded here rather than only in its caller (#2136): the
+     * member must exist in this organization, must be an active managed member (which also refuses
+     * the owner row, where a role means nothing), and the role must be visible here. The caller's
+     * own checks stay as they were; this is the guard that makes the service safe to call.
+     */
     async assignRole(params: {
       orgId: string
       memberId: string
       roleId: string
       assignedByUserId?: string | null
-    }): Promise<void> {
+    }): Promise<Result<null, Code>> {
+      const member = await repo.findMember(params.orgId, params.memberId)
+      if (!member) return fail({ error: Err.ROLE_MEMBER_NOT_FOUND, msg: MSG.memberNotFound })
+      if (member.type !== "managed" || !member.isActive)
+        return fail({
+          error: Err.ROLE_MEMBER_NOT_ASSIGNABLE,
+          msg: "Roles can only be assigned to active managed members",
+        })
+      const role = await repo.findVisibleById(params.orgId, params.roleId)
+      if (!role) return fail({ error: Err.ROLE_NOT_FOUND, msg: MSG.notFound })
       await repo.applyMemberRoles({
         orgId: params.orgId,
         orgUserId: params.memberId,
@@ -617,6 +702,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         assignedByUserId: params.assignedByUserId ?? null,
       })
       await resolver.invalidateMember(params.memberId)
+      return ok({ data: null, msg: "Role assigned" })
     },
   }
 }
