@@ -1,3 +1,4 @@
+import { DocumentMobileCard } from "@/components/document-mobile-card"
 import { useState } from "react"
 import { Printer } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -73,6 +74,64 @@ export function SalesCreditNoteList({ orgId }: Props) {
     }
   }
 
+  /**
+   * #2173: the same actions on both layouts. At 390px the eight-column table put this
+   * cell past the right edge, so the actions that make a credit note useful - print it,
+   * post it, reverse it - were only reachable by a sideways scroll nobody was told
+   * about. One block of buttons, rendered in the table cell and on the card.
+   */
+  const rowActions = (p: SalesCreditNoteDto) => (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => setPrinting(p)}
+      >
+        <Printer className="size-4" />
+        {t("ui.print.action")}
+      </Button>
+      {p.status === "DRAFT" && abilities.canPostNote ? (
+        <Button
+          loading={postMutation.isPending}
+          size="sm"
+          variant="outline"
+          disabled={postMutation.isPending}
+          onClick={() =>
+            run(() =>
+              postMutation.mutateAsync({ orgId, id: p.id })
+            )
+          }
+        >
+          {t("ui.post")}
+        </Button>
+      ) : null}
+      {p.status === "DRAFT" && abilities.canDeleteNote ? (
+        <Button
+          loading={deleteMutation.isPending}
+          size="sm"
+          variant="outline"
+          disabled={deleteMutation.isPending}
+          onClick={() =>
+            run(() =>
+              deleteMutation.mutateAsync({ orgId, id: p.id })
+            )
+          }
+        >
+          {t("ui.delete")}
+        </Button>
+      ) : null}
+      {p.status === "POSTED" && abilities.canReverseNote ? (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setReversing(p)}
+        >
+          {t("ui.reverse")}
+        </Button>
+      ) : null}
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-4 p-6">
       <div className="flex items-start justify-between gap-2">
@@ -92,7 +151,8 @@ export function SalesCreditNoteList({ orgId }: Props) {
       {isLoading ? (
         <p className="text-sm text-muted-foreground">…</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
+        <>
+          <div className="hidden overflow-x-auto rounded-md border md:block">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr>
@@ -138,60 +198,48 @@ export function SalesCreditNoteList({ orgId }: Props) {
                   <td className="px-3 py-2">
                     {t(`labels.status.${p.status}`)}
                   </td>
-                  <td className="flex gap-2 px-3 py-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setPrinting(p)}
-                    >
-                      <Printer className="size-4" />
-                      {t("ui.print.action")}
-                    </Button>
-                    {p.status === "DRAFT" && abilities.canPostNote ? (
-                      <Button
-                        loading={postMutation.isPending}
-                        size="sm"
-                        variant="outline"
-                        disabled={postMutation.isPending}
-                        onClick={() =>
-                          run(() =>
-                            postMutation.mutateAsync({ orgId, id: p.id })
-                          )
-                        }
-                      >
-                        {t("ui.post")}
-                      </Button>
-                    ) : null}
-                    {p.status === "DRAFT" && abilities.canDeleteNote ? (
-                      <Button
-                        loading={deleteMutation.isPending}
-                        size="sm"
-                        variant="outline"
-                        disabled={deleteMutation.isPending}
-                        onClick={() =>
-                          run(() =>
-                            deleteMutation.mutateAsync({ orgId, id: p.id })
-                          )
-                        }
-                      >
-                        {t("ui.delete")}
-                      </Button>
-                    ) : null}
-                    {p.status === "POSTED" && abilities.canReverseNote ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setReversing(p)}
-                      >
-                        {t("ui.reverse")}
-                      </Button>
-                    ) : null}
-                  </td>
+                  <td className="px-3 py-2">{rowActions(p)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+          {/* #2173: at 390px a card per note, carrying every column and the same actions. */}
+          <div className="flex flex-col divide-y rounded-md border md:hidden">
+            {notes.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+                {t("ui.none")}
+              </p>
+            ) : (
+              notes.map((p) => (
+                <DocumentMobileCard
+                  key={p.id}
+                  title={p.number}
+                  subtitle={p.customerName ?? ""}
+                  badge={
+                    <span className="text-xs text-muted-foreground">
+                      {t(`labels.status.${p.status}`)}
+                    </span>
+                  }
+                  fields={[
+                    { label: t("ui.date"), value: p.creditDate },
+                    {
+                      label: t("ui.invoice"),
+                      value: p.salesInvoiceNumber ?? p.salesInvoiceId,
+                    },
+                    { label: t("ui.reason"), value: p.reason, wide: true },
+                    {
+                      label: t("ui.amount"),
+                      value: formatMinorAmount(p.total, p.currency, i18n.language),
+                      wide: true,
+                    },
+                  ]}
+                  actions={rowActions(p)}
+                />
+              ))
+            )}
+          </div>
+        </>
       )}
       {picking ? (
         <InvoicePickerDialog

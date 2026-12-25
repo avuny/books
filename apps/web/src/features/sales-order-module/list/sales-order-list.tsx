@@ -1,3 +1,4 @@
+import { DocumentMobileCard } from "@/components/document-mobile-card"
 import { useCallback, useMemo, useState } from "react"
 import type { ColumnDef, PaginationState } from "@tanstack/react-table"
 import { CheckCircle2, Eye, Trash2, XCircle } from "lucide-react"
@@ -9,6 +10,7 @@ import {
   ConfirmDialog,
   DataTable,
   DataTablePagination,
+  DataTableRowActions,
   DataTableSearch,
   DataTableToolbar,
   DataTableViewTabs,
@@ -319,6 +321,49 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
             variant="banner"
           />
         }
+        renderMobileCard={(row) => (
+          // #2173: at 390px the seven-column table put the row actions past the right
+          // edge with nothing saying they were there. The card carries the same fields
+          // and the same action list, so the two layouts cannot drift apart.
+          <DocumentMobileCard
+            title={row.original.number}
+            subtitle={row.original.partyName ?? "—"}
+            badge={
+              <SalesOrderStatusBadge
+                status={row.original.status}
+                label={getStatusLabel(row.original.status)}
+              />
+            }
+            fields={[
+              {
+                label: t("table.orderDate"),
+                value: formatDateOnly(row.original.orderDate, i18n.language),
+              },
+              {
+                label: t("table.expectedDelivery"),
+                value: row.original.requestedDeliveryDate ?? "—",
+              },
+              {
+                label: t("table.total"),
+                value: formatMinorAmount(
+                  row.original.totalAmount,
+                  row.original.currency,
+                  i18n.language
+                ),
+                wide: true,
+              },
+            ]}
+            actions={
+              <DataTableRowActions
+                actions={getActions(row.original)}
+                triggerLabel={t("table.actionsFor", {
+                  number: row.original.number,
+                })}
+              />
+            }
+            onClick={() => onViewOrder(row.original.id)}
+          />
+        )}
         onRowClick={(row) => onViewOrder(row.id)}
         emptyState={
           <div className="flex flex-col items-center gap-1 px-6 py-16 text-center">
