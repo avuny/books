@@ -37,6 +37,7 @@ import {
   postDraftInvoice,
   seedConfirmedOrder,
   seedDraftInvoice,
+  seedPostedReturnWithOwedInvoice,
 } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
@@ -140,11 +141,6 @@ export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
     glob: "features/branch-context-module/components/branch-history*.tsx",
     reason:
       "the #665 slice 6 branch audit/history seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
-  },
-  {
-    glob: "features/sales-return-module/credit/*.tsx",
-    reason:
-      "the sales-returns list is not a captured screen (no entry in capture-list.ts) and the e2e harness seeds no sales returns, so the #2167 credit-note action and the dialog it opens have no routed path the artifact can reach - a shot of that list today is an empty state that says nothing about the action. The change is covered by rendered assertions instead: sales-return-list.test.tsx proves the action appears on a posted return and only with both permissions, and credit-note-create-body.test.ts proves the return id is in the create body. The capture that would replace this needs a seeded posted return with a posted, partly-owed invoice and a click on the row action - the shape salesCreditNotePrint already uses - and it is the follow-up this entry is naming, not a claim that pixels were inspected.",
   },
   {
     glob: "features/branch-context-module/components/branch-settings-actions*.tsx",
@@ -4713,4 +4709,110 @@ test("write the capture index", async () => {
     unexpected,
     `the artifact holds ${unexpected.length} images no declared capture produces`
   ).toEqual([])
+})
+
+/**
+ * #2170: the credit-note dialog the sales-returns list opens. It has no route of its own - it is a
+ * dialog behind the row action on a posted return - so the capture seeds that return with its
+ * posted, partly-owed invoice, opens the action and waits for the dialog.
+ *
+ * It asserts the two things the picture has to be worth: the dialog is the credit-note form (its
+ * amount field, which is the one control every locale has), and the invoice named inside it is the
+ * seeded invoice. A dialog that opened on the wrong invoice, or on none, fails here instead of
+ * being photographed as if it were right.
+ */
+async function captureSalesReturnCreditNote(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const seeded = await seedPostedReturnWithOwedInvoice(api, account, orgId)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-return", locale)
+    const noteCopy = copyLocale("sales-credit-note", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${orgId}/sales-returns`, {
+          waitUntil: "load",
+        })
+        await expect(
+          page.getByText(seeded.returnNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The row with its action, while the dialog is still shut (#2170). Taken here rather than
+        // from the documents group because that group arranges no sales data and would photograph
+        // the empty state, and taken before the click because the modal blurs its backdrop.
+        await page.waitForTimeout(400)
+        const rowFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesReturnRow.screen}.png`
+        await page.screenshot({ path: resolve(OUT, rowFile) })
+        const rowSize = (await stat(resolve(OUT, rowFile))).size
+        shots.push({
+          file: rowFile,
+          screen: EXTRA_CAPTURES.salesReturnRow.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: rowSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-returns-row (${rowSize} bytes)`
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("ui.creditNote.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        // The amount field is the credit-note dialog's own control; waiting for it is waiting for
+        // the dialog, in every locale, without depending on a sentence that carries a number.
+        const amount = page.getByLabel(noteCopy("ui.dialog.amount"))
+        await expect(amount).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The dialog has to be about THIS return's invoice, not some other invoice on the list.
+        await expect(
+          page.getByText(seeded.invoiceNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesReturnCreditNote.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesReturnCreditNote.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-return-credit-note (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales return credit note dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesReturnCreditNote(browser, base)
+  await browser.close()
+  await base.api.dispose()
 })
