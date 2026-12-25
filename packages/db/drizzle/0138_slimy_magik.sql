@@ -1,3 +1,5 @@
+-- migration-compat: the format check only widens - the previous release writes INV-###### and every such
+-- value still satisfies it, and a null number is now allowed, so nothing it inserts can be rejected.
 CREATE TABLE "sales_invoice_counters" (
 	"org_id" uuid PRIMARY KEY NOT NULL,
 	"last_number" integer DEFAULT 0 NOT NULL
