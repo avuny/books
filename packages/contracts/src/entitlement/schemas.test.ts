@@ -225,18 +225,22 @@ describe("plans, switches and snapshots", () => {
 })
 
 describe("error codes (SPEC 6.2)", () => {
-  it("exposes the eight spec codes verbatim", () => {
+  it("exposes the eight spec codes verbatim, plus the access-gate codes (#2140)", () => {
+    // SPEC 6.2's eight, unchanged, and the two the access gate needs to answer a write it
+    // refuses for a reason the customer cannot buy their way out of (#2140).
+    const spec = [
+      "ENTITLEMENT_KEY_UNKNOWN",
+      "FEATURE_NOT_IN_PLAN",
+      "LIMIT_REACHED",
+      "MODULE_DEPENDENCY_LOCKED",
+      "MODULE_NOT_ENABLED",
+      "MODULE_REQUIRED_BY",
+      "PLAN_NOT_PURCHASABLE",
+      "SUBSCRIPTION_ACCESS_RESTRICTED",
+    ]
+    const accessGate = ["ENTITLEMENT_UNAVAILABLE", "ORGANIZATION_ACCESS_SUSPENDED"]
     expect(Object.values(EntitlementErrorCode).sort()).toEqual(
-      [
-        "ENTITLEMENT_KEY_UNKNOWN",
-        "FEATURE_NOT_IN_PLAN",
-        "LIMIT_REACHED",
-        "MODULE_DEPENDENCY_LOCKED",
-        "MODULE_NOT_ENABLED",
-        "MODULE_REQUIRED_BY",
-        "PLAN_NOT_PURCHASABLE",
-        "SUBSCRIPTION_ACCESS_RESTRICTED",
-      ].sort()
+      [...spec, ...accessGate].sort()
     )
   })
 })

@@ -11,10 +11,12 @@ import { moduleNotEnabled } from "./module-gate.js"
 
 beforeAll(() => installRequestLanguage())
 
+const ORG = "11111111-1111-4111-8111-111111111111"
+
 const app = () => {
   const a = new Hono()
   a.use("/*", resolveRequestLanguageMiddleware)
-  a.post("/restricted", (c) => subscriptionAccessRestricted(c))
+  a.post("/restricted", (c) => subscriptionAccessRestricted(c, ORG))
   a.post("/module", (c) => moduleNotEnabled(c))
   a.post("/feature", (c) =>
     c.json(
@@ -39,16 +41,17 @@ describe("entitlement refusal copy (#1219)", () => {
   })
 
   it("Arabic request gets Arabic refusal, code and status unchanged", async () => {
-    for (const [path, code] of [
-      ["/restricted", "SUBSCRIPTION_ACCESS_RESTRICTED"],
-      ["/module", "MODULE_NOT_ENABLED"],
-      ["/feature", "FEATURE_OFF"],
+    for (const [path, code, status] of [
+      // The restricted refusal is 402 since #2140: it carries a fix the caller can buy.
+      ["/restricted", "SUBSCRIPTION_ACCESS_RESTRICTED", 402],
+      ["/module", "MODULE_NOT_ENABLED", 403],
+      ["/feature", "FEATURE_OFF", 403],
     ] as const) {
       const res = await app().request(path, {
         method: "POST",
         headers: { "accept-language": "ar" },
       })
-      expect(res.status).toBe(403)
+      expect(res.status).toBe(status)
       const body = (await res.json()) as { code: string; message: string }
       expect(body.code).toBe(code)
       expect(body.message).toBe(

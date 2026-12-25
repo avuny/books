@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { count, eq } from "drizzle-orm"
 import {
   getEntitlementSnapshot,
+  recomputeEntitlements,
   runLifecycleSweep,
 } from "@avuny/entitlements"
-import { parties, plans, subscriptions } from "@avuny/db"
+import { organizations, parties, plans, subscriptions } from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -83,7 +84,7 @@ describe("access gate (real database)", () => {
     // The write refuses with the specific error, not a generic failure.
     const refused = expectFailure(
       await owner.api.post(base, { json: party }),
-      403
+      402
     ) as { code?: string; message?: string }
     expect(refused.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
     expect(refused.message).toMatch(/subscription has ended/)
@@ -123,5 +124,51 @@ describe("access gate (real database)", () => {
 
     // Nothing was deleted by the expiry or the refused write.
     expect(await partyCount()).toBe(before)
+  })
+  it("suspended org: writes refused with its own code, reads/export open (#2140)", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/party/organizations/${org.id}/parties`
+    const party = {
+      partyType: "ORGANIZATION",
+      displayName: "Suspended Co",
+      roles: ["CUSTOMER"],
+    }
+
+    // Full access first, so the refusal below cannot be explained by anything else.
+    const created = expectOk(
+      await owner.api.post<{ id: string }>(base, { json: party }),
+      201
+    )
+
+    // A platform admin suspends the organization (fraud/abuse), then the snapshot is recomputed.
+    await db
+      .update(organizations)
+      .set({ status: "suspended" })
+      .where(eq(organizations.id, org.id))
+    await recomputeEntitlements(db, org.id, { cause: "access_gate_test" })
+    expect((await getEntitlementSnapshot(db, org.id)).accessState).toBe(
+      "suspended"
+    )
+
+    const refused = expectFailure(
+      await owner.api.post(base, { json: { ...party, displayName: "After" } }),
+      403
+    ) as { code?: string; message?: string }
+    expect(refused.code).toBe("ORGANIZATION_ACCESS_SUSPENDED")
+    // Suspension is not a billing state: the money message would be a lie.
+    expect(refused.message ?? "").not.toMatch(/Renewing the subscription/)
+
+    // Reads and export stay open: a suspended tenant keeps its own data.
+    const list = expectOk(await owner.api.get<{ data?: unknown[] }>(base), 200)
+    expect(JSON.stringify(list)).toContain("Suspended Co")
+    const exported = expectOk(
+      await owner.api.post<{ content: string }>(
+        `/dataExchange/organizations/${org.id}/data-exchange/exports/sync`,
+        { json: { entity: "customer", format: "csv" } }
+      ),
+      200
+    )
+    expect(exported.content).toContain("Suspended Co")
+    expect(created.id).toBeTruthy()
   })
 })
