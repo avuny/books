@@ -214,6 +214,40 @@ describe("role routes", () => {
     })
   })
 
+  describe("createRoleRoute permission refusal", () => {
+    it("answers 403 with ROLE_PERMISSION_DENIED, not 500", async () => {
+      const mockService = {
+        create: vi.fn().mockResolvedValue(
+          fail({ error: RoleErrorCode.ROLE_PERMISSION_DENIED, msg: "You do not have permission to perform this action" })
+        ),
+      } as unknown as RoleService
+
+      const app = createOpenAPIRouter()
+      app.route(
+        "/",
+        createRoleRoute({
+          service: mockService,
+          requireAuth: mockRequireAuth,
+          requirePermission: mockAllowPermission,
+        })
+      )
+
+      const res = await app.request(`/organizations/${orgId}/roles`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: "QA Denied",
+          permissions: [{ effect: "allow", resource: "item", action: "read", resourceId: "*" }],
+        }),
+      })
+
+      expect(res.status).toBe(403)
+      const json = (await res.json()) as { success: boolean; code: string }
+      expect(json.success).toBe(false)
+      expect(json.code).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
+    })
+  })
+
   describe("updateRoleRoute escalation refusal", () => {
     it("answers 403 with ROLE_ESCALATION_NOT_ALLOWED, not 500", async () => {
       const mockService = {

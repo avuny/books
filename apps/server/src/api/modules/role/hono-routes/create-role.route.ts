@@ -16,6 +16,9 @@ const rawErrorMap = {
   // #2155: the escalation guard (#2148) refuses here, and an unmapped code falls through to a 500 whose body
   // names a domain code - a refusal the caller cannot read as a refusal.
   ROLE_ESCALATION_NOT_ALLOWED: errors.ROLE_ESCALATION_NOT_ALLOWED,
+  // Declared on the 403 and answered by the permission middleware on the ordinary path, but `mintViolation`
+  // returns it too (role.service.ts:222) when the actor resolves to no membership. Documented is not mapped.
+  ROLE_PERMISSION_DENIED: errors.ROLE_PERMISSION_DENIED,
 } as const
 
 const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>

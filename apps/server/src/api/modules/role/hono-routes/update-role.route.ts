@@ -17,6 +17,7 @@ const rawErrorMap = {
   ROLE_INVALID_PERMISSION: errors.ROLE_INVALID_PERMISSION,
   // #2155: same omission as create-role - the escalation guard refuses on this path too.
   ROLE_ESCALATION_NOT_ALLOWED: errors.ROLE_ESCALATION_NOT_ALLOWED,
+  ROLE_PERMISSION_DENIED: errors.ROLE_PERMISSION_DENIED,
 } as const
 
 const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
