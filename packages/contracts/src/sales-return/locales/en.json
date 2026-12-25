@@ -62,7 +62,13 @@
     "reverseDescription": "Reverses the stock movement and journal entries. The goods leave stock again.",
     "reason": "Reason",
     "delete": "Delete",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "creditNote": {
+      "action": "Credit note",
+      "title": "Credit note for return {number}",
+      "pickDescription": "This delivery was invoiced more than once. Pick the invoice to credit.",
+      "none": "This delivery's invoice has nothing left to credit - it is already fully credited or paid."
+    }
   },
   "msgs": {
     "SALES_RETURN_CREATED": "Sales return created successfully",

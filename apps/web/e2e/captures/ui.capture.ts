@@ -142,6 +142,11 @@ export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
       "the #665 slice 6 branch audit/history seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
   },
   {
+    glob: "features/sales-return-module/credit/*.tsx",
+    reason:
+      "the sales-returns list is not a captured screen (no entry in capture-list.ts) and the e2e harness seeds no sales returns, so the #2167 credit-note action and the dialog it opens have no routed path the artifact can reach - a shot of that list today is an empty state that says nothing about the action. The change is covered by rendered assertions instead: sales-return-list.test.tsx proves the action appears on a posted return and only with both permissions, and credit-note-create-body.test.ts proves the return id is in the create body. The capture that would replace this needs a seeded posted return with a posted, partly-owed invoice and a click on the row action - the shape salesCreditNotePrint already uses - and it is the follow-up this entry is naming, not a claim that pixels were inspected.",
+  },
+  {
     glob: "features/branch-context-module/components/branch-settings-actions*.tsx",
     reason:
       "the #665 slice 5 branch lifecycle/assignment actions seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",

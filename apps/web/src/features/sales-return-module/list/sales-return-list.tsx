@@ -20,6 +20,9 @@ import {
   usePostReturnMutation,
   useReverseReturnMutation,
 } from "../sales-return-api"
+import { useSalesCreditNoteAbilities } from "../../sales-credit-note-module/sales-credit-note-api"
+import { useSalesInvoices } from "../../sales-invoice-module/sales-invoice-api"
+import { ReturnCreditNoteDialog } from "../credit/return-credit-note-dialog"
 import type { SalesReturnDto } from "../types"
 
 type Props = { orgId: string }
@@ -31,7 +34,10 @@ export function SalesReturnList({ orgId }: Props) {
   const postMutation = usePostReturnMutation(orgId)
   const reverseMutation = useReverseReturnMutation(orgId)
   const deleteMutation = useDeleteReturnMutation(orgId)
+  const noteAbilities = useSalesCreditNoteAbilities(orgId)
+  const { invoices } = useSalesInvoices(orgId)
   const [reversing, setReversing] = useState<SalesReturnDto | null>(null)
+  const [crediting, setCrediting] = useState<SalesReturnDto | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
 
@@ -157,6 +163,17 @@ export function SalesReturnList({ orgId }: Props) {
                         {t("ui.delete")}
                       </Button>
                     ) : null}
+                    {r.status === "POSTED" &&
+                    noteAbilities.canCreateNote &&
+                    noteAbilities.canPostNote ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setCrediting(r)}
+                      >
+                        {t("ui.creditNote.action")}
+                      </Button>
+                    ) : null}
                     {r.status === "POSTED" && abilities.canReverseReturn ? (
                       <Button
                         size="sm"
@@ -173,6 +190,14 @@ export function SalesReturnList({ orgId }: Props) {
           </table>
         </div>
       )}
+      {crediting ? (
+        <ReturnCreditNoteDialog
+          orgId={orgId}
+          salesReturn={crediting}
+          invoices={invoices}
+          onClose={() => setCrediting(null)}
+        />
+      ) : null}
       <Dialog
         open={Boolean(reversing)}
         onOpenChange={(o) => !o && setReversing(null)}

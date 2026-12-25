@@ -31,13 +31,44 @@ type Props = {
     currency: string
     outstandingAmount: string
   }
+  /**
+   * The sales return this credit belongs to (#2167). Sent only when the note is created from a
+   * return, and it is the whole point of that path: without it nothing links the two documents,
+   * so the return's reversal is not blocked (#967).
+   */
+  salesReturnId?: string
   onClose: () => void
+}
+
+/**
+ * The create body, as a function so the presence and the absence of the return link can be
+ * asserted directly rather than through a rendered form.
+ */
+export function creditNoteCreateBody(input: {
+  invoiceId: string
+  creditDate: string
+  amountMinor: string
+  reason: string
+  salesReturnId?: string
+}) {
+  return {
+    salesInvoiceId: input.invoiceId,
+    creditDate: input.creditDate,
+    amountMinor: input.amountMinor,
+    reason: input.reason,
+    ...(input.salesReturnId ? { salesReturnId: input.salesReturnId } : {}),
+  }
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Issues a credit note for one posted invoice: creates the draft, then posts it. */
-export function InvoiceCreditNoteDialog({ orgId, invoice, onClose }: Props) {
+export function InvoiceCreditNoteDialog({
+  orgId,
+  invoice,
+  salesReturnId,
+  onClose,
+}: Props) {
   const { t, i18n } = useTranslation("sales-credit-note")
   const digits = currencyDigits(invoice.currency)
   const create = useCreateNoteMutation(orgId)
@@ -62,12 +93,13 @@ export function InvoiceCreditNoteDialog({ orgId, invoice, onClose }: Props) {
     try {
       const created = await create.mutateAsync({
         orgId,
-        data: {
-          salesInvoiceId: invoice.id,
+        data: creditNoteCreateBody({
+          invoiceId: invoice.id,
           creditDate: date,
           amountMinor: minor,
           reason: reason.trim(),
-        },
+          salesReturnId,
+        }),
       })
       const id = (created as { data?: { id?: string } }).data?.id
       if (id) await post.mutateAsync({ orgId, id })
