@@ -173,6 +173,7 @@
     "src/api/test-support/costing-rehearsal.int.test.ts": 4.2,
     "src/api/translations.merge.int.test.ts": 6.5,
     "src/api/usage.int.test.ts": 0.5,
-    "src/api/malformed-json.int.test.ts": 6.5
+    "src/api/malformed-json.int.test.ts": 6.5,
+    "src/api/modules/sidebar/sidebar.module-state.int.test.ts": 6.5
   }
 }
