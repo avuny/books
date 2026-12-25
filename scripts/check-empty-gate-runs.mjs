@@ -97,6 +97,12 @@ export const UNPARSED = [
   },
   {
     workflow: ".github/workflows/tests.yml",
+    mention: "scripts/ci-check-run-publish.mjs",
+    reason:
+      "imported from inside the `Change tier` publish step, not run as a process, so an empty-tree run would say nothing about it; its retry rules, its 4xx boundary and its per-attempt log are tested by scripts/ci-check-run-publish.test.mjs in the unit job's `node --test` list (#2153)",
+  },
+  {
+    workflow: ".github/workflows/tests.yml",
     mention: "apps/mobile/scripts/generate-openapi-client.ts",
     reason:
       "named in a comment as a scaffold that throws `not implemented yet`; the step deliberately does not run it, so there is nothing to guard and nothing to inspect",

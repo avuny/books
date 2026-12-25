@@ -113,6 +113,7 @@ jobs:
           E2E: ${{ steps.tier.outputs.e2e }}
         with:
           script: |
+            const { pathToFileURL } = require('node:url')
             const { owner, repo } = context.repo
             // Only the real values are accepted. A blank output - the tier step failed, or the
             // step was skipped - must not be published as "docs": that would tell the gate a
@@ -130,27 +131,40 @@ jobs:
               throw new Error(`the Change tier step produced no e2e decision (got "${rawE2e ?? ''}")`)
             }
             const e2e = rawE2e === 'true'
-            // The job context carries no check run id, so the run is found on the head by name.
-            // It exists: GitHub creates this job's check run before its first step runs.
             const ref = context.payload.pull_request?.head?.sha || context.sha
-            const runs = await github.paginate(github.rest.checks.listForRef, {
-              owner, repo, ref, check_name: 'Change tier', per_page: 100,
-            })
-            const own = runs
-              .filter((run) => run.name === 'Change tier')
-              .sort((a, b) => new Date(b.started_at || b.created_at) - new Date(a.started_at || a.created_at))[0]
-            // Loud on purpose. A warning here is how this shipped broken the first time: the update
-            // 404'd, the job stayed green, and the gate silently recomputed the tier from the file
-            // list - the second copy of the rule this step exists to remove. Failing the job is the
-            // only outcome that cannot be mistaken for success.
-            if (!own) throw new Error(`no Change tier check run on ${ref} to publish the tier on`)
-            await github.rest.checks.update({
-              owner,
-              repo,
-              check_run_id: own.id,
-              output: {
-                title: `${tier} tier`,
-                summary: `tier: ${tier}\nintegration: ${integration}\nbrowser suite: ${e2e ? 'on' : 'off'}`,
+            // The write this job exists to make is the one that failed transiently in #2153: a 500
+            // on the summary PATCH failed the job, skipped the whole dev tier and left `dev` red on
+            // a head nothing had judged. The retry and its rules live in
+            // scripts/ci-check-run-publish.mjs so the failing directions are tested by running them;
+            // the 4xx boundary and the per-attempt log are part of that contract, not decoration.
+            const { publishWithRetry } = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/ci-check-run-publish.mjs`).href
+            )
+            await publishWithRetry({
+              publish: async () => {
+                // The job context carries no check run id, so the run is found on the head by name.
+                // It exists: GitHub creates this job's check run before its first step runs.
+                const runs = await github.paginate(github.rest.checks.listForRef, {
+                  owner, repo, ref, check_name: 'Change tier', per_page: 100,
+                })
+                const own = runs
+                  .filter((run) => run.name === 'Change tier')
+                  .sort((a, b) => new Date(b.started_at || b.created_at) - new Date(a.started_at || a.created_at))[0]
+                // Loud on purpose. A warning here is how this shipped broken the first time: the update
+                // 404'd, the job stayed green, and the gate silently recomputed the tier from the file
+                // list - the second copy of the rule this step exists to remove. Failing the job is the
+                // only outcome that cannot be mistaken for success. It carries no status, so the
+                // retry above rethrows it immediately instead of trying three times.
+                if (!own) throw new Error(`no Change tier check run on ${ref} to publish the tier on`)
+                await github.rest.checks.update({
+                  owner,
+                  repo,
+                  check_run_id: own.id,
+                  output: {
+                    title: `${tier} tier`,
+                    summary: `tier: ${tier}\nintegration: ${integration}\nbrowser suite: ${e2e ? 'on' : 'off'}`,
+                  },
+                })
               },
             })
 
@@ -410,7 +424,7 @@ jobs:
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
       # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
       # above runs the guard on the real tree, and this proves the guard still fails a lost write.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs scripts/ci-check-run-publish.test.mjs
 
   schema-drift:
     name: Migrations match the schema
