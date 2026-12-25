@@ -426,7 +426,15 @@ const SALES_DOCUMENT_SCREENS = [
  */
 async function arrangeSalesDocuments(base: Base) {
   const { api, account, salesDocuments } = base
-  const draft = await seedDraftInvoice(api, account, salesDocuments.id)
+  // Real names and real delivery dates, because a frame is judged on what it shows: a hashed party
+  // name has no word shapes to wrap or clip, and an empty delivery column leaves the field untested
+  // in the picture that outlives the run. One name is deliberately long enough to have to break.
+  const inDays = (days: number) =>
+    new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  const draft = await seedDraftInvoice(api, account, salesDocuments.id, {
+    partyName: "Cairo Textiles Import Co.",
+    requestedDeliveryDate: inDays(5),
+  })
   const invoiceNumber = await postDraftInvoice(
     api,
     account,
@@ -436,15 +444,22 @@ async function arrangeSalesDocuments(base: Base) {
   const creditNote = await seedPostedCreditNote(
     api,
     account,
-    salesDocuments.id
+    salesDocuments.id,
+    {
+      partyName: "Nile Delta Trading & Distribution Company",
+      requestedDeliveryDate: inDays(12),
+      reason: "Goods returned damaged",
+    }
   )
   const payment = await seedPostedCustomerPayment(
     api,
     account,
-    salesDocuments.id
+    salesDocuments.id,
+    { partyName: "Amina Hassan", requestedDeliveryDate: inDays(2) }
   )
   const purchase = await seedTaxedPurchase(api, account, salesDocuments.id, {
     confirm: true,
+    vendorName: "Delta Paper & Packaging Supplies",
   })
   return { invoiceNumber, creditNote, payment, purchase }
 }

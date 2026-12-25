@@ -162,7 +162,8 @@ export interface ConfirmedOrderSeed {
 export async function seedConfirmedOrder(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  opts: { partyName?: string; requestedDeliveryDate?: string } = {}
 ): Promise<ConfirmedOrderSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { tag, org, itemName } = c
@@ -174,7 +175,9 @@ export async function seedConfirmedOrder(
     {
       roles: ["CUSTOMER"],
       partyType: "ORGANIZATION",
-      displayName: `Customer ${tag}`,
+      // A frame is judged on what it shows, and a hashed party name shows nothing: it has no word
+      // shapes to wrap or clip, so a card that breaks a long name looks the same as one that fits it.
+      displayName: opts.partyName ?? `Customer ${tag}`,
     }
   )
   const today = new Date().toISOString().slice(0, 10)
@@ -186,6 +189,9 @@ export async function seedConfirmedOrder(
     {
       partyId: customer.id,
       orderDate: today,
+      ...(opts.requestedDeliveryDate
+        ? { requestedDeliveryDate: opts.requestedDeliveryDate }
+        : {}),
       warehouseId: c.warehouseId,
       lines: [
         {
@@ -227,9 +233,19 @@ export async function seedDraftInvoice(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  header: { invoiceDate?: string; dueDate?: string } = {}
+  header: {
+    invoiceDate?: string
+    dueDate?: string
+    partyName?: string
+    requestedDeliveryDate?: string
+  } = {}
 ): Promise<DraftInvoiceSeed> {
-  const o = await seedConfirmedOrder(request, account, orgId)
+  const o = await seedConfirmedOrder(request, account, orgId, {
+    ...(header.partyName ? { partyName: header.partyName } : {}),
+    ...(header.requestedDeliveryDate
+      ? { requestedDeliveryDate: header.requestedDeliveryDate }
+      : {}),
+  })
   const { org, itemName } = o
   const order = { id: o.orderId, lines: [{ id: o.orderLineId }] }
   const today = new Date().toISOString().slice(0, 10)
@@ -625,7 +641,7 @@ export async function seedTaxedPurchase(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  opts: { confirm?: boolean; withBill?: boolean } = {}
+  opts: { confirm?: boolean; withBill?: boolean; vendorName?: string } = {}
 ): Promise<TaxedPurchaseSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { org, tag } = c
@@ -655,7 +671,7 @@ export async function seedTaxedPurchase(
     {
       roles: ["VENDOR"],
       partyType: "ORGANIZATION",
-      displayName: `Vendor ${tag}`,
+      displayName: opts.vendorName ?? `Vendor ${tag}`,
     }
   )
   const today = new Date().toISOString().slice(0, 10)
@@ -845,10 +861,11 @@ export interface PostedCustomerPaymentSeed {
 export async function seedPostedCustomerPayment(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  opts: { partyName?: string; requestedDeliveryDate?: string } = {}
 ): Promise<PostedCustomerPaymentSeed> {
   const org = `/organizations/${orgId}`
-  const draft = await seedDraftInvoice(request, account, orgId)
+  const draft = await seedDraftInvoice(request, account, orgId, opts)
   const invoiceNumber = await postDraftInvoice(
     request,
     account,
@@ -909,10 +926,15 @@ export interface PostedCreditNoteSeed {
 export async function seedPostedCreditNote(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  opts: {
+    partyName?: string
+    requestedDeliveryDate?: string
+    reason?: string
+  } = {}
 ): Promise<PostedCreditNoteSeed> {
   const org = `/organizations/${orgId}`
-  const draft = await seedDraftInvoice(request, account, orgId)
+  const draft = await seedDraftInvoice(request, account, orgId, opts)
   const invoiceNumber = await postDraftInvoice(
     request,
     account,
@@ -935,7 +957,7 @@ export async function seedPostedCreditNote(
       salesInvoiceId: draft.invoiceId,
       creditDate: new Date().toISOString().slice(0, 10),
       amountMinor,
-      reason: "Capture seed credit",
+      reason: opts.reason ?? "Capture seed credit",
     }
   )
   await call<unknown>(
