@@ -79,8 +79,12 @@ export function DocumentMobileCard({
       ) : null}
 
       {actions ? (
-        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-          {actions}
+        <div className="border-t border-border pt-3">
+          {/* The row sizes to its content (#2173): a single action sits in a row the height of
+              that action instead of stretching across an empty band. One rule for every card -
+              the alternative, a second mode for cards with one action, is how five shared cards
+              turn back into five behaviours. */}
+          <div className="flex w-fit flex-wrap items-center gap-2">{actions}</div>
         </div>
       ) : null}
     </div>
