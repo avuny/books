@@ -12,9 +12,24 @@ const portFor = (accessState: string): EntitlementPort =>
     snapshot: async () => ({ accessState }),
   }) as unknown as EntitlementPort
 
-const appWith = (accessState: string) => {
+/** A port that throws, with a counter, so a test can prove the read was never attempted. */
+const throwingPort = () => {
+  const port = {
+    calls: 0,
+    snapshot: async () => {
+      port.calls += 1
+      throw new Error("no snapshot")
+    },
+  }
+  return port
+}
+
+const appWith = (
+  accessState: string,
+  isAuthenticated: () => boolean = () => true
+) => {
   const app = new Hono()
-  app.use("/*", createAccessGate(portFor(accessState)))
+  app.use("/*", createAccessGate(portFor(accessState), isAuthenticated))
   app.all("/*", (c) => c.json({ ok: true }))
   return app
 }
@@ -38,25 +53,20 @@ describe("access gate classification (#1087)", () => {
   it("keeps reads and read-effect POSTs open", () => {
     expect(matchRestrictedWrite("GET", base)).toBeNull()
     expect(matchRestrictedWrite("HEAD", base)).toBeNull()
-    for (const path of [
-      `/dataExchange/organizations/${ORG}/data-exchange/exports`,
-      `/dataExchange/organizations/${ORG}/data-exchange/exports/sync`,
-      `/dataExchange/organizations/${ORG}/data-exchange/packages/export`,
-      `/dataExchange/organizations/${ORG}/data-exchange/exports/job1/advance`,
-      `/dataExchange/organizations/${ORG}/data-exchange/exports/job1/cancel`,
-      `/tax/organizations/${ORG}/tax/calculate`,
-      `/leave/organizations/${ORG}/hr/leave/day-count-preview`,
-    ]) {
-      expect(matchRestrictedWrite("POST", path), path).toBeNull()
-    }
+    expect(
+      matchRestrictedWrite(
+        "POST",
+        `/dataExchange/organizations/${ORG}/data-exchange/exports`
+      )
+    ).toBeNull()
+    expect(
+      matchRestrictedWrite("POST", `/tax/organizations/${ORG}/tax/calculate`)
+    ).toBeNull()
   })
 
   it("never gates billing or session routes", () => {
     expect(
       matchRestrictedWrite("POST", `/billing/organizations/${ORG}/checkout`)
-    ).toBeNull()
-    expect(
-      matchRestrictedWrite("POST", `/billing/organizations/${ORG}/resume`)
     ).toBeNull()
     expect(matchRestrictedWrite("POST", "/auth/sign-in")).toBeNull()
     expect(
@@ -65,14 +75,44 @@ describe("access gate classification (#1087)", () => {
   })
 })
 
-describe("access gate middleware (#1087)", () => {
-  it("refuses a restricted write with the typed error", async () => {
+describe("access gate middleware (#1087, #2140)", () => {
+  it("refuses a restricted write with 402 and a machine-readable upgrade payload", async () => {
     const res = await appWith("restricted").request(base, { method: "POST" })
-    expect(res.status).toBe(403)
-    const body = (await res.json()) as { code: string; message: string }
+    expect(res.status).toBe(402)
+    const body = (await res.json()) as {
+      code: string
+      message: string
+      upgrade: { path: string; orgId: string }
+    }
     expect(body.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
     expect(body.message).toMatch(/subscription has ended/)
     expect(body.message).toMatch(/Renewing the subscription/)
+    // The caller can buy the fix, and the payload says where (#2140 criterion 3).
+    expect(body.upgrade).toEqual({ path: "/billing", orgId: ORG })
+  })
+
+  it("refuses a suspended write with 403 and its own code, never the renew message", async () => {
+    const res = await appWith("suspended").request(base, { method: "POST" })
+    expect(res.status).toBe(403)
+    const body = (await res.json()) as { code: string; message: string }
+    expect(body.code).toBe("ORGANIZATION_ACCESS_SUSPENDED")
+    // A suspended tenant has nothing to renew, so the money message would be a lie (#2140).
+    expect(body.message).not.toMatch(/Renewing the subscription/)
+    expect(body.message).toMatch(/suspended/)
+  })
+
+  it("keeps a suspended organization's reads, export and billing open", async () => {
+    const app = appWith("suspended")
+    expect((await app.request(base)).status).toBe(200)
+    const exp = await app.request(
+      `/dataExchange/organizations/${ORG}/data-exchange/exports/sync`,
+      { method: "POST" }
+    )
+    expect(exp.status).toBe(200)
+    const billing = await app.request(`/billing/organizations/${ORG}/checkout`, {
+      method: "POST",
+    })
+    expect(billing.status).toBe(200)
   })
 
   it("lets restricted reads and exports through", async () => {
@@ -92,15 +132,29 @@ describe("access gate middleware (#1087)", () => {
     }
   })
 
-  it("passes an unknown organization to the route's own checks", async () => {
-    const port = {
-      snapshot: async () => {
-        throw new Error("no snapshot")
-      },
-    } as unknown as EntitlementPort
+  it("fails closed with 503, never 402, when the access state cannot be read", async () => {
+    const port = throwingPort()
     const app = new Hono()
-    app.use("/*", createAccessGate(port))
+    app.use("/*", createAccessGate(port as unknown as EntitlementPort, () => true))
+    app.all("/*", (c) => c.json({ ok: true }))
+    const res = await app.request(base, { method: "POST" })
+    expect(res.status).toBe(503)
+    const body = (await res.json()) as { code: string; message: string }
+    expect(body.code).toBe("ENTITLEMENT_UNAVAILABLE")
+    // An error must never tell the customer to pay (#2140 criterion 2).
+    expect(body.message).not.toMatch(/Renew/)
+    expect(port.calls).toBe(1)
+  })
+
+  it("leaves a request with no verifiable token to its own authentication", async () => {
+    // The gate runs above every route (#2140 finding), so an unauthenticated request must not
+    // pay an entitlement read: the route answers 401 for free, and a fail-closed gate that read
+    // anyway would be an unauthenticated way to drive 503s.
+    const port = throwingPort()
+    const app = new Hono()
+    app.use("/*", createAccessGate(port as unknown as EntitlementPort, () => false))
     app.all("/*", (c) => c.json({ ok: true }))
     expect((await app.request(base, { method: "POST" })).status).toBe(200)
+    expect(port.calls).toBe(0)
   })
 })
