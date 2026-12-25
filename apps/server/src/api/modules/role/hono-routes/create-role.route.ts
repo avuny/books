@@ -13,6 +13,9 @@ const rawErrorMap = {
   ROLE_FEATURE_NOT_AVAILABLE: errors.ROLE_FEATURE_NOT_AVAILABLE,
   ROLE_INVALID_PERMISSION: errors.ROLE_INVALID_PERMISSION,
   ROLE_NAME_TAKEN: errors.ROLE_NAME_TAKEN,
+  // #2155: the escalation guard (#2148) refuses here, and an unmapped code falls through to a 500 whose body
+  // names a domain code - a refusal the caller cannot read as a refusal.
+  ROLE_ESCALATION_NOT_ALLOWED: errors.ROLE_ESCALATION_NOT_ALLOWED,
 } as const
 
 const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -40,6 +43,7 @@ export const createRoleRoute = ({
       403: jsonError("Forbidden", [
         Code.ROLE_PERMISSION_DENIED,
         Code.ROLE_FEATURE_NOT_AVAILABLE,
+        Code.ROLE_ESCALATION_NOT_ALLOWED,
       ]),
       409: jsonError("Name taken", [Code.ROLE_NAME_TAKEN]),
       422: jsonError("Invalid permission", [Code.ROLE_INVALID_PERMISSION]),

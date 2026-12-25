@@ -15,6 +15,8 @@ const rawErrorMap = {
   ROLE_NAME_TAKEN: errors.ROLE_NAME_TAKEN,
   ROLE_FEATURE_NOT_AVAILABLE: errors.ROLE_FEATURE_NOT_AVAILABLE,
   ROLE_INVALID_PERMISSION: errors.ROLE_INVALID_PERMISSION,
+  // #2155: same omission as create-role - the escalation guard refuses on this path too.
+  ROLE_ESCALATION_NOT_ALLOWED: errors.ROLE_ESCALATION_NOT_ALLOWED,
 } as const
 
 const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -42,6 +44,7 @@ export const updateRoleRoute = ({
       403: jsonError("Forbidden", [
         Code.ROLE_PERMISSION_DENIED,
         Code.ROLE_FEATURE_NOT_AVAILABLE,
+        Code.ROLE_ESCALATION_NOT_ALLOWED,
       ]),
       404: jsonError("Role not found", [Code.ROLE_NOT_FOUND]),
       409: jsonError("Conflict", [Code.ROLE_SYSTEM_READONLY, Code.ROLE_NAME_TAKEN]),
