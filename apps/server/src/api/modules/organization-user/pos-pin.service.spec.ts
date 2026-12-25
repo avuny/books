@@ -17,7 +17,7 @@ import type { PosPinHasher } from "./pos-pin.crypto.js"
 
 const Err = OrganizationUserErrorCode
 
-function makeTestHasher(defaultIterations = 600_000): PosPinHasher {
+function makeTestHasher(defaultIterations = 100_000): PosPinHasher {
   return {
     async hash(pin: string) {
       return {
@@ -335,13 +335,13 @@ describe("POS PIN credential lifecycle (unit)", () => {
     expect(reEnrolled.success).toBe(true)
     expect((await service.verifyMemberPosPin("org-1", "m-1", "2222")).success).toBe(true)
 
-    // Verify with a service whose default iteration count has been raised:
+    // Verify with a service whose default iteration count has changed:
     // existing credential still verifies using its stored pinIterations.
     const upgradedService = createOrganizationUserService({
       repository: repo,
       permissions: new DummyPermissionChecker(),
       activityLog: new DummyActivityLog(),
-      posPinHasher: makeTestHasher(800_000),
+      posPinHasher: makeTestHasher(90_000),
     })
     expect((await upgradedService.verifyMemberPosPin("org-1", "m-1", "2222")).success).toBe(true)
 
@@ -403,6 +403,47 @@ describe("POS PIN credential lifecycle (unit)", () => {
     const throttled = await service.verifyMemberPosPin("org-1", "m-1", "1234")
     expect(throttled.success).toBe(false)
     if (!throttled.success) expect(throttled.error).toBe(Err.ORGANIZATION_USER_POS_PIN_ORG_THROTTLED)
+  })
+
+  it("aboveCapStoredIterationsRequireResetNotLockout", async () => {
+    // Credential enrolled at 600,000 iterations before the Workers cap was
+    // known (#2143): it can never verify on the Worker, so verify reports
+    // its own state, counts no failed attempt, and an administrator reset
+    // plus re-enrollment at the capped count is the migration path.
+    const { repo, creds } = makeFakeRepo({
+      members: [makeMember({ id: "m-1", orgId: "org-1", userId: "u-1", isPosPinEligible: true })],
+    })
+    const legacyService = createOrganizationUserService({
+      repository: repo,
+      permissions: new DummyPermissionChecker(),
+      activityLog: new DummyActivityLog(),
+      posPinHasher: makeTestHasher(600_000),
+    })
+    await legacyService.enrollMyPosPin("u-1", "org-1", { pin: "1234" })
+    expect(creds.get("m-1")?.pinIterations).toBe(600_000)
+
+    const service = createOrganizationUserService({
+      repository: repo,
+      permissions: new DummyPermissionChecker(),
+      activityLog: new DummyActivityLog(),
+      posPinHasher: makeTestHasher(),
+    })
+    const res = await service.verifyMemberPosPin("org-1", "m-1", "1234")
+    expect(res.success).toBe(false)
+    if (!res.success) {
+      expect(res.error).toBe(
+        Err.ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED
+      )
+    }
+    expect(creds.get("m-1")?.failedAttempts).toBe(0)
+    expect(creds.get("m-1")?.lockedUntil).toBeNull()
+
+    const resetRes = await service.adminResetPosPin("admin-1", "org-1", "m-1")
+    expect(resetRes.success).toBe(true)
+    const reEnrolled = await service.enrollMyPosPin("u-1", "org-1", { pin: "1234" })
+    expect(reEnrolled.success).toBe(true)
+    expect(creds.get("m-1")?.pinIterations).toBe(100_000)
+    expect((await service.verifyMemberPosPin("org-1", "m-1", "1234")).success).toBe(true)
   })
 
   it("rejectsInactiveMembershipAndSuspendedGlobalUser", async () => {
