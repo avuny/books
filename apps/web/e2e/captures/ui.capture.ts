@@ -4281,7 +4281,15 @@ async function captureSalesCreditCreatePaths(
         await expect(
           page.getByPlaceholder(invoiceCopy("ui.searchPlaceholder"))
         ).toBeVisible({ timeout: step })
-        await expect(page.getByText(owedNumber).first()).toBeVisible({
+        // #2173: the list renders two layouts at once - the table, hidden below `md`, and the
+        // card - so the first text match can be the hidden table cell. Same narrowing this file
+        // already uses elsewhere (`.filter({ visible: true })`), not a looser wait.
+        await expect(
+          page
+            .getByText(owedNumber)
+            .filter({ visible: true })
+            .first()
+        ).toBeVisible({
           timeout: step,
         })
         await expect(
