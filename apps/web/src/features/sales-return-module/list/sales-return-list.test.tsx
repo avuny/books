@@ -1,0 +1,90 @@
+import { describe, expect, it, vi } from "vitest"
+import { renderToString } from "react-dom/server"
+
+/**
+ * #2167: the action must be offered exactly where it can work - a posted return, to a person who
+ * may create and post a credit note - and nowhere else. A button that opens a dialog the API will
+ * refuse is worse than no button.
+ */
+const state = vi.hoisted(() => ({
+  returns: [] as unknown[],
+  abilities: {
+    canPostReturn: true,
+    canReverseReturn: true,
+    canDeleteReturn: true,
+  },
+  noteAbilities: {
+    canCreateNote: true,
+    canPostNote: true,
+    canReverseNote: true,
+    canDeleteNote: true,
+  },
+  invoices: [] as unknown[],
+}))
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: "en", dir: () => "ltr" },
+  }),
+}))
+
+vi.mock("../sales-return-api", () => ({
+  useSalesReturns: () => ({ returns: state.returns, isLoading: false }),
+  useSalesReturnAbilities: () => state.abilities,
+  usePostReturnMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReverseReturnMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteReturnMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+
+vi.mock("../../sales-credit-note-module/sales-credit-note-api", () => ({
+  useSalesCreditNoteAbilities: () => state.noteAbilities,
+}))
+
+vi.mock("../../sales-invoice-module/sales-invoice-api", () => ({
+  useSalesInvoices: () => ({ invoices: state.invoices, isLoading: false }),
+}))
+
+import { SalesReturnList } from "./sales-return-list"
+
+const salesReturn = (over: Record<string, unknown> = {}) => ({
+  id: "ret-1",
+  number: "SR-1",
+  salesDeliveryId: "dlv-1",
+  salesDeliveryNumber: "DL-1",
+  customerName: "Customer",
+  returnDate: "2026-12-20",
+  status: "POSTED",
+  currency: "EGP",
+  totalCost: "1000",
+  lines: [{ id: "line-1" }],
+  ...over,
+})
+
+const render = () => renderToString(<SalesReturnList orgId="org-1" />)
+
+describe("sales return list, credit note action (#2167)", () => {
+  it("offers the credit note action on a posted return when the person may create and post a note", () => {
+    state.returns = [salesReturn()]
+    expect(render()).toContain("ui.creditNote.action")
+  })
+
+  it("does not offer it on a draft return - there is no posted return to link the note to", () => {
+    state.returns = [salesReturn({ status: "DRAFT" })]
+    expect(render()).not.toContain("ui.creditNote.action")
+  })
+
+  it("does not offer it without create:sales-credit-note", () => {
+    state.returns = [salesReturn()]
+    state.noteAbilities = { ...state.noteAbilities, canCreateNote: false }
+    expect(render()).not.toContain("ui.creditNote.action")
+    state.noteAbilities = { ...state.noteAbilities, canCreateNote: true }
+  })
+
+  it("does not offer it without post:sales-credit-note, because the flow posts what it creates", () => {
+    state.returns = [salesReturn()]
+    state.noteAbilities = { ...state.noteAbilities, canPostNote: false }
+    expect(render()).not.toContain("ui.creditNote.action")
+    state.noteAbilities = { ...state.noteAbilities, canPostNote: true }
+  })
+})
