@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { and, eq } from "drizzle-orm"
+import { and, eq, isNull, or } from "drizzle-orm"
 import { ok } from "@avuny/utils"
 import { organizationInvitations, organizationUsers, roles } from "@avuny/db"
 import {
@@ -162,10 +162,12 @@ describe.skipIf(!realTx)(
       const { owner, org } = await createUserWithOrganization(app.app)
       const service = serviceWithCap(1)
       // A real role row: organization_invitations.role_id is a foreign key.
+      // System roles carry orgId null and are visible to every org (the role
+      // repository's visibleTo rule); a fresh org has no custom role rows.
       const [role] = await db
         .select({ id: roles.id })
         .from(roles)
-        .where(eq(roles.orgId, org.id))
+        .where(or(isNull(roles.orgId), eq(roles.orgId, org.id)))
         .limit(1)
       const roleId = role!.id
 
