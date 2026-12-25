@@ -118,6 +118,8 @@ const botCommits = [botCommit()]
  * returning `[]`: an empty list makes the cases that expect a failure pass while exercising
  * nothing, which is the same silent-empty the extractor guard above prevents, one level down.
  */
+const BASE_TIP = "68ec88ad0000000000000000000000000000beef"
+
 const client = ({
   pr,
   reviews = [],
@@ -127,10 +129,27 @@ const client = ({
   commits = botCommits,
   events = [],
   published = [],
+  // The stale-base rule (#2162) reads three things: the base branch's tip, the merge base, and the
+  // two trees. The defaults describe a branch cut from the tip itself, which is the ordinary case
+  // and the one every other case in this file should keep exercising without knowing about it.
+  baseTip = BASE_TIP,
+  mergeBase = baseTip,
+  tipFiles = [],
+  headFiles = [],
 } = {}) => {
   const changedFiles = files ?? [{ filename: "apps/server/src/api/modules/item/item.service.ts" }]
+  const treeOf = (paths) => ({
+    data: { tree: paths.map((path) => ({ path, type: "blob", sha: `blob-${path}` })), truncated: false },
+  })
   const github = {
     rest: {
+      git: {
+        getRef: async () => ({ data: { object: { sha: baseTip } } }),
+        getTree: async ({ tree_sha }) => treeOf(tree_sha === baseTip ? tipFiles : headFiles),
+      },
+      repos: {
+        compareCommits: async () => ({ data: { merge_base_commit: { sha: mergeBase } } }),
+      },
       pulls: {
         get: async () => ({ data: pr }),
         listReviews: () => {},
@@ -165,12 +184,27 @@ const client = ({
 /** Run the gate's own script against a stubbed client and return what it published. */
 const run = async (
   pr,
-  { reviews = [], comments = [], checkRuns = greenChecks, files, commits, events, context: contextOver = null } = {}
+  {
+    reviews = [],
+    comments = [],
+    checkRuns = greenChecks,
+    files,
+    commits,
+    events,
+    context: contextOver = null,
+    baseTip,
+    mergeBase,
+    tipFiles,
+    headFiles,
+  } = {}
 ) => {
   const published = []
   const failed = []
   const warnings = []
-  const github = client({ pr, reviews, comments, checkRuns, files, commits, events, published })
+  const github = client({
+    pr, reviews, comments, checkRuns, files, commits, events, published,
+    baseTip, mergeBase, tipFiles, headFiles,
+  })
   const core = {
     info: () => {},
     warning: (m) => warnings.push(m),
@@ -1293,4 +1327,47 @@ test("a sensitive head with one short-sha record and one full-sha record has its
   })
   assert.equal(out.conclusion, "success")
   assert.match(out.text, /2 records required/)
+})
+
+// #2162, from the #2159 near-miss rather than from a remembered shape.
+//
+// #2159 was cut from `71301427` instead of `dev` `68ec88ad`, so its diff against `dev` deleted the
+// #1904 region guard - `tax.service.ts`, `TAX_REGION_NOT_USABLE`, its locales and its spec - and
+// every check passed, because the tests for the deleted code were deleted with it. The base here
+// is the real one and so is the deleted file, so the case cannot drift into something tidier.
+const STALE_BASE = "68ec88ade4de01cd05a771e74289237125fff3ea"
+const CUT_FROM = "71301427d57aa6600b35f845390d2f7c0166c6bc"
+
+test("a stale base missing a file the base has fails as a possible revert of landed work (#2162)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    baseTip: STALE_BASE,
+    mergeBase: CUT_FROM,
+    tipFiles: [
+      "apps/server/src/api/modules/tax/tax.service.ts",
+      "apps/server/src/api/modules/sales-invoice/sales-invoice.service.ts",
+    ],
+    headFiles: ["apps/server/src/api/modules/sales-invoice/sales-invoice.service.ts"],
+  })
+  assert.equal(out.conclusion, "failure")
+  // The class, in the words a seat can act on: a revert, not a tidy-up.
+  assert.match(out.text, /possible revert of landed work/i)
+  assert.match(out.text, /tax\.service\.ts/)
+  // Both shas, so the seat does not have to go looking for what it is behind.
+  assert.match(out.text, new RegExp(STALE_BASE.slice(0, 8)))
+  assert.match(out.text, new RegExp(CUT_FROM.slice(0, 8)))
+  // And why a record it may already have does not survive the fix.
+  assert.match(out.text, /record taken before that rebase is void/i)
+})
+
+test("a stale base that removes nothing still goes Ready as it does today (#2162)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    baseTip: STALE_BASE,
+    mergeBase: CUT_FROM,
+    tipFiles: ["apps/server/src/api/modules/tax/tax.service.ts"],
+    headFiles: ["apps/server/src/api/modules/tax/tax.service.ts", "apps/server/src/api/new.ts"],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /possible revert/i)
 })
