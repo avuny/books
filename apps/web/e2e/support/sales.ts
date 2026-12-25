@@ -1,3 +1,7 @@
+// A seed's name is not its specification: check what a helper actually writes before relying on
+// it. The order seeds run in can change what the API accepts - seedTaxedPurchase creates the
+// organization's tax codes, and after that an untaxed sales order line is refused with
+// TAX_CLASS_UNRESOLVED (#1128, run 51834669325), so the sales documents seed before it.
 import type { APIRequestContext } from "@playwright/test"
 import { API_URL } from "./env.ts"
 import { createActiveTestTaxCode, uniqueId, type Account } from "./api.ts"
