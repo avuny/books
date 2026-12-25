@@ -28,6 +28,8 @@ const rawErrorMap = {
     errors.ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED,
   ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED:
     errors.ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED,
+  ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED:
+    errors.ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED,
 } as const
 
 const errorMap = rawErrorMap as Record<Code, (typeof rawErrorMap)[keyof typeof rawErrorMap]>
@@ -62,6 +64,7 @@ export const changeMyPosPinRoute = ({ service, requireAuth }: RouteDeps) => {
       409: jsonError("Not enrolled", [
         Code.ORGANIZATION_USER_POS_PIN_NOT_ENROLLED,
         Code.ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED,
+        Code.ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED,
       ]),
       423: jsonError("Locked", [Code.ORGANIZATION_USER_POS_PIN_LOCKED]),
       429: jsonError("Throttled", [

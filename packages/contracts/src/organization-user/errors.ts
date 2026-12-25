@@ -26,6 +26,8 @@ export const OrganizationUserErrorCode = {
     "ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED",
   ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED:
     "ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED",
+  ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED:
+    "ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED",
 } as const
 export type OrganizationUserErrorCode =
   (typeof OrganizationUserErrorCode)[keyof typeof OrganizationUserErrorCode]
