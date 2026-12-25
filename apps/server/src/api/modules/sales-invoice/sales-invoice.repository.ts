@@ -285,7 +285,9 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
       return db
         .select({
           id: salesInvoices.id,
-          number: salesInvoices.number,
+          // POSTED is written in the same statement as the number (#2145) and this query is POSTED-only,
+          // so the coalesce states the invariant for the type rather than inventing a fallback value.
+          number: sql<string>`coalesce(${salesInvoices.number}, '')`,
           partyId: salesInvoices.partyId,
           partyName: parties.displayName,
           currency: salesInvoices.currency,
@@ -309,7 +311,8 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
         .limit(1)
       if (!party) return null
       const invoices = await db
-        .select({ number: salesInvoices.number, date: salesInvoices.invoiceDate, amount: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`, currency: salesInvoices.currency })
+        // POSTED-only, and POSTED carries the number (#2145): the same invariant as postedInvoicesWithPaid.
+        .select({ number: sql<string>`coalesce(${salesInvoices.number}, '')`, date: salesInvoices.invoiceDate, amount: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`, currency: salesInvoices.currency })
         .from(salesInvoices)
         .where(and(eq(salesInvoices.orgId, orgId), eq(salesInvoices.partyId, partyId), eq(salesInvoices.status, "POSTED")))
       const pays = await db
