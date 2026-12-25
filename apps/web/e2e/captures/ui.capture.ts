@@ -413,15 +413,19 @@ const SALES_DOCUMENT_SCREENS = [
 /**
  * The rows those five lists need, seeded through the real API on their own organization (#1128).
  *
- * One confirmed purchase order, one posted invoice (which also gives the sales-orders list a
- * confirmed order to show), one posted credit note and one posted customer payment. Each of the
- * last two seeds its own posted invoice, because neither document exists without one to point at.
+ * One posted invoice (which also gives the sales-orders list a confirmed order to show), one posted
+ * credit note, one posted customer payment, and one confirmed purchase order. Each of the credit
+ * note and the payment seeds its own posted invoice, because neither document exists without one
+ * to point at.
+ *
+ * Order matters, and the taxed purchase goes last: `seedTaxedPurchase` creates the organization's
+ * tax codes, and from then on a sales order line with no tax class is refused with
+ * TAX_CLASS_UNRESOLVED (422). Every sales-document seed above creates a sales order with no tax
+ * class, so they all have to run before the organization gains tax configuration - run 51834669325
+ * shard 2 failed on exactly that when the purchase was seeded first.
  */
 async function arrangeSalesDocuments(base: Base) {
   const { api, account, salesDocuments } = base
-  const purchase = await seedTaxedPurchase(api, account, salesDocuments.id, {
-    confirm: true,
-  })
   const draft = await seedDraftInvoice(api, account, salesDocuments.id)
   const invoiceNumber = await postDraftInvoice(
     api,
@@ -439,7 +443,10 @@ async function arrangeSalesDocuments(base: Base) {
     account,
     salesDocuments.id
   )
-  return { purchase, invoiceNumber, creditNote, payment }
+  const purchase = await seedTaxedPurchase(api, account, salesDocuments.id, {
+    confirm: true,
+  })
+  return { invoiceNumber, creditNote, payment, purchase }
 }
 
 function buildScreens(
