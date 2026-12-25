@@ -48,6 +48,9 @@ export function useSalesReturns(orgId: string) {
     total: query.data?.data?.total ?? 0,
     isLoading: query.isLoading,
     error: query.error,
+    // #1295/#1282: a list that shows rows from a successful load and then fails to refetch has
+    // to offer the retry that clears the warning, so the screen hands this to DataTable.
+    refetch: query.refetch,
   }
 }
 

@@ -19,6 +19,8 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 
+import { ApiErrorState } from "@/components/query-error-state"
+
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import {
   useSalesReturnAbilities,
@@ -37,7 +39,7 @@ type Props = { orgId: string }
 export function SalesReturnList({ orgId }: Props) {
   const { t, i18n } = useTranslation("sales-return")
   const abilities = useSalesReturnAbilities(orgId)
-  const { returns, isLoading } = useSalesReturns(orgId)
+  const { returns, isLoading, error: loadError, refetch } = useSalesReturns(orgId)
   const postMutation = usePostReturnMutation(orgId)
   const reverseMutation = useReverseReturnMutation(orgId)
   const deleteMutation = useDeleteReturnMutation(orgId)
@@ -220,6 +222,26 @@ export function SalesReturnList({ orgId }: Props) {
       <DataTable
         table={table}
         isLoading={isLoading}
+        error={Boolean(loadError)}
+        errorState={
+          // A failed fetch is not "nothing here yet" (#1049): say the request failed and
+          // offer the retry instead of the empty copy.
+          <ApiErrorState
+            error={loadError}
+            onRetry={() => refetch()}
+            testId="sales-return-list-error"
+          />
+        }
+        staleErrorState={
+          // The same failure after a successful load: the rows stay, and this strip says they
+          // may be stale with the retry that clears it (#1282, #1295).
+          <ApiErrorState
+            error={loadError}
+            onRetry={() => refetch()}
+            testId="sales-return-list-stale-error"
+            variant="banner"
+          />
+        }
         emptyState={
           <p className="px-6 py-6 text-center text-sm text-muted-foreground">
             {t("ui.none")}

@@ -30,7 +30,12 @@ vi.mock("react-i18next", () => ({
 }))
 
 vi.mock("../sales-return-api", () => ({
-  useSalesReturns: () => ({ returns: state.returns, isLoading: false }),
+  useSalesReturns: () => ({
+    returns: state.returns,
+    isLoading: false,
+    error: null,
+    refetch: () => {},
+  }),
   useSalesReturnAbilities: () => state.abilities,
   usePostReturnMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useReverseReturnMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
