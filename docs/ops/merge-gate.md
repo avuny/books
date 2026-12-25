@@ -56,6 +56,30 @@ So the gate fails a pull request whose base is not `dev` and whose description c
 fix is either to retarget it at `dev` or to write `Refs` instead of `Closes` until the branch that
 carries it merges.
 
+## A head that reverts landed work cannot go Ready (#2162)
+
+A branch cut from the wrong place looks exactly like a branch cut from `dev`. #2159 was cut from
+`71301427` rather than from `dev` `68ec88ad`, so its diff against `dev` **deleted** the #1904 region
+guard - `tax.service.ts`, `TAX_REGION_NOT_USABLE`, its locales and its spec - and every check passed,
+because the tests for the deleted code were deleted with it. A record taken on that head would have
+certified a revert of a security guard. Nothing in CI said a word; a reader tracing an unrelated caller
+found it.
+
+So the gate refuses a pull request when **both** of these are true at the moment it evaluates:
+
+- its merge base is behind the base branch's tip, and
+- its tree is missing a file the tip has.
+
+Neither condition alone refuses anything. A branch cut a week ago that removes nothing new goes Ready
+as it always did - ordinary staleness is not a defect, and forcing a rebase on every stale branch would
+cost every seat work and buy no safety. The conjunction is what catches a revert while leaving tidy
+staleness alone.
+
+The refusal names the merge base, the base branch's tip and every missing file, and it calls the
+failure **a possible revert of landed work** rather than a stale base, because the second reads as
+tidiness and the first reads as danger. It also says that **any record taken before the rebase is
+void**: a record names an exact head, and the head it named reverts.
+
 ## The commits have to be authored as the bot (#1203)
 
 A bot's commits carry its own App identity: name `avuny-agent-NNN[bot]` and the App's noreply address,

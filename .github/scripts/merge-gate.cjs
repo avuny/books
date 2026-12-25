@@ -115,6 +115,68 @@ module.exports = async ({ context, github, core }) => {
   const fails = []
   const notes = []
 
+  // 0a. A stale base is only dangerous when it silently reverts landed work (#2162).
+  //
+  // Two conditions, and neither one alone: the merge base is behind the base branch's tip at this
+  // moment, AND the head's tree is missing a file the tip has. A branch cut a week ago that removes
+  // nothing new is ordinary staleness and goes Ready as it does today - forcing a rebase on every
+  // stale branch would cost every seat work and buy no safety. A branch cut from a merge point
+  // rather than from the base - #2159 was cut from `71301427` instead of `dev` `68ec88ad` - deletes
+  // whatever landed in between, and every check still passes because the tests for the deleted code
+  // are deleted with it. #2159's diff against `dev` removed the #1904 region guard
+  // (`tax.service.ts`, `TAX_REGION_NOT_USABLE`, its locales and its spec) and nothing in CI said a
+  // word; a reader tracing an unrelated caller found it.
+  //
+  // The file is named as a possible revert of landed work, never as a stale base: the second reads
+  // as tidiness and the first reads as danger, and a seat reading the refusal needs the second. The
+  // refusal also says that a record taken before the rebase is void, because the point of the rule
+  // is to stop a record being taken on a head that reverts rather than to scold afterwards.
+  if (pr.base && pr.base.ref) {
+    try {
+      const { data: baseRefData } = await github.rest.git.getRef({
+        owner, repo, ref: `heads/${pr.base.ref}`,
+      })
+      const baseTip = baseRefData.object.sha
+      const { data: comparison } = await github.rest.repos.compareCommits({
+        owner, repo, base: baseTip, head,
+      })
+      const mergeBase = comparison.merge_base_commit?.sha
+      if (mergeBase && mergeBase !== baseTip) {
+        const [tipTree, headTree] = await Promise.all([
+          github.rest.git.getTree({ owner, repo, tree_sha: baseTip, recursive: '1' }),
+          github.rest.git.getTree({ owner, repo, tree_sha: head, recursive: '1' }),
+        ])
+        const pathsOf = (tree) =>
+          new Set((tree.data.tree || []).filter((e) => e.type === 'blob').map((e) => e.path))
+        const tipPaths = pathsOf(tipTree)
+        const headPaths = pathsOf(headTree)
+        const removed = [...tipPaths].filter((path) => !headPaths.has(path)).sort()
+        if (removed.length > 0) {
+          const shown = removed.slice(0, 10)
+          fails.push(
+            `Possible revert of landed work: ${removed.length} file(s) that exist on ` +
+              `\`${pr.base.ref}\` are missing from this head.\n` +
+              `- merge base ${mergeBase.slice(0, 8)} is behind \`${pr.base.ref}\` ${baseTip.slice(0, 8)}\n` +
+              `- missing: ${shown.map((path) => `\`${path}\``).join(', ')}` +
+              (removed.length > shown.length ? ` and ${removed.length - shown.length} more` : '') +
+              `\n\nA head missing files the base has deletes work that already landed, and the ` +
+              `tests for the deleted code go with it, so every other check still passes. Rebase ` +
+              `onto \`${pr.base.ref}\` ${baseTip.slice(0, 8)} and push. Any record taken before ` +
+              `that rebase is void: a record names an exact head, and this head reverts.`
+          )
+        }
+      }
+    } catch (error) {
+      // A check that cannot run says so in the summary instead of blocking every pull request on an
+      // API hiccup - and it does not pass silently, because a revert check that quietly stops
+      // checking is the same shape as the failure it exists to catch.
+      notes.push(
+        `the stale-base revert check could not run (${error.message}), so this head was not ` +
+          `checked for files that exist on \`${pr.base.ref}\` and are missing here`
+      )
+    }
+  }
+
   // 0. An issue is closed by work that reaches dev, nothing else. A pull request based on a
   //    feature branch is legitimate when it is a stack, but one that also closes an issue
   //    ships nothing to dev while the issue reads as done: #936 merged into a feature branch
