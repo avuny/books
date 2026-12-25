@@ -5,7 +5,6 @@ import {
   type PermissionKey,
 } from "@avuny/contracts"
 import { APP_MODULE_CATALOG } from "@avuny/contracts/app-catalog"
-import { EntitlementErrorCode } from "@avuny/contracts/entitlement"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import {
   businessApplicationModes,
@@ -24,6 +23,7 @@ import {
 } from "@avuny/db"
 
 import { db } from "../../db.js"
+import { MODULE_ROUTE_GROUPS, isModuleEnabled } from "../../module-gate.js"
 import {
   createTestApp,
   createUser,
@@ -647,6 +647,11 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     // the same organization in the same state, and the assertion is not "both refuse" but "both
     // name the same module", because two refusals that name different reasons are the defect the
     // second reproduction on #1080 reported.
+    //
+    // Read the two answers through the same door the routes use, not over HTTP: this suite runs
+    // with `API_MODULE_GATE=off`, so an HTTP probe would be answered by the role gate. The one
+    // suite that turns the gate on (`accounting/journal-entries.module-off.int.test.ts`) has to
+    // preset it before the app imports, which is a whole-file decision this shared file cannot make.
     const org = await entitledOrg() // inventory on; sales is not
     const salesEntry = APP_MODULE_CATALOG.find((entry) => entry.modules.includes("customer"))
     expect(salesEntry, "the catalog derives a module for the customers destination").toBeDefined()
@@ -662,33 +667,48 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     // never a destination the member can open while the module behind it is off.
     const workspace = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
     const mode = workspace.availableModes.find((entry) => entry.modeId === seeded.modeId)
-    if (mode) {
-      const destinations = mode.sections.flatMap((section) => section.destinations)
-      expect(destinations.length).toBeGreaterThan(0)
-      for (const destination of destinations) {
-        expect(
-          destination.locked,
-          `${destination.route} is offered as usable while sales is off`
-        ).toBeDefined()
-        expect(destination.locked!.module).toBe("sales")
-      }
+    expect(mode, "the assigned mode is offered, as a signpost, while its module is off").toBeDefined()
+    const destinations = mode!.sections.flatMap((section) => section.destinations)
+    expect(destinations.length).toBeGreaterThan(0)
+    for (const destination of destinations) {
+      expect(
+        destination.locked,
+        `${destination.route} is offered as usable while sales is off`
+      ).toBeDefined()
+      expect(destination.locked!.module).toBe("sales")
     }
 
-    // The module-gate answer: the route behind that destination refuses, and names the module.
-    const refused = await member.api.post(`/posSale/organizations/${org.id}/pos-sales`, { json: {} })
-    expect(refused.status).toBe(403)
-    expect((refused.body as { code?: string }).code).toBe(EntitlementErrorCode.MODULE_NOT_ENABLED)
-    expect((refused.body as { message?: string }).message ?? "").toContain("sales")
+    // The module-gate answer, read through the gate's own predicate: the same call the route group
+    // makes on every request when the gate is on. It is read here rather than over HTTP because
+    // route integration tests run with `API_MODULE_GATE=off` (test-support/env.ts), so a probe of
+    // `/posSale/...` would be answered by the role gate and would say nothing about the module gate.
+    // The claim is the one criterion 4 makes: both answers come from the same module state.
+    expect(await isModuleEnabled(org.id, "sales")).toBe(false)
+    // Two-sided, so this cannot pass on an organization that refuses everything for an unrelated
+    // reason: the module this organization does carry reads as enabled through the same predicate.
+    expect(await isModuleEnabled(org.id, "inventory")).toBe(true)
+    // And the key the member is shown is a key the route gate knows: the sales suite's route group
+    // is gated on exactly the module the app-mode answer locked the destination on.
+    expect(MODULE_ROUTE_GROUPS.posSale).toContain("sales")
 
-    // Control: switch the module on and both answers change together, so the test is not passing
-    // on an organization that refuses everything for an unrelated reason.
+    // Control: switch the module on and the two answers move together. Asserted as "locked exactly
+    // when the module is off" rather than "unlocked after enabling", so it fails the moment the two
+    // disagree, in either direction.
     await setModuleOverride(org.id, "module.sales", true, "workspace int test #1080")
     await recomputeEntitlements(db, org.id, { cause: "workspace_1080_sales_on" })
 
     const after = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
     const afterMode = after.availableModes.find((entry) => entry.modeId === seeded.modeId)
-    expect(afterMode, "the mode is offered once its module is on").toBeDefined()
+    expect(afterMode, "the mode stays offered once its module is on").toBeDefined()
+    const salesOn = await isModuleEnabled(org.id, "sales")
+    expect(salesOn, "the override really enabled sales, so the control is live").toBe(true)
     const afterDestinations = afterMode!.sections.flatMap((section) => section.destinations)
-    expect(afterDestinations.some((destination) => !destination.locked)).toBe(true)
+    expect(afterDestinations.length).toBeGreaterThan(0)
+    for (const destination of afterDestinations) {
+      expect(
+        destination.locked,
+        `${destination.route} is still locked while its module is on`
+      ).toBeUndefined()
+    }
   })
 })
