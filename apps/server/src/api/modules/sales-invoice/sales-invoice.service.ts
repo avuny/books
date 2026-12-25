@@ -234,31 +234,33 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
    * Inserts the invoice and, unless it is an internal one (POS sale), its quota unit in one transaction,
    * so a refused or failed create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
    */
-  const insertWithNumber = async (
+  /**
+   * Inserts the draft and, unless it is an internal one (POS sale), its quota unit in one transaction, so a
+   * refused or failed create never consumes quota (DOCUMENT-QUOTAS.md, rule 8).
+   *
+   * A draft is created with no number (#2145): the number is taken when the invoice is issued, in `post`.
+   * That is what makes the sequence a sequence - a draft that is deleted never held a number, so the next
+   * invoice cannot inherit one, and the retry this used to need for a taken number goes with it.
+   */
+  const insertDraft = async (
     orgId: string,
     values: Omit<Parameters<typeof repo.insertAggregate>[1], "number">,
     lines: readonly NewInvoiceLine[],
     opts: Opts = {}
   ): Promise<Result<string, Code>> => {
     const attempt = async (t: Tx | undefined): Promise<string | null> => {
-      for (let i = 0; i < 5; i++) {
-        const inserted = await repo.insertAggregate(
-          orgId,
-          {
-            ...values,
-            ...(opts.id ? { id: opts.id } : {}),
-            number: formatSalesInvoiceNumber((await repo.maxNumberSuffix(orgId, t)) + 1),
-          },
-          lines,
-          t
-        )
-        if (inserted.ok) {
-          if (deps.quota && t && !opts.skipQuota) {
-            const q = await deps.quota.consume(t, { orgId, documentId: inserted.row.id })
-            if (!q.ok) throw new QuotaRefused()
-          }
-          return inserted.row.id
+      const inserted = await repo.insertAggregate(
+        orgId,
+        { ...values, ...(opts.id ? { id: opts.id } : {}), number: null },
+        lines,
+        t
+      )
+      if (inserted.ok) {
+        if (deps.quota && t && !opts.skipQuota) {
+          const q = await deps.quota.consume(t, { orgId, documentId: inserted.row.id })
+          if (!q.ok) throw new QuotaRefused()
         }
+        return inserted.row.id
       }
       return null
     }
@@ -289,7 +291,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
     const built = await buildLines(orgId, salesOrderId, lineInputs, { taxDate: input.invoiceDate })
     if (!built.success) return built
     const { term, dueDate } = terms.data
-    const created = await insertWithNumber(
+    const created = await insertDraft(
       orgId,
       {
         salesOrderId,
@@ -418,7 +420,8 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
         paymentDate: input.invoiceDate,
         method: input.method,
         referenceNumber: input.referenceNumber ?? null,
-        notes: `Sales receipt ${invoice.number}`,
+        // A posted invoice always carries its number (#2145); the fallback only keeps the note from reading "null".
+        notes: `Sales receipt ${invoice.number ?? ""}`.trim(),
         allocations: [{ salesInvoiceId: invoice.id, amountMinor: invoice.netDue }],
       }, { skipQuota: true })
       if (!draft.success) return rollback()
@@ -558,6 +561,12 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
           const totals = totalsOf(built.data.lines, built.data.withheld)
           if (totals.subtotalAmount + totals.discountAmount <= 0) throw new PostingAbort(Err.SALES_INVOICE_POSTING_FAILED)
 
+          // #2145: the number is taken here, at issue, from the organization's counter inside this transaction.
+          // A draft created before this change already carries one and keeps it: a number a document was created
+          // with is never swapped underneath it. A draft created now carries none, so a deleted draft cannot hand
+          // its number to the next invoice.
+          const number = current.row.number ?? formatSalesInvoiceNumber(await repo.nextNumber(orgId, tx))
+
           const journal = await deps.accounting.postBusinessEvent(
             actorId,
             orgId,
@@ -569,7 +578,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
               withheldMinor: String(totals.withheldAmount),
               settlement: "receivable",
               sourceId: current.row.id,
-              sourceRef: current.row.number,
+              sourceRef: number,
               date: current.row.invoiceDate,
             },
             tx
@@ -596,7 +605,7 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
           await repo.updateHeader(
             orgId,
             id,
-            { ...totals, taxDate: current.row.invoiceDate, status: "POSTED", postedAt: new Date(), postedBy: actorId, journalEntryId: journal.data.id },
+            { ...totals, number, taxDate: current.row.invoiceDate, status: "POSTED", postedAt: new Date(), postedBy: actorId, journalEntryId: journal.data.id },
             tx
           )
         })

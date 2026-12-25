@@ -139,7 +139,8 @@ export type ReverseSalesInvoiceInput = z.infer<typeof ReverseSalesInvoiceSchema>
 
 export const SalesInvoiceDtoSchema = z.object({
   id,
-  number: z.string(),
+  /** Null until the invoice is issued (#2145): a draft has no number to show. */
+  number: z.string().nullable(),
   salesOrderId: id,
   salesOrderNumber: z.string().nullable().optional(),
   partyId: id,

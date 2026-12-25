@@ -66,7 +66,10 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t("ui.edit.title", { number: invoice.number })}
+            {/* A draft holds no number until it is issued (#2145), so the title names its state instead. */}
+            {t("ui.edit.title", {
+              number: invoice.number ?? t(`labels.status.${invoice.status}`),
+            })}
           </DialogTitle>
           <DialogDescription role={error ? "alert" : undefined}>
             {error ?? t("ui.edit.description")}

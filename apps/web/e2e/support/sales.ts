@@ -33,7 +33,8 @@ type Page<T> = { items?: T[] } | T[]
 
 export interface DraftInvoiceSeed {
   invoiceId: string
-  invoiceNumber: string
+  /** Null: a draft holds no number until it is issued (#2145). Use postDraftInvoice for the number. */
+  invoiceNumber: string | null
   orderId: string
   deliveryId: string
   itemName: string
@@ -264,9 +265,35 @@ export async function seedDraftInvoice(
   }
 }
 
+/**
+ * Posts a seeded draft and returns the number it was issued (#2145).
+ *
+ * A draft holds no number, so a caller that expects to see one on screen - a printed document, a
+ * picker of posted invoices, a detail heading - has to post first and take the number from the
+ * posted document rather than from the draft it created.
+ */
+export async function postDraftInvoice(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  invoiceId: string
+): Promise<string> {
+  const posted = await call<{ number: string | null }>(
+    request,
+    account,
+    "POST",
+    `/salesInvoice/organizations/${orgId}/sales-invoices/${invoiceId}/post`,
+    {}
+  )
+  if (!posted.number)
+    throw new Error(`posted invoice ${invoiceId} has no number`)
+  return posted.number
+}
+
 export interface TwoLineInvoiceSeed {
   invoiceId: string
-  invoiceNumber: string
+  /** Null: a draft holds no number until it is issued (#2145). Use postDraftInvoice for the number. */
+  invoiceNumber: string | null
   /** First line: 4 billed at 100.00. Second line: 3 billed at 50.00. Draft subtotal 550.00. */
   firstItem: string
   secondItem: string
