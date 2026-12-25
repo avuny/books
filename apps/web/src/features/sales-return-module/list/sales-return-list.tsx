@@ -98,8 +98,14 @@ export function SalesReturnList({ orgId }: Props) {
    * the two layouts honest with each other instead of drifting.
    */
   const rowActions = useCallback(
-    (r: SalesReturnDto) => (
-    <div className="flex flex-wrap gap-2">
+    (r: SalesReturnDto, layout: "row" | "column" = "row") => (
+    <div
+      className={
+        layout === "row"
+          ? "flex flex-wrap gap-2"
+          : "flex flex-col items-stretch gap-2"
+      }
+    >
       {r.status === "DRAFT" && abilities.canPostReturn ? (
         <Button
           loading={postMutation.isPending}
@@ -257,17 +263,27 @@ export function SalesReturnList({ orgId }: Props) {
               </Badge>
             }
             fields={[
-              { label: t("ui.date"), value: row.original.returnDate },
+              { label: t("ui.date"), value: row.original.returnDate, wrap: true },
               {
                 label: t("ui.delivery"),
                 value:
                   row.original.salesDeliveryNumber ??
                   row.original.salesDeliveryId,
+                wrap: true,
               },
               { label: t("ui.lines"), value: row.original.lines.length },
-              { label: t("ui.totalCost"), value: totalCost(row.original) },
+              {
+                label: t("ui.totalCost"),
+                value: totalCost(row.original),
+                wrap: true,
+              },
             ]}
-            actions={rowActions(row.original)}
+            // Stacked, not side by side: `DataTableMobileCard` puts actions in a `shrink-0`
+            // column, and two buttons laid out in a row take so much of a 390px card that the
+            // number, date, delivery and total all truncate to "S…", "20…", "DN…", "0.4…".
+            // The first capture at this head showed exactly that. A column keeps the buttons
+            // reachable and gives the values the width to be read.
+            actions={rowActions(row.original, "column")}
           />
         )}
       />
