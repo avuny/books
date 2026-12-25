@@ -4753,6 +4753,24 @@ async function captureSalesReturnCreditNote(
         await expect(
           page.getByText(seeded.returnNumber, { exact: false }).first()
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The row with its action, while the dialog is still shut (#2170). Taken here rather than
+        // from the documents group because that group arranges no sales data and would photograph
+        // the empty state, and taken before the click because the modal blurs its backdrop.
+        await page.waitForTimeout(400)
+        const rowFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesReturnRow.screen}.png`
+        await page.screenshot({ path: resolve(OUT, rowFile) })
+        const rowSize = (await stat(resolve(OUT, rowFile))).size
+        shots.push({
+          file: rowFile,
+          screen: EXTRA_CAPTURES.salesReturnRow.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: rowSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-returns-row (${rowSize} bytes)`
+        )
         await page
           .getByRole("button", {
             name: copyFor("ui.creditNote.action"),

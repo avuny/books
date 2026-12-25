@@ -477,6 +477,13 @@ export const EXTRA_CAPTURES = {
   // prints itself from. Shot in every combination: it follows the page direction, so Arabic is a
   // different picture.
   salesCreditNotePrint: { screen: "sales-credit-note-print", combos: ALL_COMBOS },
+  // #2170: the list with a posted return on it, before anything is opened. The `sales-returns`
+  // screen above is shot by the documents group, which arranges no sales data, so that frame is
+  // the empty state and cannot show the row or its action. This one is taken inside the seeded
+  // flow, while the dialog is still shut: the row, its status, its total and the credit-note
+  // action on it are all unobstructed. It exists because the dialog frame is not a substitute -
+  // the modal blurs its backdrop, so the action behind it photographs as unreadable shapes.
+  salesReturnRow: { screen: "sales-returns-row", combos: ALL_COMBOS },
   // #2170: the credit-note dialog the sales-returns list opens. No routed screen reaches it - it is
   // a dialog behind the row action on a posted return - so the capture seeds a posted return with
   // its posted, partly-owed invoice, opens that action and waits for the dialog. It is the surface
