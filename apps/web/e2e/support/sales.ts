@@ -823,3 +823,128 @@ export async function seedPostedReturnWithOwedInvoice(
     invoiceNumber,
   }
 }
+
+export interface PostedCustomerPaymentSeed {
+  paymentId: string
+  invoiceId: string
+  invoiceNumber: string
+  partyId: string
+}
+
+/**
+ * Arrange helper: a posted invoice and a posted customer payment that settles it in full.
+ *
+ * The customer-payments list capture photographed an empty state (#1128), so every change to its
+ * card landed on a frame that proved nothing. A list row needs a posted payment, and a posted
+ * payment needs an invoice to allocate against: both come from the real API here.
+ */
+export async function seedPostedCustomerPayment(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<PostedCustomerPaymentSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const invoice = await call<{ partyId: string; outstandingAmount: string }>(
+    request,
+    account,
+    "GET",
+    `/salesInvoice${org}/sales-invoices/${draft.invoiceId}`
+  )
+  const payment = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/customerPayment${org}/customer-payments`,
+    {
+      partyId: invoice.partyId,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      method: "cash",
+      allocations: [
+        {
+          salesInvoiceId: draft.invoiceId,
+          amountMinor: invoice.outstandingAmount,
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/customerPayment${org}/customer-payments/${payment.id}/post`,
+    {}
+  )
+  return {
+    paymentId: payment.id,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+    partyId: invoice.partyId,
+  }
+}
+
+export interface PostedCreditNoteSeed {
+  creditNoteId: string
+  invoiceId: string
+  invoiceNumber: string
+  amountMinor: string
+}
+
+/**
+ * Arrange helper: a posted invoice with a posted credit note for half of what it is owed.
+ *
+ * Same gap as the payment seed (#1128): the sales-credit-notes list had no seeded row, so its
+ * capture only ever showed the empty state.
+ */
+export async function seedPostedCreditNote(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<PostedCreditNoteSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const invoice = await call<{ outstandingAmount: string }>(
+    request,
+    account,
+    "GET",
+    `/salesInvoice${org}/sales-invoices/${draft.invoiceId}`
+  )
+  const amountMinor = (BigInt(invoice.outstandingAmount) / 2n).toString()
+  const note = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/salesCreditNote${org}/sales-credit-notes`,
+    {
+      salesInvoiceId: draft.invoiceId,
+      creditDate: new Date().toISOString().slice(0, 10),
+      amountMinor,
+      reason: "Capture seed credit",
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/salesCreditNote${org}/sales-credit-notes/${note.id}/post`,
+    {}
+  )
+  return {
+    creditNoteId: note.id,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+    amountMinor,
+  }
+}

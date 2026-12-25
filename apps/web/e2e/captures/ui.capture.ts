@@ -37,7 +37,10 @@ import {
   postDraftInvoice,
   seedConfirmedOrder,
   seedDraftInvoice,
+  seedPostedCreditNote,
+  seedPostedCustomerPayment,
   seedPostedReturnWithOwedInvoice,
+  seedTaxedPurchase,
 } from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
@@ -268,8 +271,13 @@ async function arrangeBase() {
 
   const populated = await createOrganization(api, account)
   seedWorkspaceApplication(populated.id)
+  // #1128: the five sales-document lists were photographed on an organization holding no
+  // documents, so every frame was an empty state and a change to their card landed on a picture
+  // that could not show whether it worked. A third organization carries the seeded documents;
+  // the first one stays empty for the screens that photograph an empty state on purpose.
+  const salesDocuments = await createOrganization(api, account)
 
-  return { api, account, organization, populated, warehouseId }
+  return { api, account, organization, populated, salesDocuments, warehouseId }
 }
 
 async function arrangeInventory(base: Base) {
@@ -390,6 +398,50 @@ async function arrangeViewer(base: Base) {
   return { viewer }
 }
 
+/**
+ * The five sales-document lists (#1128). Photographed on the seeded organization: a list with no
+ * rows renders an empty state, which is the one picture that cannot show whether its card works.
+ */
+const SALES_DOCUMENT_SCREENS = [
+  "sales-invoices",
+  "sales-orders",
+  "sales-credit-notes",
+  "customer-payments",
+  "purchase-orders",
+] as const
+
+/**
+ * The rows those five lists need, seeded through the real API on their own organization (#1128).
+ *
+ * One confirmed purchase order, one posted invoice (which also gives the sales-orders list a
+ * confirmed order to show), one posted credit note and one posted customer payment. Each of the
+ * last two seeds its own posted invoice, because neither document exists without one to point at.
+ */
+async function arrangeSalesDocuments(base: Base) {
+  const { api, account, salesDocuments } = base
+  const purchase = await seedTaxedPurchase(api, account, salesDocuments.id, {
+    confirm: true,
+  })
+  const draft = await seedDraftInvoice(api, account, salesDocuments.id)
+  const invoiceNumber = await postDraftInvoice(
+    api,
+    account,
+    salesDocuments.id,
+    draft.invoiceId
+  )
+  const creditNote = await seedPostedCreditNote(
+    api,
+    account,
+    salesDocuments.id
+  )
+  const payment = await seedPostedCustomerPayment(
+    api,
+    account,
+    salesDocuments.id
+  )
+  return { purchase, invoiceNumber, creditNote, payment }
+}
+
 function buildScreens(
   base: Base,
   inventory: Inventory | null,
@@ -397,12 +449,14 @@ function buildScreens(
 ): CaptureScreen[] {
   const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
     (screen): CaptureScreen =>
-      screen.slug === "workspace" ||
-      screen.slug === "application" ||
-      // #218 gap 3: the populated dashboard is the same screen on the organization that has data.
-      screen.slug === "dashboard-populated"
-        ? { ...screen, orgId: base.populated.id }
-        : screen
+      (SALES_DOCUMENT_SCREENS as readonly string[]).includes(screen.slug)
+        ? { ...screen, orgId: base.salesDocuments.id }
+        : screen.slug === "workspace" ||
+            screen.slug === "application" ||
+            // #218 gap 3: the populated dashboard is the same screen on the organization that has data.
+            screen.slug === "dashboard-populated"
+          ? { ...screen, orgId: base.populated.id }
+          : screen
   )
   // #1435: the assigned state is shot on the populated organization above; this is the fresh one,
   // where the same screen has nothing to show and says so.
@@ -2432,6 +2486,7 @@ test("capture the tenant app: shell, dashboard and module states", async () => {
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
   const { viewer } = await arrangeDashboard(base)
+  await arrangeSalesDocuments(base)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -2558,6 +2613,7 @@ test("capture the tenant app: documents", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
+  await arrangeSalesDocuments(base)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
