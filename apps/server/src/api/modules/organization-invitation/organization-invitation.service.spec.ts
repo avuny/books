@@ -220,7 +220,7 @@ describe("organizationInvitationService", () => {
       t.roleService.canGrantRoles.mockResolvedValueOnce(
         fail({
           error: "ROLE_ESCALATION_NOT_ALLOWED",
-          msg: "You can only assign roles whose permissions you already have",
+          msg: "You can only grant permissions you already have",
         })
       )
       const res = await t.service.create("u-owner", "org-1", input)

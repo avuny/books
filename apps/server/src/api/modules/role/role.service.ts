@@ -184,7 +184,7 @@ export function createRoleService(deps: RoleServiceDeps) {
     if (subject && subject.userId === actorId)
       return failure(
         Err.ROLE_ESCALATION_NOT_ALLOWED,
-        "You can only assign roles whose permissions you already have"
+        "You can only grant permissions you already have"
       )
     const statementsByRole = await repo.listStatementsForRoles([...addRoleIds], tx)
     const escalates = addRoleIds.some(
@@ -193,7 +193,7 @@ export function createRoleService(deps: RoleServiceDeps) {
     if (escalates)
       return failure(
         Err.ROLE_ESCALATION_NOT_ALLOWED,
-        "You can only assign roles whose permissions you already have"
+        "You can only grant permissions you already have"
       )
     return null
   }
@@ -453,7 +453,7 @@ export function createRoleService(deps: RoleServiceDeps) {
         if (actor.kind !== "owner" && (await holdsRole({ orgId, actorId, roleId, tx })))
           return failure(
             Err.ROLE_ESCALATION_NOT_ALLOWED,
-            "You cannot change a role you hold yourself"
+            "You can only grant permissions you already have"
           )
 
         if (rawStatements) {

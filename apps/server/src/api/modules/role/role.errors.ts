@@ -34,8 +34,16 @@ export const roleErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "Roles can only be assigned to active managed members",
   },
+  /**
+   * One code, one sentence, because the same rule is behind four refusals: assigning a role whose
+   * permissions the actor lacks, assigning one to themselves, writing a role's contents with
+   * permissions they do not hold, and rewriting a role they hold (#2136, #2158, #2163). The sentence
+   * is action-neutral so it is true for all four - an assign-only sentence was answering a person
+   * who was writing a role's contents (#2163). Splitting the code per action would make every client
+   * learn a second code to render the same refusal, so the sentence carries the generality instead.
+   */
   ROLE_ESCALATION_NOT_ALLOWED: {
     statusCode: 403,
-    responseMessage: "You can only assign roles whose permissions you already have",
+    responseMessage: "You can only grant permissions you already have",
   },
 } as const satisfies Record<RoleErrorCode, ErrorMeta>

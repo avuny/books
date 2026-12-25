@@ -9,6 +9,6 @@
     "ROLE_INVALID_PERMISSION": "One of the permissions is not valid.",
     "ROLE_MEMBER_NOT_FOUND": "Member not found.",
     "ROLE_MEMBER_NOT_ASSIGNABLE": "Roles can only be assigned to active managed members.",
-    "ROLE_ESCALATION_NOT_ALLOWED": "You can only assign roles whose permissions you already have."
+    "ROLE_ESCALATION_NOT_ALLOWED": "You can only grant permissions you already have."
   }
 }
