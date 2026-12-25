@@ -92,7 +92,7 @@ function setup() {
     findMember: vi.fn(async (_o: string, _u: string): Promise<OrganizationUser | null> => inviter),
     findMemberById: vi.fn(async (_o: string, _m: string): Promise<OrganizationUser | null> => inviter),
     countActive: vi.fn(async () => 0),
-    lockOrgMembership: vi.fn(async () => {}),
+    lockOrgMembership: vi.fn(async (_orgId: string, _tx?: unknown) => {}),
     addMember: vi.fn(async (v: { orgId: string; userId: string; username?: string }) =>
       ok({
         data: {
