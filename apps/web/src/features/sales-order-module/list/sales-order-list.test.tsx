@@ -9,7 +9,12 @@ import { renderToString } from "react-dom/server"
  */
 const state = vi.hoisted(() => ({
   orders: [] as unknown[],
-  abilities: { canConfirm: true, canCancel: true, canDelete: true, canCreate: true },
+  abilities: {
+    canConfirm: true,
+    canCancel: true,
+    canDelete: true,
+    canCreate: true,
+  },
 }))
 
 vi.mock("react-i18next", () => ({
@@ -28,9 +33,18 @@ vi.mock("../sales-order-api", () => ({
     refetch: () => {},
   }),
   useSalesOrderAbilities: () => state.abilities,
-  useConfirmSalesOrderMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useCancelSalesOrderMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useDeleteSalesOrderMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useConfirmSalesOrderMutation: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useCancelSalesOrderMutation: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
+  useDeleteSalesOrderMutation: () => ({
+    mutateAsync: vi.fn(),
+    isPending: false,
+  }),
 }))
 
 vi.mock("../components", () => ({
@@ -38,13 +52,19 @@ vi.mock("../components", () => ({
 }))
 
 vi.mock("../lib", () => ({
-  useSalesOrderLabels: () => ({ getStatusLabel: (s: string) => `labels.status.${s}` }),
-  formatMinorAmount: (amount: string, currency: string) => `${currency} ${amount}`,
+  useSalesOrderLabels: () => ({
+    getStatusLabel: (s: string) => `labels.status.${s}`,
+  }),
+  formatMinorAmount: (amount: string, currency: string) =>
+    `${currency} ${amount}`,
 }))
 
-vi.mock("@/lib/format-date", () => ({
-  formatDateOnly: (date: string) => date,
-}))
+// A spy, not an identity stub: the point of the #2180 case below is that the delivery date goes
+// *through* this formatter at all. An identity mock renders the same string either way and would
+// pass with the raw value, which is exactly how the defect survived the first time.
+const formatDateOnly = vi.hoisted(() => vi.fn((date: string) => date))
+
+vi.mock("@/lib/format-date", () => ({ formatDateOnly }))
 
 import { SalesOrderList } from "./sales-order-list"
 
@@ -74,5 +94,17 @@ describe("sales order list, phone card (#2173)", () => {
     state.orders = [order()]
     const html = render()
     expect(html.split("SO-1").length - 1).toBe(2)
+  })
+
+  it("prints the requested delivery through the date formatter, in both layouts (#2180)", () => {
+    formatDateOnly.mockClear()
+    state.orders = [order()]
+    render()
+    const delivery = formatDateOnly.mock.calls.filter(
+      ([date]) => date === "2026-12-27"
+    )
+    // The table cell and the card field: one occurrence would mean one layout still prints the
+    // raw ISO value, which is the defect.
+    expect(delivery).toHaveLength(2)
   })
 })
