@@ -15,7 +15,7 @@
 -- check the result of this file.
 --
 -- No secret value belongs in this file, and there is no password placeholder to forget: the file
--- refuses to provision unless a real secret is supplied at run time (#2217 review, agent-002).
+-- refuses to provision unless a real secret is supplied at run time (see platform-app-role.guard.sql).
 --
 --   psql "$PRODUCTION_DATABASE_URL" -v platform_app_password="<generated secret>" \
 --     -f packages/db/ops/platform-app-role.sql
@@ -25,24 +25,9 @@
 -- Generate the secret as hex or base64 without a single quote in it; the value is substituted into
 -- the statements below, so a quote would break the statement rather than the guard.
 
-\set ON_ERROR_STOP on
-
-\if :{?platform_app_password}
-\else
-\warn 'platform_app_password is not set: re-run with -v platform_app_password=<generated secret>. Nothing was changed.'
--- A failing statement rather than \quit, so a missing password exits non-zero: a script that
--- "succeeds" without provisioning is exactly the silent no-op this guard exists to prevent.
-SELECT CAST('platform_app_password is not set; nothing was changed' AS integer);
-\endif
-
--- Refuses a placeholder or a short value before the transaction opens. The cast is deliberate: it
--- raises with the message below as the error text, and \set ON_ERROR_STOP stops the file there.
-SELECT CASE
-  WHEN length(:'platform_app_password') >= 24
-   AND :'platform_app_password' !~* '^(<generated>|changeme|change-me|placeholder|password|passw0rd|secret|example|test|todo|xxx)'
-  THEN 1
-  ELSE CAST('platform_app_password must be a generated secret of at least 24 characters, not a placeholder; nothing was changed' AS integer)
-END AS platform_app_password_ok;
+-- The password guard lives in platform-app-role.guard.sql and is included here, so the same check
+-- that stops this file is the one the regression test exercises on its own.
+\ir platform-app-role.guard.sql
 
 BEGIN;
 
