@@ -33,14 +33,18 @@ const oneLine = (text, limit = 400) =>
 // GitHub reads `::warning` as an annotation, and it ends the command at a raw newline: a multi-line
 // error message would otherwise be swallowed silently, which is the failure mode this step exists to
 // end.
-const escape = (text) =>
+//
+// The command has two halves with different rules, and they are not interchangeable. The property
+// section ends at the first `::` and splits on commas, so a comma in `title=` must be escaped. The
+// message after that is data: GitHub decodes only `%25`, `%0D` and `%0A` there, so a `%2C` in the
+// message would render literally instead of as the comma it stood for (#2211, caught on #2215).
+const escapeData = (text) =>
   String(text ?? "")
     .replace(/%/g, "%25")
     .replace(/\r/g, "%0D")
     .replace(/\n/g, "%0A")
-    // A comma separates the command's properties, so an unescaped one inside `title=` truncates it
-    // and the annotation names the wrong test (#2211). GitHub decodes %2C back to a comma.
-    .replace(/,/g, "%2C")
+
+const escapeProperty = (text) => escapeData(text).replace(/,/g, "%2C")
 
 // The report writes each spec's file relative to the project's `rootDir`, which is an absolute
 // runner path. An annotation needs a repository path or it does not link to the line it is about.
@@ -139,8 +143,8 @@ const text = lines.join("\n")
 console.log(text)
 
 for (const t of retried ?? []) {
-  const title = escape(`retried on ${t.project} (${where}): ${t.title}`)
-  const message = escape(`first attempt: ${t.error || "no error message in the report"}`)
+  const title = escapeProperty(`retried on ${t.project} (${where}): ${t.title}`)
+  const message = escapeData(`first attempt: ${t.error || "no error message in the report"}`)
   console.log(`::warning file=${t.file},line=${t.line},title=${title}::${message}`)
 }
 
