@@ -317,7 +317,10 @@
     "HR_EXPENSE_CATEGORY_MODULE_DISABLED": "Expense categories are disabled for this organization.",
     "HR_EXPENSE_CATEGORY_CODE_CONFLICT": "A category with this code already exists.",
     "HR_EXPENSE_CATEGORY_REFERENCED": "This category is still in use and cannot be deleted.",
-    "HR_ACCOUNT_MAPPING_MISSING": "An account mapping is missing for this posting: {key}."
+    "HR_ACCOUNT_MAPPING_MISSING": "An account mapping is missing for this posting: {key}.",
+    "JOURNAL_ENTRY_PERIOD_CLOSED": "The entry date falls in a closed accounting period",
+    "JOURNAL_NOT_POSTED_MODULE_OFF": "Accounting is disabled for this organization, so the journal entry was not posted.",
+    "ROLE_PERMISSION_DENIED": "You do not have permission to perform this action."
   },
   "fields": {
     "employee": {
