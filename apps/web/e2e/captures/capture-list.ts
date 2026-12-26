@@ -203,6 +203,37 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
     ready: "h1",
   },
+  // #2185: #2178 moved the five sales-document lists onto an organization seeded with one of each
+  // document, so the artifact could show a populated list and nothing else - and a change to an
+  // empty state had no picture at all. These five are the same routes on the organization that is
+  // kept empty on purpose, so each list is photographed in both states rather than one instead of
+  // the other. No `orgId`: the empty organization is the default one (#1075 is the mechanism the
+  // populated five use in the other direction).
+  {
+    slug: "purchase-orders-empty",
+    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-orders-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-invoices-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-credit-notes-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
+    ready: "h1",
+  },
+  {
+    slug: "customer-payments-empty",
+    path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
+    ready: "h1",
+  },
   // #1936: the customer statement screen. The API has served this report since it was written and no
   // screen rendered it, so the screen is the new surface here; the document behind its Statement action
   // gets its own capture once the screen is reviewed.
@@ -335,6 +366,22 @@ export const LOCALE_PROBE_COMBOS: Combo[] = [
  * already been written against, and the index caught it as "missing 40 of 218". Every screen in
  * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
  */
+/**
+ * The five sales-document lists and the empty-state sibling each one needs (#2185).
+ *
+ * Data rather than a comment because a test reads it: #2178 left every one of these lists
+ * photographed only on the seeded organization, and nothing failed - the artifact was green and
+ * simply had no frame of an empty list. This pairing is what makes the pair the unit, so dropping
+ * an `-empty` entry is a red test rather than a quietly thinner artifact.
+ */
+export const EMPTY_STATE_SIBLINGS = {
+  "purchase-orders": "purchase-orders-empty",
+  "sales-orders": "sales-orders-empty",
+  "sales-invoices": "sales-invoices-empty",
+  "sales-credit-notes": "sales-credit-notes-empty",
+  "customer-payments": "customer-payments-empty",
+} as const
+
 export const GROUP_SCREENS = {
   shell: [
     "dashboard",
@@ -355,7 +402,12 @@ export const GROUP_SCREENS = {
   operations: ["stock-movements", "inventory-adjustments"],
   documents: [
     "purchase-orders",
+    "purchase-orders-empty",
     "sales-orders",
+    "sales-orders-empty",
+    "sales-invoices-empty",
+    "sales-credit-notes-empty",
+    "customer-payments-empty",
     "customer-statement",
     "sales-credit-notes",
     "sales-returns",
@@ -465,7 +517,10 @@ export const EXTRA_CAPTURES = {
   posReceipt: {
     screen: "pos-receipt",
     combos: ALL_COMBOS,
-    covers: ["features/pos-sale-module/receipt.tsx", "features/pos-sale-module/receipt-dialog.tsx"],
+    covers: [
+      "features/pos-sale-module/receipt.tsx",
+      "features/pos-sale-module/receipt-dialog.tsx",
+    ],
   },
   // #1617: the printable invoice. No routed screen reaches it - it is the document behind the Print
   // action on an invoice detail - so the capture opens that action and waits for
@@ -476,7 +531,10 @@ export const EXTRA_CAPTURES = {
   // action on its list row and waits for `#sales-credit-note-document`, the element the document
   // prints itself from. Shot in every combination: it follows the page direction, so Arabic is a
   // different picture.
-  salesCreditNotePrint: { screen: "sales-credit-note-print", combos: ALL_COMBOS },
+  salesCreditNotePrint: {
+    screen: "sales-credit-note-print",
+    combos: ALL_COMBOS,
+  },
   // #2170: the list with a posted return on it, before anything is opened. The `sales-returns`
   // screen above is shot by the documents group, which arranges no sales data, so that frame is
   // the empty state and cannot show the row or its action. This one is taken inside the seeded
@@ -492,7 +550,9 @@ export const EXTRA_CAPTURES = {
   salesReturnCreditNote: {
     screen: "sales-return-credit-note",
     combos: ALL_COMBOS,
-    covers: ["features/sales-return-module/credit/return-credit-note-dialog.tsx"],
+    covers: [
+      "features/sales-return-module/credit/return-credit-note-dialog.tsx",
+    ],
   },
   // #1936: the printable sales order. The detail screen prints it from a dialog, so the capture opens
   // that action on a seeded confirmed order and waits for `#sales-order-document`, the element the
@@ -506,7 +566,10 @@ export const EXTRA_CAPTURES = {
   posSaleStep: {
     screen: "pos-sale-step",
     combos: ONE_COMBO,
-    covers: ["features/pos-sale-module/new-sale.tsx", "features/pos-sale-module/omni-field.tsx"],
+    covers: [
+      "features/pos-sale-module/new-sale.tsx",
+      "features/pos-sale-module/omni-field.tsx",
+    ],
   },
   posSaleAbandoned: {
     screen: "pos-sale-abandoned",
@@ -525,7 +588,10 @@ export const EXTRA_CAPTURES = {
     screen: "pos-charge-error",
     // #1888: the panel that draws the refused charge's reason lives in `charge-failure.tsx`, and the
     // register that mounts it in `new-sale.tsx` - so this is the screen a change to either must reach.
-    covers: ["features/pos-sale-module/charge-failure.tsx", "features/pos-sale-module/new-sale.tsx"],
+    covers: [
+      "features/pos-sale-module/charge-failure.tsx",
+      "features/pos-sale-module/new-sale.tsx",
+    ],
     combos: [
       { locale: "en", scheme: "light", viewport: "desktop" },
       { locale: "ar", scheme: "light", viewport: "desktop" },
