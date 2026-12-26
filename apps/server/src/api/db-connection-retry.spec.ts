@@ -8,6 +8,8 @@ import {
   fetchTimeoutMs,
   isConnectStallFailure,
   isConnectionLevelFailure,
+  currentDbRequestBudgetMs,
+  perCallCeilingMs,
   remainingDbBudgetMs,
   retryOnceOnConnectStall,
   runWithDbRequestDeadline,
@@ -90,7 +92,7 @@ describe("the timeout value", () => {
     // produced a retry. It stops at 5 s rather than lower because the ceiling is global and the tail
     // of real statement durations was not measured before it shipped - a cap under a legitimately
     // slow report would be a 500 found by a customer. The request budget is the tighter bound.
-    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(5_000)
+    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(4_000)
     expect(fetchTimeoutMs()).toBe(DB_FETCH_TIMEOUT_MS_DEFAULT)
   })
 })
@@ -329,5 +331,80 @@ describe("the request budget (#2220)", () => {
     )
     expect(dbRequestDeadlineMs("10")).toBe(1_000)
     expect(dbRequestDeadlineMs("600000")).toBe(20_000)
+  })
+})
+
+describe("how the ceiling and the budget compose (#2220)", () => {
+  // The defect this pins: a retry only ever follows a call that ran to its ceiling, so if the
+  // ceiling can exceed half the budget, a stall leaves the retry less than a full ceiling and the
+  // retry - the whole point of the change - gets cut short by the bound that exists to enable it.
+  it("leaves a full ceiling's worth of budget for the one retry", () => {
+    const budget = 8_000
+    const ceiling = 5_000
+    const first = perCallCeilingMs(ceiling, budget, budget)
+    expect(first).toBe(4_000) // capped at half the budget
+
+    // After that stall, the retry starts with 4 000 left and is still allowed its full ceiling.
+    const afterStall = budget - first
+    expect(perCallCeilingMs(ceiling, afterStall, budget)).toBe(4_000)
+  })
+
+  it("respects a ceiling already below half the budget", () => {
+    expect(perCallCeilingMs(2_500, 8_000, 8_000)).toBe(2_500)
+  })
+
+  it("never lets a call run past what is left", () => {
+    expect(perCallCeilingMs(4_000, 900, 8_000)).toBe(900)
+    expect(perCallCeilingMs(4_000, 0, 8_000)).toBe(1)
+  })
+
+  it("is the plain per-call ceiling outside a request", () => {
+    expect(perCallCeilingMs(4_000, undefined, undefined)).toBe(4_000)
+  })
+
+  it("holds the invariant with the shipped defaults: two calls fit the budget", () => {
+    expect(DB_FETCH_TIMEOUT_MS_DEFAULT * 2).toBeLessThanOrEqual(
+      DB_REQUEST_DEADLINE_MS_DEFAULT
+    )
+  })
+
+  it("cuts the first attempt and the retry at the same ceiling, in one budget", async () => {
+    // Behavioural, not arithmetic: a hung fetch is cut at half a 120 ms budget, and the retry that
+    // follows is cut at the same ceiling rather than at whatever scraps were left.
+    const seen: number[] = []
+    const hung: typeof fetch = (_input, init) => {
+      const started = Date.now()
+      return new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          seen.push(Date.now() - started)
+          reject(
+            new Error(
+              "Error connecting to database: The operation was aborted due to timeout"
+            )
+          )
+        })
+      })
+    }
+    const bounded = withBoundedFetch(
+      () =>
+        perCallCeilingMs(
+          10_000,
+          remainingDbBudgetMs(),
+          currentDbRequestBudgetMs()
+        ),
+      hung
+    )
+
+    await expect(
+      runWithDbRequestDeadline(
+        () => retryOnceOnConnectStall(() => bounded("https://db.example/sql")),
+        120
+      )
+    ).rejects.toThrow("Error connecting to database")
+
+    expect(seen).toHaveLength(2)
+    // Both attempts were given a real deadline - the second is not a sliver of what was left.
+    expect(seen[0]).toBeGreaterThanOrEqual(40)
+    expect(seen[1]).toBeGreaterThanOrEqual(40)
   })
 })

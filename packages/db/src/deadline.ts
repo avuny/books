@@ -44,7 +44,7 @@ const envDeadlineMs = (): number =>
       : undefined
   )
 
-type DeadlineScope = { deadlineAt: number }
+type DeadlineScope = { deadlineAt: number; budgetMs: number }
 
 const storage = new AsyncLocalStorage<DeadlineScope>()
 
@@ -52,11 +52,14 @@ const storage = new AsyncLocalStorage<DeadlineScope>()
 export const runWithDbRequestDeadline = <T>(
   fn: () => Promise<T>,
   totalMs?: number
-): Promise<T> =>
-  storage.run(
-    { deadlineAt: performance.now() + Math.max(1, totalMs ?? envDeadlineMs()) },
-    fn
-  )
+): Promise<T> => {
+  const budgetMs = Math.max(1, totalMs ?? envDeadlineMs())
+  return storage.run({ deadlineAt: performance.now() + budgetMs, budgetMs }, fn)
+}
+
+/** The budget this request started with, or `undefined` outside a request. */
+export const currentDbRequestBudgetMs = (): number | undefined =>
+  storage.getStore()?.budgetMs
 
 /**
  * What is left of the request's budget, or `undefined` when no budget is open - a caller outside a
@@ -66,4 +69,32 @@ export const remainingDbBudgetMs = (): number | undefined => {
   const scope = storage.getStore()
   if (!scope) return undefined
   return Math.max(0, Math.round(scope.deadlineAt - performance.now()))
+}
+
+/**
+ * The deadline for one call: the per-call ceiling, capped at half the request's budget, and never
+ * past what is left of that budget.
+ *
+ * The cap is the point. A retry only ever follows a call that ran to its ceiling, so if the ceiling
+ * were allowed to exceed half the budget, a stall at the ceiling would leave less than a full
+ * ceiling's worth of budget for the retry the fix depends on - the retry would be cut short by the
+ * very bound that exists to make it possible, and the sign-in would still 500 under exactly the
+ * condition it targets. Capping the call at half the budget makes that impossible by construction:
+ *
+ *   budget 8 000, ceiling 4 000 -> a stall costs 4 000, the retry starts with 4 000 left and gets
+ *   its full ceiling; a second stall ends the request at 8 000, inside the budget.
+ *
+ * With the defaults that is 4 000 + 4 000 = 8 000 for the worst single call, and the observed
+ * platform cut-off is above 13 000, so the request keeps its margin. Raise `DB_FETCH_TIMEOUT_MS`
+ * above half the budget and the cap still holds; lower it and the lower number wins.
+ */
+export const perCallCeilingMs = (
+  perCallMs: number,
+  remainingMs: number | undefined,
+  budgetMs: number | undefined
+): number => {
+  const ceiling = Math.max(1, Math.round(perCallMs))
+  if (remainingMs === undefined || budgetMs === undefined) return ceiling
+  const reserve = Math.max(1, Math.floor(budgetMs / 2))
+  return Math.max(1, Math.min(ceiling, reserve, Math.max(0, remainingMs)))
 }
