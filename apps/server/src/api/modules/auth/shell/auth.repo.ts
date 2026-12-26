@@ -12,6 +12,7 @@ function inetParam(ip: string | undefined | null) {
   return sql`cast(${ip} as inet)`
 }
 import type { Database } from "@avuny/db"
+import { isUniqueViolation } from "@avuny/db"
 import {
   sessions,
   users,
@@ -31,29 +32,91 @@ export interface CreateSessionInput {
   userAgent?: string
   deviceName?: string
   expiresAt: Date
+  /**
+   * The key of the sign-in writing this row (#2223), minted server-side by `signIn` and never taken
+   * from the request. When present it is the row's idempotency key: a second insert for the same
+   * sign-in reconciles to the first row instead of creating a session. Absent on every other caller
+   * (sign-up, refresh), which keep the plain insert.
+   */
+  signInRequestId?: string
 }
 
 export async function createSession(
   db: Database,
   input: CreateSessionInput
 ): Promise<Session> {
-  const [row] = await db
-    .insert(sessions)
-    .values({
-      ...(input.id ? { id: input.id } : {}),
-      userId: input.userId,
-      refreshTokenHash: input.refreshTokenHash,
-      platform: input.platform,
-      ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
-      userAgent: input.userAgent,
-      deviceName: input.deviceName,
-      expiresAt: input.expiresAt,
-    })
-    .returning()
-  if (!row) {
-    throw new Error("Failed to insert session")
+  try {
+    const [row] = await db
+      .insert(sessions)
+      .values({
+        ...(input.id ? { id: input.id } : {}),
+        userId: input.userId,
+        refreshTokenHash: input.refreshTokenHash,
+        platform: input.platform,
+        ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
+        userAgent: input.userAgent,
+        deviceName: input.deviceName,
+        expiresAt: input.expiresAt,
+        signInRequestId: input.signInRequestId,
+      })
+      .returning()
+    if (!row) {
+      throw new Error("Failed to insert session")
+    }
+    return row
+  } catch (error) {
+    // #2223: a retry of a write whose first attempt committed - the statement ran and the response
+    // was lost - hits the key's unique index. That is the retry succeeding, not failing: the session
+    // exists, it is the one the same refresh token hashes to, and handing it back keeps one sign-in
+    // to one live session. Anything else, including a duplicate refresh-token hash, is a real fault
+    // and keeps failing.
+    //
+    // The lookup is constrained to this input's own user. The key is minted server-side so a caller
+    // cannot choose one, but the reconciliation is the one place a key could ever hand back a row
+    // that belongs to someone else, so it is also the one place the ownership check belongs: a key
+    // that matches a different user's session reconciles to nothing and the insert's error stands.
+    //
+    // The violating index is deliberately not the discriminator. A retried insert carries the same
+    // refresh-token hash as the first attempt, so Postgres may report
+    // `sessions_refresh_token_hash_uidx` instead of the key's index - which index it names depends
+    // on the order it checks them, not on which one the caller meant. So any unique violation on
+    // this insert is answered the same way: a row already exists for this key and this user (return
+    // it), or it does not (throw). That also keeps a genuine duplicate hash - one from a different
+    // sign-in, with a different key - failing.
+    if (input.signInRequestId !== undefined && isUniqueViolation(error)) {
+      const existing = await findSessionBySignInRequestId(
+        db,
+        input.signInRequestId,
+        input.userId
+      )
+      if (existing) return existing
+    }
+    throw error
   }
-  return row
+}
+
+/**
+ * The session a sign-in already created, for that user only (#2223).
+ *
+ * `userId` is required rather than optional: the caller is the duplicate branch of a write, and the
+ * one thing that must never happen there is handing back another user's session.
+ */
+export async function findSessionBySignInRequestId(
+  db: Database,
+  signInRequestId: string,
+  userId: string
+): Promise<Session | null> {
+  const [row] = await db
+    .select()
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.signInRequestId, signInRequestId),
+        eq(sessions.userId, userId)
+      )
+    )
+    .limit(1)
+  return row ?? null
 }
 
 export async function findSessionById(
@@ -253,12 +316,7 @@ export async function revokeAllSessionsForUser(
       revokedAt: new Date(),
       revokedReason: reason,
     })
-    .where(
-      and(
-        eq(sessions.userId, userId),
-        isNull(sessions.revokedAt)
-      )
-    )
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
 }
 
 export async function updateUserPassword(

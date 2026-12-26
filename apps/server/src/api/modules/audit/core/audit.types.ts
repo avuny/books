@@ -16,6 +16,12 @@ export interface WriteAuditEventInput {
   ipAddress?: string
   userAgent?: string
   requestId?: string
+  /**
+   * The sign-in request writing this row (#2223). Set only by the sign-in path, and only when the
+   * caller can also retry the write safely: the audit row's unique index on this value is what
+   * makes a second attempt land where the first one landed. Left undefined everywhere else.
+   */
+  signInRequestId?: string
   /** Masked display info and extra context. Never raw identifiers of unknown users. */
   metadata?: Record<string, unknown>
 }

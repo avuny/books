@@ -7,6 +7,7 @@ import {
   pgEnum,
   pgTable,
   text,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 import { pk, timestamptz } from "../_helpers.js"
@@ -39,6 +40,12 @@ export const auditEvents = pgTable(
     ipAddress: inet("ip_address"),
     userAgent: text("user_agent"),
     requestId: text("request_id"),
+    // The sign-in request whose write produced this row (#2223), or NULL. Separate from request_id on
+    // purpose: request_id is a correlation id several auth routes write more than once per request
+    // (forgot-password-send-otp writes two rows under one), so it cannot carry a uniqueness
+    // guarantee. This column is set only by the sign-in path, and the partial unique index below
+    // makes a retried sign-in audit write land where one write lands instead of appending a second.
+    signInRequestId: text("sign_in_request_id"),
     metadata: jsonb("metadata")
       .$type<Record<string, unknown>>()
       .notNull()
@@ -55,6 +62,11 @@ export const auditEvents = pgTable(
       t.occurredAt
     ),
     index("audit_events_occurred_at_idx").on(t.occurredAt),
+    // #2223: at most one audit row per sign-in request. Partial, so existing rows (all NULL in this
+    // new column) and every other event type stay outside the index.
+    uniqueIndex("audit_events_sign_in_request_id_uidx")
+      .on(t.signInRequestId)
+      .where(sql`${t.signInRequestId} is not null`),
     // AD-4 IP filter and D10 per-IP counts.
     index("audit_events_ip_address_occurred_at_idx")
       .on(t.ipAddress, t.occurredAt)
