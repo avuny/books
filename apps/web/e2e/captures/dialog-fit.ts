@@ -1,5 +1,40 @@
 import { expect } from "@playwright/test"
 
+export type DialogFitInput = {
+  /** The viewport the capture is taken at. */
+  viewportWidth: number
+  dialog: { scrollWidth: number; clientWidth: number }
+  /** The table inside the dialog, and the box that clips it. Null when the dialog has no table. */
+  table: { table: number; container: number } | null
+}
+
+/**
+ * The rules, as a pure decision, so the failing direction can be tested without a browser: the
+ * capture measures the DOM and hands the numbers here, and `apps/web/scripts/dialog-fit.test.ts`
+ * proves each rule can fail. A guard narrowed until it never fires reads as protection, so the
+ * decision is separated from the measuring on purpose.
+ */
+export function judgeDialogFit(input: DialogFitInput): string[] {
+  const violations: string[] = []
+  if (input.dialog.scrollWidth > input.dialog.clientWidth + 1) {
+    violations.push(
+      `the dialog does not overflow its own box (scrollWidth ${input.dialog.scrollWidth} > clientWidth ${input.dialog.clientWidth})`
+    )
+  }
+  // Desktop only: a five-column table with inputs cannot fit 390px, and the wrapper is there to
+  // scroll it. Pretending otherwise would fail honest layouts.
+  if (
+    input.viewportWidth >= 1024 &&
+    input.table &&
+    input.table.table > input.table.container + 1
+  ) {
+    violations.push(
+      `table fits the container that clips it at ${input.viewportWidth}px (table ${input.table.table} > container ${input.table.container})`
+    )
+  }
+  return violations
+}
+
 /**
  * #2205: what a dialog frame has to prove, stated as an assertion instead of a glance.
  *
@@ -75,16 +110,12 @@ export async function expectDialogContentFits(
   console.log(
     `table fit ${label}: table ${measured!.table} container ${measured!.container}`
   )
-  expect(
-    dialogBox.scrollWidth,
-    `${label}: the dialog does not overflow its own box`
-  ).toBeLessThanOrEqual(dialogBox.clientWidth + 1)
-  if (vp.width >= 1024) {
-    expect(
-      measured!.table,
-      `${label}: table fits the container that clips it at ${vp.width}px`
-    ).toBeLessThanOrEqual(measured!.container + 1)
-  }
+  const violations = judgeDialogFit({
+    viewportWidth: vp.width,
+    dialog: dialogBox,
+    table: measured,
+  })
+  expect(violations, `${label}: ${violations.join("; ")}`).toEqual([])
 
   const pageScrollsSideways = await page.evaluate(
     () =>
