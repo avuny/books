@@ -6,6 +6,8 @@ import {
   organizationUsageCounters,
   organizationUsers,
   organizations,
+  planEntitlements,
+  planVersions,
   plans,
   platformAuditEvents,
   platformRoles,
@@ -573,6 +575,91 @@ describe("suspend and unsuspend (A4-02a)", () => {
       expect(lifted.status, JSON.stringify(lifted.body)).toBe(200)
       // Read from the newest subscription whatever its status, so the lapsed trial stays restricted
       // instead of the unsuspend handing back full access.
+      expect(lifted.body.data!.accessState).toBe("restricted")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("does not hand write access back to a canceled organization above the fallback plan (#2139)", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      // The comparison needs both sides: a published version for the organization's own plan, and
+      // the plan a lapsed organization falls back to. This suite does not run the system-plan seed,
+      // so the fallback plan is created here the way production seeds it — hidden, unpurchasable,
+      // and granting less than the plan above it.
+      const [createdFallback] = await db
+        .insert(plans)
+        .values({
+          code: "free",
+          name: "Free",
+          tier: 0,
+          isPublic: false,
+          isPurchasable: false,
+        })
+        .onConflictDoNothing()
+        .returning()
+      const [fallbackPlan] = createdFallback
+        ? [createdFallback]
+        : await db.select().from(plans).where(eq(plans.code, "free"))
+      const [fallbackVersion] = await db
+        .insert(planVersions)
+        .values({
+          planId: fallbackPlan!.id,
+          version: 1,
+          status: "published",
+          publishedAt: new Date(),
+        })
+        .onConflictDoNothing()
+        .returning()
+      expect(fallbackVersion).toBeDefined()
+
+      // A published plan that grants more than the fallback plan does, so the comparison has
+      // something to find. The seeded plan carries no version of its own.
+      const [version] = await db
+        .insert(planVersions)
+        .values({
+          planId: seeded.planId,
+          version: 1,
+          status: "published",
+          publishedAt: new Date(),
+        })
+        .returning()
+      await db.insert(planEntitlements).values({
+        planVersionId: version!.id,
+        key: "module.sales",
+        kind: "module",
+        value: true,
+      })
+
+      // The state an ended paid subscription leaves behind: canceled, with no lapsed-trial marker,
+      // so the access state comes from what the plan granted against the fallback plan.
+      await db
+        .update(subscriptions)
+        .set({
+          status: "canceled",
+          canceledAt: new Date(),
+          trialLapsedAt: null,
+        })
+        .where(eq(subscriptions.orgId, seeded.org.id))
+
+      const base = `/platform-organizations/${seeded.org.id}`
+      const suspended = await post<PlatformOrganizationDetail>(
+        `${base}/suspend`,
+        { reason: "abuse" },
+        cookie
+      )
+      expect(suspended.status, JSON.stringify(suspended.body)).toBe(200)
+
+      const lifted = await post<PlatformOrganizationDetail>(
+        `${base}/unsuspend`,
+        { reason: "cleared" },
+        cookie
+      )
+      expect(lifted.status, JSON.stringify(lifted.body)).toBe(200)
+      // Lifting the suspension returns the state the subscription implies, and an ended paid
+      // subscription implies read only — not full, which is what the hardcoded flag used to answer.
       expect(lifted.body.data!.accessState).toBe("restricted")
     } finally {
       await seeded.cleanup()
