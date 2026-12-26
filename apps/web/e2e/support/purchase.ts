@@ -19,6 +19,11 @@ export interface PostedReceiptSeed {
   itemName: string
   /** Accepted quantity on the receipt: what the bill screen offers to invoice. */
   quantity: string
+  /** The receipt's only line: a return is written against it, not against the order line. */
+  receiptLineId: string
+  /** The catalog's location and unit, which a return line has to name. */
+  locationId: string
+  unitId: string
 }
 
 /**
@@ -102,7 +107,11 @@ export async function seedPostedReceipt(
     `/purchaseOrder${org}/purchase-orders/${order.id}/confirm`
   )
 
-  const receipt = await call<{ id: string; number: string }>(
+  const receipt = await call<{
+    id: string
+    number: string
+    lines: { id: string }[]
+  }>(
     request,
     account,
     "POST",
@@ -137,5 +146,98 @@ export async function seedPostedReceipt(
     receiptNumber: receipt.number,
     itemName,
     quantity: "10",
+    receiptLineId: receipt.lines[0]!.id,
+    locationId: catalog.locationId,
+    unitId: catalog.unitId,
   }
 }
+
+export interface PostedPurchaseReturnSeed extends PostedReceiptSeed {
+  billId: string
+  billNumber: string
+  returnId: string
+  returnNumber: string
+  /** How much of the receipt the return sends back: the figure the credit-note dialog credits. */
+  returnedQuantity: string
+}
+
+/**
+ * The posted receipt above, billed and then partly sent back: a bill of the whole receipt, posted,
+ * and a **posted** return of 4 of the 10 against the billed quantity.
+ *
+ * The purchase-return dialog (#2205) is behind the Returns action on a receipt row, and its list is
+ * empty until a return exists. The supplier credit-note dialog needs more than that: it credits the
+ * *billed* lines of a posted return, so the return has to be against a posted bill and this seeder
+ * writes both. One seeder, because the second screen's state is the first screen's state plus a bill
+ * that the first one already needs to make its return BILLED.
+ */
+export async function seedPostedPurchaseReturn(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<PostedPurchaseReturnSeed> {
+  const tag = uniqueId()
+  const org = `/organizations/${orgId}`
+  const receiptSeed = await seedPostedReceipt(request, account, orgId)
+  const today = daysAgo(0)
+
+  const bill = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/vendorBill${org}/vendor-bills/from-receipt`,
+    {
+      purchaseReceiptId: receiptSeed.receiptId,
+      invoiceDate: today,
+      supplierInvoiceNumber: `SUP-${tag}`,
+    }
+  )
+  await call(
+    request,
+    account,
+    "POST",
+    `/vendorBill${org}/vendor-bills/${bill.id}/post`
+  )
+
+  const purchaseReturn = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/purchaseReturn${org}/purchase-receipts/${receiptSeed.receiptId}/returns`,
+    {
+      returnDate: today,
+      reason: "Damaged in transit",
+      lines: [
+        {
+          purchaseReceiptLineId: receiptSeed.receiptLineId,
+          locationId: receiptSeed.locationId,
+          quantity: "4",
+          against: "BILLED",
+        },
+      ],
+    }
+  )
+  await call(
+    request,
+    account,
+    "POST",
+    `/purchaseReturn${org}/purchase-returns/${purchaseReturn.id}/post`
+  )
+
+  return {
+    ...receiptSeed,
+    billId: bill.id,
+    billNumber: bill.number,
+    returnId: purchaseReturn.id,
+    returnNumber: purchaseReturn.number,
+    returnedQuantity: "4",
+  }
+}
+
+/**
+ * The posted return above, which is what puts a row in the credit-note list's pending section: the
+ * section is derived from posted returns with credited-able billed quantity, so there is no separate
+ * document to create here. The dialog reads the row's `purchaseReturnNumber` and the bill behind it,
+ * both of which this seed guarantees exist.
+ */
+export const seedPendingSupplierCreditNote = seedPostedPurchaseReturn

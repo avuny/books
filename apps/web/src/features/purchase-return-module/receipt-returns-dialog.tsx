@@ -164,7 +164,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
         ) : null}
 
         {reversing ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               {t("ui.reverseDescription", { number: reversing.number })}
             </p>
@@ -188,7 +188,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
             </DialogFooter>
           </div>
         ) : creating ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <div className="grid grid-cols-2 gap-2">
               <Input
                 type="date"
@@ -203,7 +203,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
                 aria-label={t("ui.reason")}
               />
             </div>
-            <div className="overflow-x-auto rounded-md border">
+            <div className="min-w-0 overflow-x-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
@@ -228,7 +228,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
                     const row = rows[line.id] ?? EMPTY
                     return (
                       <tr key={line.id} className="border-t">
-                        <td className="px-3 py-2">
+                        <td className="break-words px-3 py-2">
                           {line.itemName ?? line.id}
                         </td>
                         <td className="px-3 py-2">
@@ -293,11 +293,11 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
             </DialogFooter>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             {returns.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
             ) : (
-              <div className="overflow-x-auto rounded-md border">
+              <div className="min-w-0 overflow-x-auto rounded-md border">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50 text-xs text-muted-foreground">
                     <tr>

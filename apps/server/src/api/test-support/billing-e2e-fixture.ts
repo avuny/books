@@ -19,8 +19,15 @@ loadTestEnv()
 assertSafeTestDatabase(process.env.DATABASE_URL ?? "")
 
 const { db } = await import("../db.js")
-const { paymentProviders, planPrices, plans, planVersions } =
-  await import("@avuny/db")
+const {
+  invoiceLines,
+  invoices,
+  paymentProviders,
+  payments,
+  planPrices,
+  plans,
+  planVersions,
+} = await import("@avuny/db")
 const { and, eq } = await import("drizzle-orm")
 
 const [plan] = await db
@@ -120,4 +127,76 @@ if (!price || !provider?.currencies.includes("USD")) {
 console.log(
   `billing capture fixture: USD price ${price.amountMinor} on plan ${plan.code}, fake gateway accepts USD`
 )
+
+/**
+ * #2205: one **paid** invoice on the organization the capture is photographing, with two lines and a
+ * succeeded payment. The receipt dialog is behind the Receipt action on a paid invoice row, and no
+ * tenant endpoint issues or pays an invoice by itself, so the row is written here.
+ *
+ * Opt-in by environment: the settings capture group runs this fixture for the priced currency alone
+ * and passes no organization, and nothing is inserted for it.
+ */
+const paidInvoiceOrgId = process.env.CAPTURE_PAID_INVOICE_ORG_ID
+if (paidInvoiceOrgId) {
+  const tag = Date.now().toString(36)
+  const number = `CAP-${tag}`
+  // 1900 + 1900 = 3800 subtotal, 190 tax, 3990 total: the invoice check constraint is
+  // total = subtotal + tax, and each line's amount = unit x quantity.
+  const subtotalMinor = 3800
+  const taxMinor = 190
+  const totalMinor = subtotalMinor + taxMinor
+  const [invoice] = await db
+    .insert(invoices)
+    .values({
+      orgId: paidInvoiceOrgId,
+      planId: plan.id,
+      number,
+      status: "paid",
+      currency: "USD",
+      subtotalMinor,
+      taxMinor,
+      totalMinor,
+      amountPaidMinor: totalMinor,
+      issuedAt: new Date(),
+      dueAt: new Date(),
+      paidAt: new Date(),
+      provider: "fake",
+    })
+    .returning()
+  if (!invoice)
+    throw new Error(
+      "billing capture fixture: paid invoice insert returned no row"
+    )
+  await db.insert(invoiceLines).values([
+    {
+      invoiceId: invoice.id,
+      description: `${plan.name} monthly`,
+      quantity: 1,
+      unitAmountMinor: 1900,
+      amountMinor: 1900,
+      sort: 0,
+    },
+    {
+      invoiceId: invoice.id,
+      description: "Additional workspace",
+      quantity: 2,
+      unitAmountMinor: 950,
+      amountMinor: 1900,
+      sort: 1,
+    },
+  ])
+  await db.insert(payments).values({
+    orgId: paidInvoiceOrgId,
+    invoiceId: invoice.id,
+    provider: "fake",
+    status: "succeeded",
+    amountMinor: totalMinor,
+    currency: "USD",
+    idempotencyKey: `capture-paid-${tag}`,
+  })
+  console.log(
+    `billing capture paid invoice: ${JSON.stringify({ invoiceId: invoice.id, number })}`
+  )
+}
+
 process.exit(0)
