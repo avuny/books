@@ -1313,13 +1313,15 @@ async function captureVendorBillCreateDialog(
         const dialog = page.getByRole("dialog")
         await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
         // The supplier is one combobox now (#2219): a search field and a select became a single
-        // widget, so it is driven the way a person drives it - click it, type the seeded
-        // supplier's name so the list narrows server-side, then pick the option by that name.
+        // widget. Open it and pick the seeded supplier from the list it opens with - do NOT type
+        // the name first. Typing sends the text to the server-side supplier query, so the popup
+        // is filtered by that name before the option is clicked, and a run where that query
+        // returns the supplier without matching the label leaves nothing to click (shard 4/6,
+        // run 52007521306). Picking from the unfiltered list is what the old `selectOption` did.
         // The order and the receipt are still native selects and still cascade off this choice,
         // which is why they keep `selectOption`: it waits for the option itself.
         const supplierPicker = dialog.locator("#bill-supplier")
         await supplierPicker.click()
-        await supplierPicker.fill(seed.partyName)
         await page
           .getByRole("option", { name: seed.partyName, exact: false })
           .first()
