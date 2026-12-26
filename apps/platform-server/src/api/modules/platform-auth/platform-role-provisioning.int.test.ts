@@ -53,7 +53,7 @@ describe("platform_app password guard", () => {
   it.skipIf(!canRunLive())("stops on the documented placeholder", () => {
     const result = runGuard({ platform_app_password: "<generated>" })
     expect(result.status).not.toBe(0)
-    expect(`${result.stdout}${result.stderr}`).toContain("not a placeholder")
+    expect(`${result.stdout}${result.stderr}`).toContain("looks like a placeholder")
   })
 
   it.skipIf(!canRunLive())("stops on a value too short to be a secret", () => {
