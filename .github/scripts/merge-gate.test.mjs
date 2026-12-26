@@ -1509,3 +1509,64 @@ test("the Deletes: list stops at a blank line, a heading, or another Word: headi
     [CHECKER_QUERY, CHECKER_TEST].sort()
   )
 })
+
+// #2198, from agent-029's probe on the #2196 review rather than from a remembered shape.
+//
+// The declaration filter required a `/` or a `.` in the first token, so a root-level file with
+// neither - `Makefile`, `Dockerfile`, `LICENSE`, `Procfile`, `CODEOWNERS` - could be declared and
+// was still refused. Nothing on `dev` triggers it today; the class is real and the fix is a test.
+const MAKEFILE = "Makefile"
+const DOCKERFILE = "Dockerfile"
+
+test("a head that deletes a root-level extensionless file passes when it declares it (#2198)", async () => {
+  const out = await run(pull({ body: `Refs #2198\n\nDeletes:\n${MAKEFILE}\n${DOCKERFILE}` }), {
+    comments: [record()],
+    tipFiles: [MAKEFILE, DOCKERFILE, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+})
+
+test("an undeclared root-level extensionless deletion still fails (#2198)", async () => {
+  const out = await run(pull({ body: "Refs #2198" }), {
+    comments: [record()],
+    tipFiles: [MAKEFILE, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  assert.match(out.text, /Makefile/)
+})
+
+test("a prose line in the Deletes list cannot declare a path nobody wrote (#2198)", async () => {
+  // The parser accepts any path-shaped first token, prose included. That over-acceptance is
+  // harmless only because the set is compared against paths the head actually deletes: this body
+  // mentions the deleted file in prose and still fails.
+  const out = await run(
+    pull({ body: "Refs #2198\n\nDeletes:\nthe checker moved into the role service" }),
+    {
+      comments: [record()],
+      tipFiles: [CHECKER_QUERY, KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  assert.match(out.text, /permission-checker\.query\.ts/)
+})
+
+test("the parser accepts root-level extensionless paths and keeps the rest of its shape (#2198)", async () => {
+  const { declaredDeletions } = requireFromHere("./merge-gate.cjs")
+  assert.deepEqual([...declaredDeletions(`Deletes:\n${MAKEFILE}\n${DOCKERFILE}`)].sort(), [
+    DOCKERFILE,
+    MAKEFILE,
+  ])
+  // A bulleted, backticked declaration is still read, and a trailing note after the path is not.
+  assert.deepEqual([...declaredDeletions(`Deletes:\n- \`${MAKEFILE}\` (replaced by make.mjs)`)], [
+    MAKEFILE,
+  ])
+  // `./Makefile` is a different string, as it was before this change: the declaration has to name
+  // the path the tree carries.
+  assert.deepEqual([...declaredDeletions("Deletes:\n./Makefile")], ["./Makefile"])
+})

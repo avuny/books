@@ -36,8 +36,14 @@ const declaredDeletions = (body) => {
       .replace(/^\s*[-*+]\s*/, '')
       .trim()
     if (!cleaned) return
-    const first = cleaned.split(/\s+/)[0].replace(/[,;]$/, '')
-    if (/[/.]/.test(first)) declared.add(first)
+    const first = cleaned.split(/\s+/)[0].replace(/[,;:]$/, '')
+    // Path-shaped is the test, not "contains a separator" (#2198): `Makefile`, `Dockerfile`,
+    // `LICENSE`, `Procfile` and `CODEOWNERS` are root-level files with no dot and no slash, and a
+    // declaration of one was silently ignored, so the gate refused a pull request for a deletion
+    // it had declared. Over-accepting a prose word is harmless in the direction that matters: the
+    // declared set is only ever compared against paths this head actually deletes, so a stray word
+    // can never declare a deletion nobody wrote.
+    if (/^[\w.@+/-]+$/.test(first)) declared.add(first)
   }
   const lines = String(body ?? '').split(/\r?\n/)
   let inList = false
