@@ -424,7 +424,10 @@ jobs:
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
       # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
       # above runs the guard on the real tree, and this proves the guard still fails a lost write.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs scripts/ci-check-run-publish.test.mjs
+      # scripts/e2e-retries.test.mjs guards the retry-visibility report (#931): a retried test must
+      # be named with its project, shard and first-attempt error, a clean report must stay quiet,
+      # and a missing or unreadable report must exit 0 rather than redden a green shard.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs scripts/ci-check-run-publish.test.mjs scripts/e2e-retries.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -942,6 +945,21 @@ jobs:
         run: |
           node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
           node scripts/e2e-slowest.mjs apps/web/playwright-report/results-org-defaults.json
+
+      # A retried test is a red the shard survived (#931). Playwright's console prints "1 flaky" and
+      # the first-attempt error survives only inside the JSON report artifact: on 7 Dec the
+      # data-import-failures spec failed its first attempt on the closing
+      # `GET /api/unit/organizations/{orgId}/units`, passed on the retry, and the shard went green,
+      # so the one occurrence that mattered was never read. This names every retried test - project,
+      # shard, first-attempt error - as an annotation and a summary line.
+      #
+      # It asserts nothing on purpose: a retry is evidence for triage, not a verdict, and a check
+      # that fails on the thing it is reporting is a gate defect, not a red.
+      - name: Report retried tests
+        if: always()
+        run: |
+          node scripts/e2e-retries.mjs apps/web/playwright-report/results.json "${{ matrix.shard }}/12"
+          node scripts/e2e-retries.mjs apps/web/playwright-report/results-org-defaults.json "${{ matrix.shard }}/12"
 
       - name: Upload Playwright report
         if: always()
