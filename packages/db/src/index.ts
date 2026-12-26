@@ -1,6 +1,7 @@
 export * from "drizzle-orm"
 export * from "./client.js"
 export * from "./connection-retry.js"
+export * from "./deadline.js"
 export * from "./schema/index.js"
 export type { Database as DB, Tx } from "./client.js"
 export * from "./timing.js"

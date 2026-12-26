@@ -1,5 +1,9 @@
 import { ok, fail, type Result } from "@avuny/utils"
-import { retryOnceOnConnectionFailure, type Database } from "@avuny/db"
+import {
+  retryOnceOnConnectionFailure,
+  runWithDbRequestDeadline,
+  type Database,
+} from "@avuny/db"
 import {
   AuthErrorCode,
   OtpErrorCode,
@@ -190,6 +194,18 @@ export async function signIn(
   db: Database,
   input: SignInInput
 ): Promise<Result<AuthSuccessData, SignInErrorCode>> {
+  // One budget for the whole sign-in (#2220). Six round trips run in sequence here, so a per-call
+  // ceiling alone lets the request outlive the platform's wall limit; the budget bounds all six
+  // together. Nothing about a write changes: a stalled write still fails, visibly, because the
+  // driver's message does not prove the statement never ran and a duplicate session or audit row is
+  // worse than a 500. The safe half - retrying declared read-only calls - was already in place.
+  return runWithDbRequestDeadline(() => signInWithinBudget(db, input))
+}
+
+async function signInWithinBudget(
+  db: Database,
+  input: SignInInput
+): Promise<Result<AuthSuccessData, SignInErrorCode>> {
   const normalized = normalizeIdentifier(input.identifier)
   const identifierHmac = computeIdentifierHmac(normalized)
   const now = Date.now()
@@ -283,7 +299,11 @@ export async function signIn(
   // 4b. Migrate a legacy bcrypt hash to PBKDF2 (#1641; best effort, never blocks sign-in)
   if (needsRehash(found.user.passwordHash)) {
     try {
-      await updateUserPassword(db, found.user.id, await hashPassword(input.password))
+      await updateUserPassword(
+        db,
+        found.user.id,
+        await hashPassword(input.password)
+      )
     } catch {
       // keep the old hash; try again on the next sign-in
     }
@@ -296,8 +316,7 @@ export async function signIn(
   const refreshToken = generateRefreshToken()
   const refreshTokenHash = hashRefreshToken(refreshToken)
   const expiresAt = new Date(
-    now +
-      Math.min(config.REFRESH_TOKEN_TTL, config.SESSION_ABSOLUTE_TTL) * 1000
+    now + Math.min(config.REFRESH_TOKEN_TTL, config.SESSION_ABSOLUTE_TTL) * 1000
   )
 
   const session = await createSession(db, {
@@ -753,4 +772,3 @@ export async function resetPassword(
     msg: "Password reset successfully",
   })
 }
-

@@ -35,15 +35,20 @@
  * signal is present would leave that round trip unbounded.
  */
 export const withBoundedFetch =
-  (timeoutMs: number, base: typeof fetch): typeof fetch =>
-  (input, init) =>
-    base(input, {
+  (timeoutMs: number | (() => number), base: typeof fetch): typeof fetch =>
+  (input, init) => {
+    // A function form lets the caller shorten the deadline per call - `client.ts` uses it to keep
+    // every call inside what is left of the request's budget (#2220). `AbortSignal.timeout` needs a
+    // non-negative integer, so a spent budget becomes the shortest possible deadline rather than 0.
+    const ms = typeof timeoutMs === "function" ? timeoutMs() : timeoutMs
+    const deadline = AbortSignal.timeout(Math.max(1, Math.round(ms)))
+    return base(input, {
       ...init,
       signal: init?.signal
-        ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
-        : AbortSignal.timeout(timeoutMs),
+        ? AbortSignal.any([init.signal, deadline])
+        : deadline,
     })
-
+  }
 
 /**
  * SQLSTATEs that name a connection-level failure rather than an answer from the server:
@@ -72,7 +77,8 @@ export const isConnectionLevelFailure = (error: unknown): boolean => {
   for (let depth = 0; depth < 5; depth += 1) {
     if (typeof current !== "object" || current === null) return false
     const { code, cause } = current as { code?: unknown; cause?: unknown }
-    if (typeof code === "string" && connectionLevelSqlstates.has(code)) return true
+    if (typeof code === "string" && connectionLevelSqlstates.has(code))
+      return true
     current = cause
   }
   return false
@@ -84,7 +90,8 @@ export const isConnectionLevelFailure = (error: unknown): boolean => {
  * deliberately no way to ask for a retry without one of these, because the wrapper cannot infer
  * either from an error code.
  */
-export type ConnectionRetryDeclaration = { readOnly: true } | { idempotent: true }
+export type ConnectionRetryDeclaration =
+  { readOnly: true } | { idempotent: true }
 
 /**
  * Run an operation, and on a connection-level failure run it exactly once more.
