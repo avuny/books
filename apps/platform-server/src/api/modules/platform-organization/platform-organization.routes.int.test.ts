@@ -585,6 +585,36 @@ describe("suspend and unsuspend (A4-02a)", () => {
     const { cookie } = await signInSuperAdmin()
     const seeded = await seedOrg()
     try {
+      // The comparison needs both sides: a published version for the organization's own plan, and
+      // the plan a lapsed organization falls back to. This suite does not run the system-plan seed,
+      // so the fallback plan is created here the way production seeds it — hidden, unpurchasable,
+      // and granting less than the plan above it.
+      const [createdFallback] = await db
+        .insert(plans)
+        .values({
+          code: "free",
+          name: "Free",
+          tier: 0,
+          isPublic: false,
+          isPurchasable: false,
+        })
+        .onConflictDoNothing()
+        .returning()
+      const [fallbackPlan] = createdFallback
+        ? [createdFallback]
+        : await db.select().from(plans).where(eq(plans.code, "free"))
+      const [fallbackVersion] = await db
+        .insert(planVersions)
+        .values({
+          planId: fallbackPlan!.id,
+          version: 1,
+          status: "published",
+          publishedAt: new Date(),
+        })
+        .onConflictDoNothing()
+        .returning()
+      expect(fallbackVersion).toBeDefined()
+
       // A published plan that grants more than the fallback plan does, so the comparison has
       // something to find. The seeded plan carries no version of its own.
       const [version] = await db
