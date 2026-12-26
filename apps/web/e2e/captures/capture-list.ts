@@ -841,6 +841,27 @@ export const EXTRA_CAPTURES = {
     screen: "sidebar-org-combobox-open",
     combos: DESKTOP_COMBOS,
   },
+  // #2205: the three dialogs #2199 changed the width class of and could not show a frame for. Each
+  // was a dialog whose table a person types into, and each had carried a width that never applied,
+  // so the frame is the before-and-after the class change could not offer. The capture asserts the
+  // table's own content and that the table fits the container that clips it at desktop, which is the
+  // assertion #2199's defect would have failed: a clipped column is a red test, not a frame that
+  // looks complete.
+  purchaseReturnReceiptDialog: {
+    screen: "purchase-return-receipt-dialog",
+    combos: ALL_COMBOS,
+    covers: ["features/purchase-return-module/receipt-returns-dialog.tsx"],
+  },
+  supplierCreditNoteCreateDialog: {
+    screen: "supplier-credit-note-create-dialog",
+    combos: ALL_COMBOS,
+    covers: ["features/supplier-credit-note-module/create-note-dialog.tsx"],
+  },
+  billingReceiptDialog: {
+    screen: "billing-receipt-dialog",
+    combos: ALL_COMBOS,
+    covers: ["features/billing-module/receipt-dialog.tsx"],
+  },
 } as const
 
 export const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [
