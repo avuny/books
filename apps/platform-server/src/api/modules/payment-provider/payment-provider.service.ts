@@ -42,10 +42,14 @@ const toDto = (r: Row, has: SecretPresence): PaymentProvider => ({
  * Audit snapshots carry settings only, never a secret value. `config` is included with credential-like
  * values masked, so a config change leaves a before and after record.
  *
- * `secretRef` is the reference the admin wired, and `secretStatus` is whether that name resolved at the
- * moment of the write (#2226). The two are separate facts on purpose: what an admin did does not change
- * when a variable is set or unset later, so presence is recorded beside the reference rather than used
- * to decide whether the reference may be recorded at all. The disclosure itself is declared by
+ * `secretRef` is the reference the admin wired, and `refStatus` is whether that name resolved at the
+ * moment of the write (#2226). `refStatus` is named for the fact rather than for the secret on purpose:
+ * the masker masks any key whose name names a credential, and a field called `secretStatus` was masked
+ * to `***` by that rule - a defect found by running the masker, not by reading the diff.
+ *
+ * The two are separate facts on purpose: what an admin did does not change when a variable is set or
+ * unset later, so presence is recorded beside the reference rather than used to decide whether the
+ * reference may be recorded at all. The disclosure itself is declared by
  * `referenceFields` at the write sites below, and the audit writer still requires the contract's
  * `SecretRefSchema` to accept the value and the credential-shape test to reject it.
  */
@@ -57,7 +61,7 @@ const snapshot = (r: Row, has: SecretPresence) => ({
   countries: r.countries,
   currencies: r.currencies,
   secretRef: r.secretRef,
-  secretStatus: r.secretRef && has(r.secretRef) ? "configured" : "missing",
+  refStatus: r.secretRef && has(r.secretRef) ? "configured" : "missing",
   config: maskGatewayConfig(r.config),
 })
 
