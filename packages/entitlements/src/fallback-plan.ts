@@ -1,8 +1,5 @@
-import { and, eq, inArray } from "drizzle-orm"
-import {
-  FALLBACK_PLAN_CODE,
-  SUBSCRIPTION_LIVE_STATUSES,
-} from "@avuny/contracts/entitlement"
+import { and, desc, eq } from "drizzle-orm"
+import { FALLBACK_PLAN_CODE } from "@avuny/contracts/entitlement"
 import { planVersions, plans, subscriptions, type DB, type Tx } from "@avuny/db"
 import { diffVersions } from "./plan-diff.js"
 import { loadKeyInfo, loadVersionEntries } from "./plan-keys.js"
@@ -67,18 +64,14 @@ export async function orgExceedsFallbackPlan(
       planVersionId: subscriptions.planVersionId,
     })
     .from(subscriptions)
-    .where(
-      and(
-        eq(subscriptions.orgId, orgId),
-        inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES])
-      )
-    )
-  // No live subscription answers `false`, and that is only reachable *before* the transition: every
-  // caller computes this inside `transitionSubscription` before the new status is written, so the
-  // row is still `active`, `canceling` or `past_due` when it is asked. If a future caller asks after
-  // the row has left the live set, this returns `false` and the organization resolves to `full` -
-  // the defect this function exists to fix, wearing a different hat. The ordering is pinned by the
-  // expiry case in `subscription-lifecycle.int.test.ts`, not by hope (agent-001 asked exactly this).
+    // The newest subscription whatever its status, not just a live one: the question is what the
+    // plan the organization is losing granted, and an ended row is exactly the case that asks it.
+    .where(eq(subscriptions.orgId, orgId))
+    .orderBy(desc(subscriptions.createdAt))
+    .limit(1)
+  // No subscription row at all answers `false`: an organization that never subscribed has nothing
+  // above the fallback plan to restrict. A row of any status is read, which is what lets the
+  // platform-server unsuspend path ask the same question about a `canceled` organization.
   if (!sub) return false
 
   const versionId =
