@@ -172,6 +172,55 @@ test("a report whose stats count flaky tests the walk did not find says so rathe
   }
   const { result } = withReport(report)
   assert.equal(result.status, 0)
-  assert.match(result.stdout, /count 2 flaky test\(s\) but no test in it has more than one attempt/)
+  assert.match(result.stdout, /count 2 flaky test\(s\) and this walk found 0/)
   assert.match(result.stdout, /fix the walk in scripts\/e2e-retries\.mjs/)
+})
+
+test("a partial under-count says so too, not only a walk that found nothing (#2211)", () => {
+  const report = {
+    stats: { expected: 4, flaky: 3, unexpected: 0, skipped: 0 },
+    suites: suite([
+      spec("one retry the walk sees", [{ projectName: "chromium", status: "flaky", results: [{ status: "failed", error: { message: "boom" } }, { status: "passed" }] }]),
+    ]).suites,
+  }
+  const { result } = withReport(report)
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /count 3 flaky test\(s\) and this walk found 1/)
+})
+
+test("a retried test that failed its last attempt is not counted as flaky, so the counts still agree", () => {
+  const report = {
+    stats: { expected: 4, flaky: 0, unexpected: 1, skipped: 0 },
+    suites: suite([
+      spec("retried then failed", [{ projectName: "chromium", status: "unexpected", results: [{ status: "failed", error: { message: "boom" } }, { status: "failed" }] }]),
+    ]).suites,
+  }
+  const { result } = withReport(report)
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /1 retried/)
+  assert.doesNotMatch(result.stdout, /does not fully understand/)
+})
+
+test("agreeing counts say nothing about the report shape", () => {
+  const report = {
+    stats: { expected: 4, flaky: 1, unexpected: 0, skipped: 0 },
+    suites: suite([
+      spec("one flaky", [{ projectName: "chromium", status: "flaky", results: [{ status: "failed", error: { message: "boom" } }, { status: "passed" }] }]),
+    ]).suites,
+  }
+  const { result } = withReport(report)
+  assert.doesNotMatch(result.stdout, /does not fully understand/)
+})
+
+test("a comma in a test title is escaped in the annotation, so title= is not truncated (#2211)", () => {
+  const report = suite([
+    spec("rejects a row, then imports the rest", [
+      { projectName: "chromium", status: "flaky", results: [{ status: "failed", error: { message: "boom" } }, { status: "passed" }] },
+    ]),
+  ])
+  const { result } = withReport(report)
+  const annotation = result.stdout.split("\n").find((l) => l.startsWith("::warning"))
+  assert.ok(annotation, "a retried test must produce an annotation")
+  assert.match(annotation, /title=retried on chromium \(shard 1\/12\): rejects a row%2C then imports the rest::/)
+  assert.match(result.stdout, /rejects a row, then imports the rest/)
 })

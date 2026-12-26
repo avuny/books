@@ -33,7 +33,14 @@ const oneLine = (text, limit = 400) =>
 // GitHub reads `::warning` as an annotation, and it ends the command at a raw newline: a multi-line
 // error message would otherwise be swallowed silently, which is the failure mode this step exists to
 // end.
-const escape = (text) => String(text ?? "").replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")
+const escape = (text) =>
+  String(text ?? "")
+    .replace(/%/g, "%25")
+    .replace(/\r/g, "%0D")
+    .replace(/\n/g, "%0A")
+    // A comma separates the command's properties, so an unescaped one inside `title=` truncates it
+    // and the annotation names the wrong test (#2211). GitHub decodes %2C back to a comma.
+    .replace(/,/g, "%2C")
 
 // The report writes each spec's file relative to the project's `rootDir`, which is an absolute
 // runner path. An annotation needs a repository path or it does not link to the line it is about.
@@ -90,13 +97,18 @@ const report = () => {
   }
   const { retried, total } = collect(parsed)
   const lines = [`e2e retry report (${where}): ${total} test(s), ${retried.length} retried`]
-  const flaky = Number(parsed.stats?.flaky ?? 0)
-  if (flaky > 0 && retried.length === 0) {
+  // Playwright's `stats.flaky` counts the tests that failed and then passed on a retry, which is
+  // exactly the set this walk should have found. A retried test whose last attempt failed is
+  // `unexpected` there, not flaky, so the comparison is against the passed-on-retry subset - that
+  // keeps a genuine difference meaningful instead of firing on every retried failure (#2211).
+  const flakyInStats = parsed.stats?.flaky
+  const flakyInWalk = retried.filter((t) => t.finalStatus === "passed").length
+  if (typeof flakyInStats === "number" && flakyInStats !== flakyInWalk) {
     lines.push(
       "",
-      `The report's own stats count ${flaky} flaky test(s) but no test in it has more than one attempt, so`,
-      "this step is reading a report shape it does not understand. Nothing here fails the job, but the",
-      "retries below are not the whole story - fix the walk in scripts/e2e-retries.mjs (#931).",
+      `The report's own stats count ${flakyInStats} flaky test(s) and this walk found ${flakyInWalk}, so`,
+      "this step is reading a report shape it does not fully understand. Nothing here fails the job, but",
+      "the retries below may be incomplete - fix the walk in scripts/e2e-retries.mjs (#931, #2211).",
     )
   }
   if (retried.length === 0) {
