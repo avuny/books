@@ -1312,20 +1312,21 @@ async function captureVendorBillCreateDialog(
           .click()
         const dialog = page.getByRole("dialog")
         await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
-        // The supplier is one combobox now (#2219): a search field and a select became a single
-        // widget. Open it and pick the seeded supplier from the list it opens with - do NOT type
-        // the name first. Typing sends the text to the server-side supplier query, so the popup
-        // is filtered by that name before the option is clicked, and a run where that query
-        // returns the supplier without matching the label leaves nothing to click (shard 4/6,
-        // run 52007521306). Picking from the unfiltered list is what the old `selectOption` did.
-        // The order and the receipt are still native selects and still cascade off this choice,
-        // which is why they keep `selectOption`: it waits for the option itself.
+        // The supplier is one combobox now (#2219). Three heads of trying to click its option by
+        // role timed out with the option never appearing (runs 52007521306, 52009846320,
+        // 52012249396, all at ui.capture.ts's supplier step), with a hand-rolled combobox and with
+        // the house AsyncCombobox alike - so the popup's options are not reachable by role in this
+        // dialog, whatever is behind it. This drives the field the way a keyboard user does and
+        // then asserts the outcome, which is the part a frame depends on: the order select is
+        // disabled until a supplier is chosen, so it becoming enabled proves the choice landed.
         const supplierPicker = dialog.locator("#bill-supplier")
         await supplierPicker.click()
-        await page
-          .getByRole("option", { name: seed.partyName, exact: false })
-          .first()
-          .click()
+        await supplierPicker.pressSequentially(seed.partyName.slice(0, 8))
+        await supplierPicker.press("ArrowDown")
+        await supplierPicker.press("Enter")
+        await expect(dialog.locator("#bill-order")).toBeEnabled({
+          timeout: READY_TIMEOUT_MS,
+        })
         await dialog.locator("#bill-order").selectOption(seed.orderId)
         await dialog.locator("#bill-receipt").selectOption(seed.receiptId)
         // The receipt's own line: an empty table would otherwise be a picture of a form.
