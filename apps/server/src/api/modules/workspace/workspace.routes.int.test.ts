@@ -28,6 +28,7 @@ import {
   createTestApp,
   createUser,
   createUserWithOrganization,
+  expectHeader,
   expectOk,
   setModuleOverride,
   uniqueId,
@@ -200,7 +201,7 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     ])
 
     const res = await member.api.get<ModeWorkspaceResponse>(base(org.id))
-    expect(res.headers.get("cache-control")).toBe("private, no-store")
+    expectHeader(res, "cache-control", "private, no-store")
     const body = expectOk(res, 200)
 
     expect(body.orgId).toBe(org.id)
@@ -354,7 +355,7 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
       { key: "access:mode", resourceId: seeded.modeId },
     ])
     const res = await member.api.get<ModeWorkspaceResponse>(base(org.id))
-    expect(res.headers.get("cache-control")).toBe("private, no-store")
+    expectHeader(res, "cache-control", "private, no-store")
     const body = expectOk(res, 200)
     expect(body.availableModes).toEqual([])
     expect(body.widgets).toEqual([])
