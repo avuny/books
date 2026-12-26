@@ -98,6 +98,24 @@ describe("sales return list, credit note action (#2167)", () => {
     state.noteAbilities = { ...state.noteAbilities, canCreateNote: true }
   })
 
+  /**
+   * #2181: the card's `wrap` renders `break-words`, and a break after a hyphen is ordinary CSS
+   * line-breaking - so `2026-12-25` came out as "2026-12-" / "25" and the delivery number as
+   * "DN-" / "000002" at 390px. A document number read as two lines is a different number. The
+   * nowrap is the fix; this test is what keeps it from being quietly dropped again.
+   */
+  it("keeps the return date and the delivery number whole on the phone card", () => {
+    state.returns = [
+      salesReturn({
+        returnDate: "2026-12-25",
+        salesDeliveryNumber: "DN-000002",
+      }),
+    ]
+    const html = render()
+    expect(html).toContain('<span class="whitespace-nowrap">2026-12-25</span>')
+    expect(html).toContain('<span class="whitespace-nowrap">DN-000002</span>')
+  })
+
   it("does not offer it without post:sales-credit-note, because the flow posts what it creates", () => {
     state.returns = [salesReturn()]
     state.noteAbilities = { ...state.noteAbilities, canPostNote: false }
