@@ -559,6 +559,14 @@ export const EXTRA_CAPTURES = {
   // document prints itself from. Shot in every combination: it follows the page direction, so Arabic
   // is a different picture.
   salesOrderPrint: { screen: "sales-order-print", combos: ALL_COMBOS },
+  // #1652 (c): the standalone vendor bill dialog. No route reaches it - it is a dialog behind the list's
+  // New bill action - and its line table only fills once a POSTED receipt exists for the chosen supplier,
+  // which is what `support/purchase.ts` now seeds. Photographed with supplier, order and receipt chosen and
+  // the receipt's line in the table, so the frame carries the form the review is about, not an empty one.
+  vendorBillCreateDialog: {
+    screen: "vendor-bill-create-dialog",
+    combos: ALL_COMBOS,
+  },
   // #1549: the quick sale is now driven one document per request, so the cashier sees the document being
   // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
