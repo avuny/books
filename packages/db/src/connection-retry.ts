@@ -130,6 +130,12 @@ export const isConnectionLevelFailure = (error: unknown): boolean => {
  * (`readOnly`) or writing it twice lands where writing it once lands (`idempotent`). There is
  * deliberately no way to ask for a retry without one of these, because the wrapper cannot infer
  * either from an error code.
+ *
+ * `readOnly` IS A SAFETY ASSERTION, NOT A PERFORMANCE FLAG. Marking a call read-only promises, on
+ * your own authority, that running it twice leaves the database as running it once leaves it. If
+ * that is wrong the retry corrupts state and nothing in this wrapper can catch it: the declaration
+ * is the only thing standing between a dropped connection and a duplicated write. If you cannot say
+ * in one sentence why repeating the call is harmless, do not declare it.
  */
 export type ConnectionRetryDeclaration =
   { readOnly: true } | { idempotent: true }
