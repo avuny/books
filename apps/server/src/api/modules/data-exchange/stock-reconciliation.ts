@@ -4,9 +4,10 @@ import { computeLineValueMinor } from "@avuny/contracts"
  * Opening stock reconciliation (import.md section 8): what the file asked for against what the books
  * posted. Pure logic; the service reads the posted side. Read only, nothing here posts or changes stock.
  *
- * Value uses the SAME arithmetic as the posting (`computeLineValueMinor(quantity, cost, 0)`: entered quantity
- * times entered cost, rounded to a whole minor unit). A row is compared to its own cost layer, so one rounding
- * step per row is allowed (1 minor unit), never more.
+ * Value uses the SAME arithmetic as the posting (`computeLineValueMinor(quantity, cost, exponent)`: entered
+ * quantity times entered cost, in the minor units of the organization currency, whose exponent the caller passes
+ * in, #2094). A row is compared to its own cost layer, so one rounding step per row is allowed (1 minor unit),
+ * never more.
  *
  * Quantity: the posted quantity is in the item's base unit. A row entered in a named unit would need the unit
  * factor, which is not read here, so its quantity is NOT compared and is counted as such. Nothing is
@@ -79,7 +80,14 @@ export function fromScaled(v: bigint): string {
 
 const MAX_LISTED = 100
 
-export function reconcileOpeningStock(rows: readonly FileRow[], posted: ReadonlyMap<string, PostedTotals>): StockReconciliation {
+export function reconcileOpeningStock(
+  rows: readonly FileRow[],
+  posted: ReadonlyMap<string, PostedTotals>,
+  /** Minor unit exponent of the organization currency (2 for EGP/USD, 0 for JPY, 3 for KWD). The file holds major
+   * units, so the expected minor value depends on the currency; a constant 0 made the check agree with a posting
+   * that stored 100x too little (#2094). */
+  currencyExponent: number
+): StockReconciliation {
   const mismatches: Mismatch[] = []
   let mismatchCount = 0
   const add = (m: Mismatch) => {
@@ -95,7 +103,7 @@ export function reconcileOpeningStock(rows: readonly FileRow[], posted: Readonly
   let qtyNotCompared = 0
 
   for (const r of rows) {
-    const expected = computeLineValueMinor(r.quantity.trim(), r.unitCost.trim(), 0)
+    const expected = computeLineValueMinor(r.quantity.trim(), r.unitCost.trim(), currencyExponent)
     const p = posted.get(r.sourceId)
     if (expected === null) {
       add({ rowNo: r.rowNo, field: "UNREADABLE_FILE_VALUE", expected: null, posted: p ? p.valueMinor.toString() : null })

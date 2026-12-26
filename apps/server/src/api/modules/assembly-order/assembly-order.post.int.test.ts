@@ -84,7 +84,7 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
         }),
         201
       )
-    // 50 base units in stock at 110 minor per unit; an order consumes 20 of them (2200 minor).
+    // 50 base units in stock at 110.00 per unit; an order consumes 20 of them (220000 minor, #2094).
     const part = await makeItem("Part", {
       openingStock: { lines: [{ locationId: bin!.id, quantity: "50", cost: "110" }] },
     })
@@ -147,20 +147,20 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
 
     const posted = expectOk(await a.owner.api.post<any>(`${a.base}/${created.id}/post`, { json: {} }), 200)
     expect(posted.status).toBe("POSTED")
-    expect(posted.materialCostMinor).toBe("2200") // 20 x 110
+    expect(posted.materialCostMinor).toBe("220000") // 20 x 110.00 in minor units
     expect(posted.additionalCostMinor).toBe("500")
-    expect(posted.totalCostMinor).toBe("2700")
+    expect(posted.totalCostMinor).toBe("220500") // 220000 material + 500 additional cost
     expect(posted.currency).toBeTruthy()
     expect(posted.consumeMovementId).toBeTruthy()
     expect(posted.produceMovementId).toBeTruthy()
     expect(posted.journalEntryId).toBeTruthy()
-    expect(posted.outputs[0].resultValueMinor).toBe("2700")
+    expect(posted.outputs[0].resultValueMinor).toBe("220500")
 
     const trace = expectOk(await a.owner.api.get<any>(`${a.base}/${created.id}/trace`), 200)
     expect(trace.status).toBe("POSTED")
     expect(trace.components).toHaveLength(1)
-    expect(trace.components[0].valueMinor).toBe("2200")
-    expect(trace.output.valueMinor).toBe("2700")
+    expect(trace.components[0].valueMinor).toBe("220000")
+    expect(trace.output.valueMinor).toBe("220500")
 
     const journal = await a.journalFor(created.id)
     expect(journal).not.toBeNull()
@@ -184,11 +184,11 @@ describe("assembly-order post (integration)", { timeout: 120_000 }, () => {
 
     const posted = expectOk(await a.owner.api.post<any>(`${a.base}/${created.id}/post`, { json: {} }), 200)
     expect(posted.status).toBe("POSTED")
-    expect(posted.materialCostMinor).toBe("2200")
+    expect(posted.materialCostMinor).toBe("220000")
     expect(posted.additionalCostMinor).toBe("0")
-    expect(posted.totalCostMinor).toBe("2200")
+    expect(posted.totalCostMinor).toBe("220000")
     expect(posted.journalEntryId).toBeNull()
-    expect(posted.outputs[0].resultValueMinor).toBe("2200")
+    expect(posted.outputs[0].resultValueMinor).toBe("220000")
     expect(await a.journalFor(created.id)).toBeNull()
 
     // AC15: the invariants hold without a journal too.

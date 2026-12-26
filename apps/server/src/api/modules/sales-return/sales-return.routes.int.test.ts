@@ -1079,8 +1079,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
       expect(posted.status).toBe("POSTED")
-      // Opening stock is at 40 a unit, so one unit comes back at 40.
-      expect(Number(posted.totalCost)).toBe(40)
+      // Opening stock is at 40.00 a unit, so one unit comes back at 4000 minor.
+      expect(Number(posted.totalCost)).toBe(4000)
 
       const movement = await movementOf(tn.org.id, created.id)
       expect(movement).not.toBeNull()
@@ -1096,7 +1096,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(layers).toHaveLength(1)
       expect(Number(layers[0]!.receivedQty)).toBe(1)
-      expect(Number(layers[0]!.receivedValue)).toBe(40)
+      expect(Number(layers[0]!.receivedValue)).toBe(4000)
       // The layer points back at the layer the delivery took the value from.
       expect(layers[0]!.originCostLayerId).not.toBeNull()
     })
@@ -1128,9 +1128,11 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
           unitCost: await sliceUnitCost(tn.org.id, allocation.stockMovementLineId),
         }))
       )
-      expect(slices.map((s) => s.unitCost ?? 0).sort((x, y) => x - y)).toEqual([10, 11])
-      const elevenSlice = slices.find((s) => s.unitCost === 11)!.allocation
-      const tenSlice = slices.find((s) => s.unitCost === 10)!.allocation
+      // Unit costs in minor units: 10.00 and 11.00 are 1000 and 1100 (#2094). The old [10, 11] was the
+      // defect's arithmetic, not a different price.
+      expect(slices.map((s) => s.unitCost ?? 0).sort((x, y) => x - y)).toEqual([1000, 1100])
+      const elevenSlice = slices.find((s) => s.unitCost === 1100)!.allocation
+      const tenSlice = slices.find((s) => s.unitCost === 1000)!.allocation
       // His shape: three units at 10 and two at 11 on the one delivery line.
       expect(Number(tenSlice.issuedBaseQty)).toBe(3)
       expect(Number(elevenSlice.issuedBaseQty)).toBe(2)
@@ -1153,8 +1155,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         201
       )
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
-      // Two units at 11.
-      expect(Number(posted.totalCost)).toBe(22)
+      // Two units at 11.00.
+      expect(Number(posted.totalCost)).toBe(2200)
 
       const movement = await movementOf(tn.org.id, created.id)
       expect(movement!.lines).toHaveLength(1)
@@ -1166,7 +1168,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       expect(layers).toHaveLength(1)
       expect(Number(layers[0]!.receivedQty)).toBe(2)
-      expect(Number(layers[0]!.receivedValue)).toBe(22)
+      expect(Number(layers[0]!.receivedValue)).toBe(2200)
       expect(layers[0]!.originCostLayerId).not.toBeNull()
 
       // The units land on the 11 batch; the 10 batch and its slice do not move.
@@ -1193,7 +1195,7 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       )
       const posted = expectOk(await tn.owner.api.post<SalesReturnDto>(`${base(tn.org.id)}/${created.id}/post`), 200)
       expect(posted.status).toBe("POSTED")
-      expect(Number(posted.totalCost)).toBe(40)
+      expect(Number(posted.totalCost)).toBe(4000)
       expect(await movementOf(tn.org.id, created.id)).toBeNull()
 
       const [row] = await db
@@ -1296,7 +1298,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
         movement!.lines.map((l) => l.id)
       )
       expect(layers).toHaveLength(1)
-      expect(Number(layers[0]!.receivedValue)).toBe(40)
+      // One unit back at 40.00 is 4000 minor (#2094).
+      expect(Number(layers[0]!.receivedValue)).toBe(4000)
     })
 
     it("lets only one of two returns through when together they would pass the slice", async () => {
@@ -1591,10 +1594,10 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(restock.head.status).toBe("POSTED")
       expect(restock.head.date).toBe(today())
       expect(restock.lines.map((l) => l.accountId)).toEqual([inventory, cogs])
-      expect(Number(restock.lines[0]!.debit)).toBe(40)
+      expect(Number(restock.lines[0]!.debit)).toBe(4000)
       expect(Number(restock.lines[0]!.credit)).toBe(0)
       expect(Number(restock.lines[1]!.debit)).toBe(0)
-      expect(Number(restock.lines[1]!.credit)).toBe(40)
+      expect(Number(restock.lines[1]!.credit)).toBe(4000)
 
       // The write-off side: the same shape, its own debit account, and its own source id.
       const wo = await entry(tn.org.id, posted.writeOffJournalEntryId!)
@@ -1603,8 +1606,8 @@ describe("sales-return routes (integration)", { timeout: 120_000 }, () => {
       expect(wo.head.sourceId).not.toBe(created.id)
       expect(wo.head.status).toBe("POSTED")
       expect(wo.lines.map((l) => l.accountId)).toEqual([writeOff, cogs])
-      expect(Number(wo.lines[0]!.debit)).toBe(40)
-      expect(Number(wo.lines[1]!.credit)).toBe(40)
+      expect(Number(wo.lines[0]!.debit)).toBe(4000)
+      expect(Number(wo.lines[1]!.credit)).toBe(4000)
 
       // Two entries of one type with different sources is the P0-03 assumption, now asserted end to end.
       const heads = await db

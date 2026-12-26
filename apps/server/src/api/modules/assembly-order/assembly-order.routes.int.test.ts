@@ -214,8 +214,8 @@ describe("assembly-order routes (integration)", { timeout: 120_000 }, () => {
     expect(preview.components).toHaveLength(1)
     expect(preview.components[0].availableBaseQty).toBe("10.000000")
     expect(preview.components[0].isAvailable).toBe(false) // 20 needed, 10 available
-    expect(preview.components[0].estimatedValueMinor).toBe("2200") // 20 x 110 minor
-    expect(preview.estimatedMaterialCostMinor).toBe("2200")
+    expect(preview.components[0].estimatedValueMinor).toBe("220000") // 20 x 110.00 in minor units (#2094)
+    expect(preview.estimatedMaterialCostMinor).toBe("220000")
     expect(preview.warnings.length).toBeGreaterThan(0)
     const after = expectOk(await owner.api.get<any>(base), 200).total
     expect(after).toBe(before)

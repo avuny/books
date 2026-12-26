@@ -402,11 +402,11 @@ describe("itemService", () => {
           expect.objectContaining({ lines: [expect.objectContaining({ quantity: "2000" })] }),
           expect.anything()
         )
-        // value = 2 ton x 900 = 1800 (computed from the entered values, not rounded base values)
+        // value = 2 ton x 900.00 = 1800.00 = 180000 minor (from the entered values, not rounded base values)
         expect(t.openingStock.accounting.postInventoryOpeningBalance).toHaveBeenCalledWith(
           "u1",
           "org-1",
-          expect.objectContaining({ amountMinor: "1800" }),
+          expect.objectContaining({ amountMinor: "180000" }),
           expect.anything()
         )
       })
@@ -507,7 +507,7 @@ describe("itemService", () => {
       expect(t.openingStock.stockMovements.post).toHaveBeenCalledWith(
         "u1",
         "org-1",
-        expect.objectContaining({ lines: [expect.objectContaining({ cost: { source: "DOCUMENT", totalValueMinor: "50" } })] }),
+        expect.objectContaining({ lines: [expect.objectContaining({ cost: { source: "DOCUMENT", totalValueMinor: "5000" } })] }),
         expect.anything()
       )
     })
@@ -527,7 +527,7 @@ describe("itemService", () => {
           sourceType: "item_opening",
           sourceId: "item-1",
           sourceRef: "Royal Cement",
-          amountMinor: "255",
+          amountMinor: "25500",
           currency: "USD",
         }),
         expect.anything()

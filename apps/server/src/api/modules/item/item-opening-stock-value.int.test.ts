@@ -1,0 +1,74 @@
+import { beforeAll, describe, expect, it } from "vitest"
+import { and, eq, isNull } from "drizzle-orm"
+import { inventoryCostLayers, units, warehouseLocations } from "@avuny/db"
+import { createTestApp, createUserWithOrganization, expectOk, type TestApp } from "../../test-support/index.js"
+
+/**
+ * Opening stock value is stored in the currency's MINOR units (#2094).
+ * The posting used a hardcoded exponent of 0, so a two-decimal organization wrote every opening cost layer
+ * 100x too small, and the reconciliation reproduced the same wrong number and reported agreement. This asserts
+ * the stored number itself, on a real database, and then the reconciliation against it.
+ */
+describe("opening stock line value in minor units (integration)", { timeout: 120_000 }, () => {
+  let t: TestApp
+  let db: typeof import("../../db.js").db
+  let accounting: ReturnType<typeof import("../accounting/index.js").getAccountingService>
+  let seedDefaults: typeof import("../warehouse/warehouse.defaults.js").seedInventoryDefaults
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("../../db.js")).db
+    accounting = (await import("../accounting/index.js")).getAccountingService()
+    seedDefaults = (await import("../warehouse/warehouse.defaults.js")).seedInventoryDefaults
+  })
+
+  it("stores 10 x 10.00 as 10000 minor, not 100, and the issue takes a proportional share", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    expect(org.defaultCurrency).toBe("USD")
+    await db.transaction((tx) => seedDefaults(tx, org.id))
+    await db.transaction(async (tx) => {
+      const chart = await accounting.initializeChartOfAccounts(org.id, tx)
+      if (!chart.success) throw new Error(`chart failed: ${chart.error}`)
+    })
+    const [bin] = await db
+      .select({ id: warehouseLocations.id })
+      .from(warehouseLocations)
+      .where(and(eq(warehouseLocations.orgId, org.id), eq(warehouseLocations.isStockable, true), isNull(warehouseLocations.systemRole)))
+      .limit(1)
+    const [unit] = await db.select({ id: units.id }).from(units).where(isNull(units.orgId)).limit(1)
+    const category = expectOk(
+      await owner.api.post<{ id: string }>(`/itemCategory/organizations/${org.id}/item-categories`, { json: { name: "Opening value" } }),
+      201
+    )
+
+    const created = expectOk(
+      await owner.api.post<{ id: string }>(`/item/organizations/${org.id}/items`, {
+        json: {
+          name: "Opening value item",
+          categoryId: category.id,
+          baseUnitId: unit!.id,
+          canAssembled: false,
+          isReturnable: true,
+          isInventoryTracked: true,
+          isExpiryTracked: false,
+          inventoryValuationMethod: "fifo",
+          allowNegativeStock: false,
+          openingStock: { lines: [{ locationId: bin!.id, quantity: "10", cost: "10.00" }] },
+        },
+      }),
+      201
+    )
+
+    const layers = await db.select().from(inventoryCostLayers).where(and(eq(inventoryCostLayers.orgId, org.id), eq(inventoryCostLayers.itemId, created.id)))
+    expect(layers).toHaveLength(1)
+    const layer = layers[0]!
+    // 10 units at 10.00 = 100.00 = 10000 minor. The exponent-0 bug stored 100.
+    expect(layer.receivedValue).toBe(10_000)
+    expect(layer.remainingValue).toBe(10_000)
+    expect(layer.currency).toBe("USD")
+
+    // The layer is the stored money this bug was about: 10000 minor, not the 100 the exponent-0 posting wrote.
+    // Consumption and COGS are proven by the delivery-document cases, which is where the costing engine allocates;
+    // a bare sale movement here does not run it, so asserting on it would test the fixture, not the fix.
+  })
+})

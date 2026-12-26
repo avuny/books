@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
-import { fromScaled, reconcileOpeningStock, toScaled, type FileRow, type PostedTotals } from "./stock-reconciliation.js"
+import { fromScaled, reconcileOpeningStock as reconcileAt, toScaled, type FileRow, type PostedTotals } from "./stock-reconciliation.js"
 import { createStockReconciliationMethods } from "./stock-reconciliation.service.js"
 
 const row = (o: Partial<FileRow> = {}): FileRow => ({ rowNo: 1, sourceId: "s1", quantity: "10", unitId: null, unitCost: "5", ...o })
 const posted = (o: Record<string, PostedTotals>) => new Map(Object.entries(o))
+/** Existing cases are written in whole units (exponent 0); the currency cases below pass 2 explicitly. */
+const reconcileOpeningStock = (rows: readonly FileRow[], p: ReadonlyMap<string, PostedTotals>, currencyExponent = 0) =>
+  reconcileAt(rows, p, currencyExponent)
 
 describe("decimal helpers", () => {
   it("scales and unscales without float", () => {
@@ -74,7 +77,9 @@ const dbRow = (o: Record<string, unknown> = {}) => ({ rowNo: 1, status: "DONE", 
 const setup = (o: { job?: unknown; rows?: unknown[]; can?: boolean; reader?: boolean } = {}) => {
   const pages = [o.rows ?? [dbRow()], []]
   const listRowsAfter = vi.fn(async () => pages.shift() ?? [])
-  const reader = vi.fn(async () => new Map([["s1", { quantity: "10", valueMinor: 50n }]]))
+  // The service takes the exponent from the organization currency (2 by default), so the posted value is
+  // 10 x 5.00 = 5000 minor, not the whole-unit 50 (#2094).
+  const reader = vi.fn(async () => new Map([["s1", { quantity: "10", valueMinor: 5000n }]]))
   const methods = createStockReconciliationMethods({
     repo: { listRowsAfter } as never,
     can: async () => o.can !== false,
@@ -102,5 +107,19 @@ describe("getStockReconciliation", () => {
     expect(await setup({ job: job({ status: "EXPIRED" }) }).methods.getStockReconciliation("u", "o", "j")).toMatchObject({ success: false, error: "IMPORT_INVALID_STATE" })
     expect(await setup({ can: false }).methods.getStockReconciliation("u", "o", "j")).toMatchObject({ success: false, error: "DATA_EXCHANGE_FORBIDDEN" })
     expect(await setup({ reader: false }).methods.getStockReconciliation("u", "o", "j")).toMatchObject({ success: false, error: "IMPORT_INVALID_STATE" })
+  })
+})
+
+describe("reconcileOpeningStock reads the currency exponent (#2094)", () => {
+  it("does not report agreement with a posting that stored whole units in a two-decimal currency", () => {
+    // 10 x 5 = 50.00 -> 5000 minor. The exponent-0 posting stored 50.
+    const r = reconcileOpeningStock([row()], posted({ s1: { quantity: "10.000000", valueMinor: 50n } }), 2)
+    expect(r.status).toBe("MISMATCH")
+    expect(r).toMatchObject({ fileValueMinor: "5000", postedValueMinor: "50" })
+  })
+
+  it("matches a posting in the same minor units", () => {
+    const r = reconcileOpeningStock([row()], posted({ s1: { quantity: "10.000000", valueMinor: 5000n } }), 2)
+    expect(r).toMatchObject({ status: "MATCH", fileValueMinor: "5000", postedValueMinor: "5000" })
   })
 })

@@ -1,4 +1,5 @@
 import { computeLineValueMinor, type CreateItemInput } from "@avuny/contracts"
+import { currencyMinorUnitExponent } from "@avuny/contracts/accounting"
 import { ItemErrorCode as Err } from "./item.errors.js"
 import { toBaseQuantity, toBaseUnitPrice } from "./item-unit.rules.js"
 
@@ -37,7 +38,11 @@ type OpeningStock = NonNullable<CreateItemInput["openingStock"]>
 export type NormalizedOpeningLine = Omit<OpeningStock["lines"][number], "unitId" | "postedAt"> & {
   /** ISO datetime this line is posted at. */
   postedAt: string
-  /** Line value in minor units, computed from the ENTERED quantity and cost (no base-unit rounding). */
+  /**
+   * Line value in MINOR units of the organization currency, computed from the ENTERED quantity and
+   * cost (no base-unit rounding). The exponent comes from the currency itself (#2094): with a constant
+   * 0 the value was written 100x too small for every two-decimal currency.
+   */
   valueMinor: bigint
 }
 
@@ -48,13 +53,19 @@ export type OpeningStockUnits = { baseUnitId: string; factors: ReadonlyMap<strin
  * Converts opening stock lines entered in any unit of the item's collection to the base unit
  * (quantity = entered * factor, cost = entered cost / factor) and resolves each line's posting
  * date: the line's own, else the opening stock default, else `nowIso`.
+ *
+ * `currency` is the organization currency: the line value is computed in that currency's minor units
+ * (`currencyMinorUnitExponent`, 2 for EGP/USD, 0 for JPY, 3 for KWD), the same convention as every
+ * other money column (#2094).
  */
 export function normalizeOpeningStock(
   opening: OpeningStock,
   units: OpeningStockUnits,
-  nowIso: string
+  nowIso: string,
+  currency: string
 ): { ok: true; lines: NormalizedOpeningLine[] } | { ok: false; violation: OpeningStockViolation } {
   const lines: NormalizedOpeningLine[] = []
+  const exponent = currencyMinorUnitExponent(currency)
   for (const [index, line] of opening.lines.entries()) {
     const { unitId, postedAt, ...rest } = line
     let quantity = line.quantity
@@ -78,7 +89,7 @@ export function normalizeOpeningStock(
       quantity,
       cost,
       postedAt: postedAt ?? opening.postedAt ?? nowIso,
-      valueMinor: computeLineValueMinor(line.quantity, line.cost ?? "0", 0) ?? 0n,
+      valueMinor: computeLineValueMinor(line.quantity, line.cost ?? "0", exponent) ?? 0n,
     })
   }
   return { ok: true, lines }

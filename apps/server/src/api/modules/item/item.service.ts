@@ -376,10 +376,13 @@ export function createItemService(deps: ItemServiceDeps) {
           }
           let openingLines: NormalizedOpeningLine[] | null = null
           if (input.openingStock) {
+            // The same currency the posting resolves, so the value and the journal cannot disagree (#2094).
+            const currency = (deps.openingStock?.findOrgCurrency ? await deps.openingStock.findOrgCurrency(orgId, tx) : null) ?? "USD"
             const normalized = normalizeOpeningStock(
               input.openingStock,
               { baseUnitId: baseUnitId ?? "", factors },
-              new Date().toISOString()
+              new Date().toISOString(),
+              currency
             )
             if (!normalized.ok) return failure(normalized.violation.error, normalized.violation.msg)
             openingLines = normalized.lines
@@ -524,6 +527,7 @@ export function createItemService(deps: ItemServiceDeps) {
             )
           }
           const factors = await loadFactors(current.unitCollectionId, tx)
+          const currency = (deps.openingStock!.findOrgCurrency ? await deps.openingStock!.findOrgCurrency(orgId, tx) : null) ?? "USD"
           const normalized = normalizeOpeningStock(
             {
               lines: [
@@ -539,7 +543,8 @@ export function createItemService(deps: ItemServiceDeps) {
               ],
             },
             { baseUnitId: current.baseUnitId, factors },
-            new Date().toISOString()
+            new Date().toISOString(),
+            currency
           )
           if (!normalized.ok) return failure(normalized.violation.error, normalized.violation.msg)
           const posted = await postOpeningStock(deps.openingStock!, {
