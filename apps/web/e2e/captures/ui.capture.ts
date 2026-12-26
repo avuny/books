@@ -1318,7 +1318,11 @@ async function captureVendorBillCreateDialog(
         // harness had been clicking the input, and in this dialog the primitive opens from its
         // trigger button, not from the text field. Click the trigger (by its slot, which does not
         // change with locale), then pick the option by name.
-        const supplierTrigger = dialog.locator('[data-slot="combobox-trigger"]')
+        // The trigger renders as the input-group's button: the primitive's `ComboboxTrigger` is
+        // passed through `InputGroupButton`'s `render`, so the button's own `data-slot`
+        // ("input-group-button") wins and there is no `combobox-trigger` slot in the DOM - the
+        // previous head's locator found nothing, which is why it timed out.
+        const supplierTrigger = dialog.locator('[data-slot="input-group-button"]')
         await supplierTrigger.click()
         await page
           .getByRole("option", { name: seed.partyName, exact: false })
