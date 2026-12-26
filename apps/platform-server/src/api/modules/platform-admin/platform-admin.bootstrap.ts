@@ -2,11 +2,11 @@ import { createHash, randomBytes } from "node:crypto"
 import { count, eq } from "@avuny/db"
 import {
   platformAdmins,
-  platformAuditEvents,
   platformInvites,
   platformRoles,
   type DB,
 } from "@avuny/db"
+import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 import {
   PLATFORM_AUDIT_ACTIONS,
   PLATFORM_INVITE_TTL_HOURS,
@@ -67,7 +67,9 @@ export async function bootstrapPlatformAdmin(
     })
     .returning({ id: platformInvites.id })
 
-  await db.insert(platformAuditEvents).values({
+  // Through the writer, not straight at the table: it is the place credentials are
+  // masked (#2142), and a row written around it would be the one that leaks.
+  await writePlatformAudit(db, {
     adminId: null,
     action: PLATFORM_AUDIT_ACTIONS.BOOTSTRAP_INVITE_CREATED,
     resource: "platform-invite",
