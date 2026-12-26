@@ -92,6 +92,10 @@ export async function createPaymentProvider(
       resource: "payment-provider",
       resourceId: row!.id,
       after: snapshot(row!),
+      // `secretRef` is an environment-variable name the contract validated on the way in
+      // and the database check repeats (#2226). Declared here, where its origin is known,
+      // rather than inferred by the generic masker from the key name or the value's shape.
+      referenceFields: ["secretRef"],
       ipAddress: ctx.ipAddress,
     })
     return row!
@@ -128,6 +132,7 @@ export async function updatePaymentProvider(
       resourceId: providerId,
       before: snapshot(before),
       after: { ...snapshot(row!), reason: reason ?? null },
+      referenceFields: ["secretRef"],
       ipAddress: ctx.ipAddress,
     })
     return row!
