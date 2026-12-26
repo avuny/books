@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
 import {
+  canAccess,
   DASHBOARD_WIDGETS,
   type DashboardWidgetSpec,
+  parsePermissionKey,
   type PermissionKey,
   type PermissionStatement,
 } from "@avuny/contracts"
-import { PermissionChecker } from "../role/permission-checker/permission-checker.query.js"
 import {
   createDashboardService,
   type WidgetHandler,
@@ -70,9 +71,15 @@ function build(
         if (!p || orgId !== ORG) return false
         if (p.type === "owner") return true
         if (p.type !== "managed") return false
-        return PermissionChecker.evaluate(
-          p.statements ?? [],
-          key as PermissionKey
+        const { action, resource } = parsePermissionKey(key)
+        return canAccess(
+          {
+            kind: "member",
+            orgUserId: userId,
+            statements: p.statements ?? [],
+            onlySystemRoles: false,
+          },
+          { action, resource }
         )
       },
     },
@@ -365,6 +372,14 @@ describe("dashboard service: responses (AC13) and the skeleton", () => {
 
 describe("evaluator facts the dashboard relies on (AC5)", () => {
   const catalogKey = "read:accounting" as PermissionKey
+  /** The production decision, reached the way the checker reaches it. */
+  const decides = (statements: Statement[], key: PermissionKey) => {
+    const { action, resource } = parsePermissionKey(key)
+    return canAccess(
+      { kind: "member", orgUserId: "u-1", statements, onlySystemRoles: false },
+      { action, resource }
+    )
+  }
   it("a wildcard read grant never covers the financial action (#1182)", () => {
     const financial = "read_financial:accounting" as PermissionKey
     const viewerRead = {
@@ -373,14 +388,14 @@ describe("evaluator facts the dashboard relies on (AC5)", () => {
       action: "read",
       resourceId: "*",
     } as Statement
-    expect(PermissionChecker.evaluate([viewerRead], financial)).toBe(false)
+    expect(decides([viewerRead], financial)).toBe(false)
     expect(
-      PermissionChecker.evaluate([viewerRead, allow("read_financial:accounting")], financial)
+      decides([viewerRead, allow("read_financial:accounting")], financial)
     ).toBe(true)
   })
   it("deny beats allow", () => {
     expect(
-      PermissionChecker.evaluate(
+      decides(
         [allow(catalogKey), deny(catalogKey)],
         catalogKey
       )
@@ -388,19 +403,19 @@ describe("evaluator facts the dashboard relies on (AC5)", () => {
   })
   it("a record scoped allow does not satisfy a collection check", () => {
     expect(
-      PermissionChecker.evaluate([allow(catalogKey, "rec-1")], catalogKey)
+      decides([allow(catalogKey, "rec-1")], catalogKey)
     ).toBe(false)
   })
   it("a record scoped deny does not remove the collection allow (known gap, SPEC 5.6)", () => {
     expect(
-      PermissionChecker.evaluate(
+      decides(
         [allow(catalogKey), { ...deny(catalogKey), resourceId: "rec-1" }],
         catalogKey
       )
     ).toBe(true)
   })
   it("no statement means no access", () => {
-    expect(PermissionChecker.evaluate([], catalogKey)).toBe(false)
+    expect(decides([], catalogKey)).toBe(false)
   })
 })
 
