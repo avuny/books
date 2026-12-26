@@ -118,7 +118,7 @@ export function CreateNoteDialog({ orgId, pending, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {t("ui.dialog.title", { number: pending.purchaseReturnNumber })}

@@ -148,7 +148,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{t("ui.title", { number: receipt.number })}</DialogTitle>
           <DialogDescription>{error ?? t("ui.description")}</DialogDescription>
