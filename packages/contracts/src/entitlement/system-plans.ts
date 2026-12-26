@@ -35,6 +35,43 @@ export interface SystemPlanDefinition {
 export const SYSTEM_PLAN_CODES = ["free", "pro", "max", "legacy"] as const
 export type SystemPlanCode = (typeof SYSTEM_PLAN_CODES)[number]
 
+/**
+ * Which system codes may be sold, and which exist only so old rows keep resolving (#1096, option
+ * (c): sellable pro/max codes split from the legacy free).
+ *
+ * The split is exhaustive by construction: `satisfies Record<SystemPlanCode, ...>` fails to compile
+ * the moment a code is added to `SYSTEM_PLAN_CODES` without being classified here, so "we forgot to
+ * decide whether the new plan is sellable" is a type error rather than a runtime surprise.
+ *
+ * This is the catalog's answer, not the database's. Whether a row is offered still comes from its
+ * own `isPublic` / `isPurchasable` columns, which the admin configurator edits; the two agree, and
+ * `system-plans.test.ts` is what keeps them agreeing.
+ */
+export const PLAN_CODE_CLASS = {
+  free: "legacy",
+  pro: "sellable",
+  max: "sellable",
+  legacy: "legacy",
+} as const satisfies Record<SystemPlanCode, "sellable" | "legacy">
+
+export type SellablePlanCode = {
+  [K in SystemPlanCode]: (typeof PLAN_CODE_CLASS)[K] extends "sellable"
+    ? K
+    : never
+}[SystemPlanCode]
+
+/** Codes kept only because existing subscriptions and invoices point at them. Never sold. */
+export type LegacyPlanCode = Exclude<SystemPlanCode, SellablePlanCode>
+
+/** The codes a customer can be sold, in catalog order. */
+export const SELLABLE_PLAN_CODES = SYSTEM_PLAN_CODES.filter(
+  (code): code is SellablePlanCode => PLAN_CODE_CLASS[code] === "sellable"
+)
+
+export function isSellablePlanCode(code: string): code is SellablePlanCode {
+  return (SELLABLE_PLAN_CODES as readonly string[]).includes(code)
+}
+
 const SWITCHABLE_MODULES = PRODUCT_MODULE_KEYS.filter(
   (k): k is Exclude<ProductModuleKey, "core"> => PRODUCT_MODULES[k].switchable
 )
@@ -63,7 +100,7 @@ export const CRM_HR_MODULES = SWITCHABLE_MODULES.filter(
  * `free`. The two were the same value until #1919, which is exactly why a new tenant's trial
  * resolved Free's modules: sales off, no Sales mode, no first sale.
  */
-export const NEW_ORG_PLAN_CODE = "pro"
+export const NEW_ORG_PLAN_CODE: SellablePlanCode = "pro"
 
 /**
  * The plan an organization falls back to when it cannot be on a paid plan: the one the catalog flags
@@ -71,7 +108,7 @@ export const NEW_ORG_PLAN_CODE = "pro"
  * the flag itself, and so the two questions - where a new organization starts, and where a lapsed or
  * ineligible one lands - stay visibly separate (#1919).
  */
-export const FALLBACK_PLAN_CODE = "free"
+export const FALLBACK_PLAN_CODE: LegacyPlanCode = "free"
 
 export const SYSTEM_PLANS: readonly SystemPlanDefinition[] = [
   {
