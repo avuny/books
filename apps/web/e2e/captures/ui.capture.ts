@@ -21,8 +21,12 @@ import {
   setModule,
   uniqueId,
 } from "../support/api.ts"
-import { seedBillingCapture } from "../support/billing.ts"
+import {
+  seedBillingCapture,
+  seedPaidBillingInvoice,
+} from "../support/billing.ts"
 import { copyLocale } from "../support/copy.ts"
+import { expectDialogContentFits } from "./dialog-fit.ts"
 import { seedSwitchableFeature } from "../support/features.ts"
 import {
   seedAdjustmentWithDifference,
@@ -32,7 +36,13 @@ import { seedDraftLeaveAndExpense } from "../support/hr-submit.ts"
 import { seedPerformanceDialogs } from "../support/performance.ts"
 import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
-import { seedPostedReceipt, type PostedReceiptSeed } from "../support/purchase.ts"
+import {
+  seedPendingSupplierCreditNote,
+  seedPostedPurchaseReturn,
+  seedPostedReceipt,
+  type PostedPurchaseReturnSeed,
+  type PostedReceiptSeed,
+} from "../support/purchase.ts"
 import { call } from "../support/sales.ts"
 import {
   postDraftInvoice,
@@ -4997,6 +5007,299 @@ test("capture the tenant app: sales return credit note dialog", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureSalesReturnCreditNote(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * The purchase-return dialog (#2205). No route reaches it: it is behind the Returns action on a
+ * posted receipt row, and its list is empty until a return exists, so the seeder writes a bill and a
+ * posted return first. The frame is taken in the state a person types into - the new-return form,
+ * whose five-column table is the widest thing the dialog has ever held - after asserting the posted
+ * return is on the list, so a dialog that opened on nothing fails instead of photographing an empty
+ * shell.
+ */
+async function capturePurchaseReturnReceiptDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  seed: PostedPurchaseReturnSeed
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const panelCopy = copyLocale("purchase-receipt", locale)
+    const returnCopy = copyLocale("purchase-return", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/purchase-orders/${seed.orderId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", { name: panelCopy("ui.returns"), exact: true })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The posted return this seed wrote: the list state is what proves the dialog is about this
+        // receipt rather than about an empty one.
+        await expect(
+          dialog.getByText(seed.returnNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The form state: the five-column table a person types quantities into.
+        await dialog
+          .getByRole("button", { name: returnCopy("ui.new"), exact: true })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        await expect(
+          dialog.getByText(returnCopy("ui.billedLeft"), { exact: true }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          dialog.getByLabel(returnCopy("ui.quantity")).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.purchaseReturnReceiptDialog.screen}.png`
+        // The frame is written before the assertions: a red capture that leaves no picture is a
+        // red nobody can read. The test still fails, so the frame is evidence, not a pass.
+        await page.screenshot({ path: resolve(OUT, file) })
+        await expectDialogContentFits(
+          page,
+          dialog,
+          `purchase-return dialog ${locale} ${scheme} ${viewportName}`
+        )
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.purchaseReturnReceiptDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} purchase-return-receipt-dialog (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: purchase return receipt dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // A vendor, a confirmed order, a posted receipt, a posted bill and a posted return of 4 of the 10.
+  const seed = await seedPostedPurchaseReturn(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await capturePurchaseReturnReceiptDialog(browser, base, seed)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * The supplier credit-note create dialog (#2205). It is behind the Record credit note action on the
+ * pending row of the credit-note list, and that row only exists for a posted return against billed
+ * goods - which is the seeder above. The frame asserts the bill number the note credits, so a table
+ * that rendered the return number in the bill column fails here instead of looking complete.
+ */
+async function captureSupplierCreditNoteCreateDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  seed: PostedPurchaseReturnSeed
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("supplier-credit-note", locale)
+    // "Net credit ({currency})": the label carries the currency, so only its stem is known here.
+    const creditValueStem = copyFor("ui.dialog.creditValue").split("{")[0]!
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/supplier-credit-notes`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("ui.pending.record"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The dialog is about this return: its title carries the return number.
+        await expect(
+          dialog.getByText(seed.returnNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The bill column: the document the credit is measured against.
+        await expect(
+          dialog.getByText(seed.billNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          dialog.getByLabel(creditValueStem, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.supplierCreditNoteCreateDialog.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        await expectDialogContentFits(
+          page,
+          dialog,
+          `supplier credit-note dialog ${locale} ${scheme} ${viewportName}`
+        )
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.supplierCreditNoteCreateDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} supplier-credit-note-create-dialog (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: supplier credit note create dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const seed = await seedPendingSupplierCreditNote(
+    base.api,
+    base.account,
+    base.organization.id
+  )
+  const browser = await chromium.launch()
+  await captureSupplierCreditNoteCreateDialog(browser, base, seed)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * The billing receipt dialog (#2205). It is behind the Receipt action on a paid invoice row in
+ * Settings -> Billing, and the capture database has no paid invoice until the fixture writes one, so
+ * the seed runs the fixture for this organization first. The frame asserts the invoice's own number,
+ * a line description and the total, so a receipt that rendered a skeleton or a load error fails here.
+ */
+async function captureBillingReceiptDialog(
+  browser: import("@playwright/test").Browser,
+  base: Base,
+  seed: { invoiceId: string; number: string }
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("organization", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/settings/billing`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("billing.receiptView.viewReceipt"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const dialog = page.getByRole("dialog")
+        await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The invoice this receipt is for, and the figures the dialog prints.
+        await expect(
+          dialog.getByText(seed.number, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          dialog.getByText("Capture Billing monthly", { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          dialog
+            .getByText(copyFor("billing.receiptView.total"), { exact: true })
+            .first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.billingReceiptDialog.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        await expectDialogContentFits(
+          page,
+          dialog,
+          `billing receipt dialog ${locale} ${scheme} ${viewportName}`
+        )
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.billingReceiptDialog.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} billing-receipt-dialog (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: billing receipt dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // One paid invoice on this capture's own organization, written by the test-support fixture.
+  const seed = seedPaidBillingInvoice(base.organization.id)
+  const browser = await chromium.launch()
+  await captureBillingReceiptDialog(browser, base, seed)
   await browser.close()
   await base.api.dispose()
 })
