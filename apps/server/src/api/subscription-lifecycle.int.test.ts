@@ -139,12 +139,16 @@ describe("subscription lifecycle (real database)", () => {
 
     // A paid period, so the cancel has a period to run to, and a module the organization actually
     // uses, so the wind-down has something to keep readable.
+    // `lastEventAt` is cleared and the trial columns with it: the creation path stamps the row with
+    // the wall clock, and a transition older than that stamp is ignored as stale.
     await db
       .update(subscriptions)
       .set({
         status: "active",
+        trialEndsAt: null,
+        lastEventAt: null,
         currentPeriodStart: day(1),
-        currentPeriodEnd: day(30),
+        currentPeriodEnd: day(60),
       })
       .where(eq(subscriptions.id, existing!.id))
     await setModuleOverride(
@@ -174,7 +178,7 @@ describe("subscription lifecycle (real database)", () => {
       await transitionSubscription(
         db,
         existing!.id,
-        { type: "period_ended", at: day(60) },
+        { type: "period_ended", at: day(70) },
         { policy: { graceDays: 7 } }
       )
     ).toMatchObject({ ok: true, status: "canceled", accessState: "restricted" })
@@ -211,8 +215,9 @@ describe("subscription lifecycle (real database)", () => {
         planId: free!.id,
         planVersionId: version!.id,
         status: "active",
+        lastEventAt: null,
         currentPeriodStart: day(1),
-        currentPeriodEnd: day(30),
+        currentPeriodEnd: day(60),
       })
       .returning()
     await recomputeEntitlements(db, created.org.id, { cause: "fallback-plan test" })
@@ -231,7 +236,7 @@ describe("subscription lifecycle (real database)", () => {
       await transitionSubscription(
         db,
         onFree!.id,
-        { type: "period_ended", at: day(60) },
+        { type: "period_ended", at: day(70) },
         { policy: { graceDays: 7 } }
       )
     ).toMatchObject({ ok: true, status: "canceled", accessState: "full" })
