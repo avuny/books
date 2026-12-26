@@ -108,9 +108,14 @@ export const PLATFORM_BUILTIN_ROLES: readonly PlatformBuiltinRoleDefinition[] =
       name: "Viewer",
       description:
         "Read-only everywhere except admin management (platform admins and roles) and audit export.",
+      // `read:platform-tax` is withheld rather than inherited from READ_ALL (#1266).
+      // Whether a Viewer should see an organisation's tax rates is the same question
+      // #1171 left with Khaled about financials, and a new resource must not answer it
+      // by being added to the registry. Remove the line here once he has answered.
       permissions: without(READ_ALL, [
         "read:platform-admin",
         "read:platform-role",
+        "read:platform-tax",
       ]),
     },
   ]

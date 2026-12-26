@@ -30,11 +30,14 @@ export type DepartmentColumnsCopy = {
 type DepartmentColumnsOptions = {
   copy: DepartmentColumnsCopy
   getActions: (department: DepartmentListItemDto) => RowAction[]
+  /** Active UI locale, so a translated department name resolves (#1946 pilot). */
+  locale?: string
 }
 
 export function createDepartmentColumns({
   copy,
   getActions,
+  locale,
 }: DepartmentColumnsOptions): ColumnDef<DepartmentListItemDto>[] {
   return [
     {
@@ -43,7 +46,7 @@ export function createDepartmentColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div className="font-medium text-foreground">
-          {getOrgDisplayName(row.original)}
+          {getOrgDisplayName(row.original, locale)}
         </div>
       ),
     },
@@ -52,7 +55,7 @@ export function createDepartmentColumns({
       header: copy.code,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.code}
         </span>
       ),
@@ -62,7 +65,7 @@ export function createDepartmentColumns({
       header: copy.parent,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.parentId
             ? (copy.getParentName(row.original.parentId) ?? copy.unknownParent)
             : "—"}
@@ -74,9 +77,10 @@ export function createDepartmentColumns({
       header: copy.head,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {row.original.headEmployeeId
-            ? (copy.getHeadName(row.original.headEmployeeId) ?? copy.unknownHead)
+            ? (copy.getHeadName(row.original.headEmployeeId) ??
+              copy.unknownHead)
             : "—"}
         </span>
       ),
@@ -97,7 +101,7 @@ export function createDepartmentColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
@@ -105,7 +109,7 @@ export function createDepartmentColumns({
     createActionsColumn<DepartmentListItemDto>({
       headerLabel: copy.actions,
       triggerLabel: (department) =>
-        copy.actionsFor(getOrgDisplayName(department)),
+        copy.actionsFor(getOrgDisplayName(department, locale)),
       getActions,
     }),
   ]

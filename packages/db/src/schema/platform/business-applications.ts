@@ -46,6 +46,18 @@ export const businessApplications = pgTable(
     labelAr: text("label_ar").notNull(),
     descriptionEn: text("description_en").notNull(),
     descriptionAr: text("description_ar").notNull(),
+    // Translation maps (#2073 catalog sub-slice, dual-write): non-English
+    // locales only, never `en`. The `*_en` columns stay the canonical English
+    // bases and the `*_ar` columns stay written alongside the maps until the
+    // drop/rename slice.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    descriptionTranslations: jsonb("description_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon").notNull(),
     status: text("status")
       .$type<BaApplicationStatus>()
@@ -184,6 +196,15 @@ export const businessApplicationVersionModes = pgTable(
       .references(() => businessApplicationModes.id, { onDelete: "restrict" }),
     labelEn: text("label_en").notNull(),
     labelAr: text("label_ar").notNull(),
+    // Translation map (#2073 versioned sub-slice, option A): non-English
+    // locales only, never `en`. `label_en` stays the canonical English base
+    // and `label_ar` stays written alongside the map until the drop/rename
+    // slice. Published rows were backfilled value-preserving by the
+    // migration; dual-write applies to drafts/new versions only.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon").notNull(),
     sortOrder: integer("sort_order").notNull(),
     layout: text("layout").$type<BaModeLayout>().notNull().default("standard"),
@@ -211,6 +232,12 @@ export const businessApplicationVersionSections = pgTable(
     key: text("key").notNull(),
     labelEn: text("label_en").notNull(),
     labelAr: text("label_ar").notNull(),
+    // Translation map (#2073 versioned sub-slice, option A): see the
+    // version-mode label map above — same backfill, same dual-write rule.
+    labelTranslations: jsonb("label_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     icon: text("icon").notNull(),
     sortOrder: integer("sort_order").notNull(),
     ...timestamps(),

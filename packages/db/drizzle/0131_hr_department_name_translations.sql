@@ -1,0 +1,2 @@
+ALTER TABLE "hr_departments" ADD COLUMN "name_translations" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
+CREATE INDEX "ix_hr_department_org_name_ar" ON "hr_departments" USING btree ("org_id",lower(coalesce("name_translations"->>'ar', "name_en")));

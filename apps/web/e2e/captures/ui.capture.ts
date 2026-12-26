@@ -10,14 +10,18 @@ import {
 
 import {
   acceptInvitation,
+  createActiveTestTaxCode,
   createOrganization,
   createSignedOffActiveTestTaxCode,
+  createTestTaxClass,
+  createTestTaxGroup,
   getViewerRoleId,
   inviteMember,
   registerAccount,
   setModule,
   uniqueId,
 } from "../support/api.ts"
+import { seedBillingCapture } from "../support/billing.ts"
 import { copyLocale } from "../support/copy.ts"
 import { seedSwitchableFeature } from "../support/features.ts"
 import {
@@ -30,7 +34,15 @@ import { seedRoleForDialog } from "../support/role.ts"
 import { seedAbandonedPosSale, seedCompletedPosSale } from "../support/pos.ts"
 import { seedPostedReceipt, type PostedReceiptSeed } from "../support/purchase.ts"
 import { call } from "../support/sales.ts"
-import { seedConfirmedOrder, seedDraftInvoice } from "../support/sales.ts"
+import {
+  postDraftInvoice,
+  seedConfirmedOrder,
+  seedDraftInvoice,
+  seedPostedCreditNote,
+  seedPostedCustomerPayment,
+  seedPostedReturnWithOwedInvoice,
+  seedTaxedPurchase,
+} from "../support/sales.ts"
 import {
   seedSecondWorkspaceApplication,
   seedWorkspaceApplication,
@@ -91,6 +103,11 @@ const STEP_TIMEOUT_MS = 30_000
  */
 export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
   {
+    prefix: "/organization/$orgId/$",
+    reason:
+      "The #1866 catch-all splat is photographed by the route-no-mode screen in capture-list.ts, which navigates to the real undeclared segment /not-a-mode: a literal $ percent-encodes to %24 and cannot be navigated to, and the coverage guard matches concrete capture paths against route patterns exactly, so the splat pattern needs this entry to account for a picture that does exist.",
+  },
+  {
     prefix: "/organization/$orgId/hr/training",
     reason:
       "HR training screens are photographed by the hr-training e2e journeys (en + ar screenshot pair per acceptance criterion in the Playwright artifact, performance precedent); the course detail route also needs a seeded course this harness does not create (#475).",
@@ -108,6 +125,35 @@ export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
 ]
 
 /**
+ * Files under `apps/web/src` that render a screen the artifact deliberately does not photograph,
+ * each with the reason there is no picture (#1385). The surface-side twin of `NOT_CAPTURED`: a
+ * changed file in a module that already declares `covers` globs is a failure unless an entry covers
+ * it or a `glob` here says why not, so the decision is written down once instead of remembered.
+ */
+export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
+  {
+    glob: "features/pos-sale-module/cart.ts",
+    reason:
+      "not a surface: the cart is arithmetic, not a component. Listed here so the twin check has a worked example of a file that sits beside captured screens and renders nothing.",
+  },
+  {
+    glob: "features/pos-sale-module/park-dialog.tsx",
+    reason:
+      "the park/preserve/cancel choice only exists while a non-empty cart is being left (#624 criterion 3), so no routed path reaches it and the capture harness has no seeded parked cart to open it on. A change here needs a named visual check that is not the artifact - a rendered assertion on the dialog's three choices in the pos-sale journey, or a manual check stated in the review record - until a capture lands. Writing that capture is the follow-up: it needs a seeded non-empty cart plus the leave action, which is the shape posSaleCancelConfirm already uses.",
+  },
+  {
+    glob: "features/branch-context-module/components/branch-history*.tsx",
+    reason:
+      "the #665 slice 6 branch audit/history seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
+  },
+  {
+    glob: "features/branch-context-module/components/branch-settings-actions*.tsx",
+    reason:
+      "the #665 slice 5 branch lifecycle/assignment actions seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
+  },
+]
+
+/**
  * One capture test per group of screens (#1291). The set used to be a single test, so a slow
  * screen could eat the whole budget and leave an artifact with its last images missing and
  * nothing saying so (run 48634090536: 13.6 MB against 15.2 MB, every screen through the
@@ -115,8 +161,8 @@ export const NOT_CAPTURED: { prefix: string; reason: string }[] = [
  * account and organization and carries its own budget, so one slow group costs that group and
  * names itself in the run instead of taking the rest of the set with it.
  *
- * Image names and the `after/` layout are unchanged: the artifact index and the before/after
- * comparison do not care how many tests produced the files.
+ * Image names and the `after/` layout are unchanged: the artifact index does not care how
+ * many tests produced the files. The set is current-head only (#1319); there is no before set.
  */
 type Shot = {
   file: string
@@ -132,6 +178,48 @@ type Shot = {
  * so the tests run in order in one process and the last one writes the index for whatever landed.
  */
 const shots: Shot[] = []
+
+/**
+ * The tenant matrix runs sharded in CI (#1963): four runners each take a slice of the group
+ * tests (`--shard=i/4 --fully-parallel`) and a final job merges the partial artifacts into the
+ * one `ui-captures-tenant-app` artifact. A shard cannot write the index - it only holds its
+ * own slice, and the index test itself lands in one shard - so each shard leaves a
+ * `shots.json` fragment (its shots plus the full expected set) beside its images, rewritten
+ * after every group so a group that dies still leaves the fragment for what it took.
+ * `.github/scripts/capture-merge.mjs` reads the fragments and writes the index on the merged
+ * set. Unset (a local run), the index test below behaves as before.
+ */
+const CAPTURE_SHARD = process.env.CAPTURE_SHARD || undefined
+
+// Per-group timing (#1963): the job used to run tens of minutes with no intermediate output,
+// so a slow group and a hung group read the same from outside and the job was called a stall.
+// Every group now names its start and its wall time; captureScreens times each combination
+// inside the routed-screen groups.
+const groupStartedAt = new Map<string, number>()
+test.beforeEach(async ({ browserName }, testInfo) => {
+  void browserName // Playwright requires a destructuring pattern; no fixture is needed, and an empty pattern would raise the lint budget (#1841)
+  groupStartedAt.set(testInfo.title, Date.now())
+  process.stdout.write(
+    `capture group start: ${testInfo.title}${CAPTURE_SHARD ? ` (shard ${CAPTURE_SHARD})` : ""}\n`
+  )
+})
+test.afterEach(async ({ browserName }, testInfo) => {
+  void browserName
+  const startedAt = groupStartedAt.get(testInfo.title)
+  if (startedAt) {
+    process.stdout.write(
+      `capture group done: ${testInfo.title} in ${((Date.now() - startedAt) / 1000).toFixed(1)}s (${testInfo.status})\n`
+    )
+  }
+  if (CAPTURE_SHARD) {
+    await mkdir(OUT, { recursive: true })
+    await writeFile(
+      resolve(OUT, "shots.json"),
+      JSON.stringify({ shard: CAPTURE_SHARD, expectedFiles, shots }, null, 2),
+      "utf8"
+    )
+  }
+})
 
 /** One group's budget. Five groups stay inside the job's 45 minutes even if every one of them hangs. */
 const GROUP_TIMEOUT_MS = 8 * 60_000
@@ -184,8 +272,13 @@ async function arrangeBase() {
 
   const populated = await createOrganization(api, account)
   seedWorkspaceApplication(populated.id)
+  // #1128: the five sales-document lists were photographed on an organization holding no
+  // documents, so every frame was an empty state and a change to their card landed on a picture
+  // that could not show whether it worked. A third organization carries the seeded documents;
+  // the first one stays empty for the screens that photograph an empty state on purpose.
+  const salesDocuments = await createOrganization(api, account)
 
-  return { api, account, organization, populated, warehouseId }
+  return { api, account, organization, populated, salesDocuments, warehouseId }
 }
 
 async function arrangeInventory(base: Base) {
@@ -306,6 +399,72 @@ async function arrangeViewer(base: Base) {
   return { viewer }
 }
 
+/**
+ * The five sales-document lists (#1128). Photographed on the seeded organization: a list with no
+ * rows renders an empty state, which is the one picture that cannot show whether its card works.
+ */
+const SALES_DOCUMENT_SCREENS = [
+  "sales-invoices",
+  "sales-orders",
+  "sales-credit-notes",
+  "customer-payments",
+  "purchase-orders",
+] as const
+
+/**
+ * The rows those five lists need, seeded through the real API on their own organization (#1128).
+ *
+ * One posted invoice (which also gives the sales-orders list a confirmed order to show), one posted
+ * credit note, one posted customer payment, and one confirmed purchase order. Each of the credit
+ * note and the payment seeds its own posted invoice, because neither document exists without one
+ * to point at.
+ *
+ * Order matters, and the taxed purchase goes last: `seedTaxedPurchase` creates the organization's
+ * tax codes, and from then on a sales order line with no tax class is refused with
+ * TAX_CLASS_UNRESOLVED (422). Every sales-document seed above creates a sales order with no tax
+ * class, so they all have to run before the organization gains tax configuration - run 51834669325
+ * shard 2 failed on exactly that when the purchase was seeded first.
+ */
+async function arrangeSalesDocuments(base: Base) {
+  const { api, account, salesDocuments } = base
+  // Real names and real delivery dates, because a frame is judged on what it shows: a hashed party
+  // name has no word shapes to wrap or clip, and an empty delivery column leaves the field untested
+  // in the picture that outlives the run. One name is deliberately long enough to have to break.
+  const inDays = (days: number) =>
+    new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  const draft = await seedDraftInvoice(api, account, salesDocuments.id, {
+    partyName: "Cairo Textiles Import Co.",
+    requestedDeliveryDate: inDays(5),
+  })
+  const invoiceNumber = await postDraftInvoice(
+    api,
+    account,
+    salesDocuments.id,
+    draft.invoiceId
+  )
+  const creditNote = await seedPostedCreditNote(
+    api,
+    account,
+    salesDocuments.id,
+    {
+      partyName: "Nile Delta Trading & Distribution Company",
+      requestedDeliveryDate: inDays(12),
+      reason: "Goods returned damaged",
+    }
+  )
+  const payment = await seedPostedCustomerPayment(
+    api,
+    account,
+    salesDocuments.id,
+    { partyName: "Amina Hassan", requestedDeliveryDate: inDays(2) }
+  )
+  const purchase = await seedTaxedPurchase(api, account, salesDocuments.id, {
+    confirm: true,
+    vendorName: "Delta Paper & Packaging Supplies",
+  })
+  return { invoiceNumber, creditNote, payment, purchase }
+}
+
 function buildScreens(
   base: Base,
   inventory: Inventory | null,
@@ -313,9 +472,14 @@ function buildScreens(
 ): CaptureScreen[] {
   const selected = SCREENS.filter((screen) => slugs.includes(screen.slug)).map(
     (screen): CaptureScreen =>
-      screen.slug === "workspace" || screen.slug === "application"
-        ? { ...screen, orgId: base.populated.id }
-        : screen
+      (SALES_DOCUMENT_SCREENS as readonly string[]).includes(screen.slug)
+        ? { ...screen, orgId: base.salesDocuments.id }
+        : screen.slug === "workspace" ||
+            screen.slug === "application" ||
+            // #218 gap 3: the populated dashboard is the same screen on the organization that has data.
+            screen.slug === "dashboard-populated"
+          ? { ...screen, orgId: base.populated.id }
+          : screen
   )
   // #1435: the assigned state is shot on the populated organization above; this is the fresh one,
   // where the same screen has nothing to show and says so.
@@ -375,6 +539,7 @@ async function captureScreens(
 
         const page = await context.newPage()
         for (const screen of screens) {
+          const shotStartedAt = Date.now()
           const target = screen.path({
             orgId: screen.orgId ?? organization.id,
             warehouseId,
@@ -409,7 +574,7 @@ async function captureScreens(
           })
           // The CI log is where a screen that silently rendered nothing shows up.
           console.log(
-            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes)`
+            `captured ${locale} ${scheme} ${viewportName} ${screen.slug} (${size} bytes) in ${Date.now() - shotStartedAt}ms`
           )
         }
         await context.close()
@@ -1533,6 +1698,97 @@ async function openMobileDrawer(
 }
 
 /**
+ * #1920: the expanded sidebar with the organisation combobox open. Its own group, not four more
+ * contexts inside the sidebar-states budget: that group already photographs eight contexts, and
+ * adding these pushed it past its eight minutes, so the Tenant job failed deterministically
+ * while every other group landed. The fit is asserted, not only photographed: the identity
+ * head must not scroll horizontally, the combobox must end inside the sidebar, and the open
+ * popup must end inside the viewport.
+ */
+async function captureSidebarOrgCombobox(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account } = base
+  const populated = await createOrganization(base.api, account, {
+    name: "Zamalek Dental Clinic",
+  })
+  seedWorkspaceApplication(populated.id)
+  for (const combo of DESKTOP_COMBOS) {
+    const context = await browser.newContext({
+      viewport: VIEWPORTS[combo.viewport],
+      colorScheme: combo.scheme,
+      reducedMotion: "reduce",
+      locale: combo.locale === "ar" ? "ar" : "en-US",
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: combo.locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${populated.id}`, { waitUntil: "load" })
+    const identity = page.getByTestId("sidebar-identity").first()
+    const combobox = identity.getByRole("combobox").first()
+    await expect(combobox).toHaveValue("Zamalek Dental Clinic", {
+      timeout: READY_TIMEOUT_MS,
+    })
+    const fit = await identity.evaluate((el) => {
+      const head = el.getBoundingClientRect()
+      const input = el.querySelector('[role="combobox"]')
+      const box = input?.getBoundingClientRect()
+      return {
+        scrolls: el.scrollWidth > el.clientWidth + 1,
+        inputInside:
+          !!box && box.left >= head.left - 1 && box.right <= head.right + 1,
+      }
+    })
+    expect(fit).toEqual({ scrolls: false, inputInside: true })
+    await combobox.click({ timeout: STEP_TIMEOUT_MS })
+    const listbox = page.getByRole("listbox").first()
+    await expect(listbox).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // The open popup has to offer the organisations, not an empty list: the input carries the
+    // current organisation's name, and a popup filtered by anything else (the organisation id
+    // the root derives before the list loads) shows no options at all.
+    await expect(
+      page.getByRole("option", { name: /Zamalek Dental Clinic/ }).first()
+    ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+    // And it must not contradict itself: the no-results row renders only when the filtered
+    // list is genuinely empty, never above the organisations it claims not to have found.
+    // The option assertion above cannot see that co-render — only this absence can, in the
+    // locale this combo photographs (organization `list.noResults`, en + ar).
+    const noResults =
+      combo.locale === "ar"
+        ? "لم يتم العثور على أي مؤسسة."
+        : "No organization found."
+    await expect(page.getByText(noResults, { exact: true })).toBeHidden({
+      timeout: READY_TIMEOUT_MS,
+    })
+    const popup = await listbox.boundingBox()
+    const viewport = page.viewportSize()
+    expect(popup).not.toBeNull()
+    expect(viewport).not.toBeNull()
+    expect(popup!.x).toBeGreaterThanOrEqual(0)
+    expect(popup!.x + popup!.width).toBeLessThanOrEqual(viewport!.width + 1)
+    await page.waitForTimeout(600)
+    const screen = EXTRA_CAPTURES.sidebarOrgComboboxOpen.screen
+    const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
+    await page.screenshot({ path: resolve(OUT, file) })
+    shots.push({
+      file,
+      screen,
+      locale: combo.locale,
+      scheme: combo.scheme,
+      viewport: combo.viewport,
+      bytes: (await stat(resolve(OUT, file))).size,
+    })
+    await context.close()
+  }
+}
+
+/**
  * The two sidebar states the expanded dashboard capture cannot show (#1804): collapsed to the icon
  * rail on desktop, and the mobile drawer open. Both photograph the same head, so both are asserted
  * the same way - the mode switcher has to be visible in the state itself, because the pair
@@ -1595,14 +1851,40 @@ async function captureSidebarStates(
       await expect(
         page.getByTestId("sidebar-identity").getByRole("combobox").first()
       ).toHaveValue("Zamalek Dental Clinic", { timeout: READY_TIMEOUT_MS })
-      // The mode's label is localized, and this loop runs both languages: the Arabic drawer shows the
-      // Arabic label, so the assertion has to read the label for the combination it is shooting
-      // (#1804). Hardcoding the English one failed the two Arabic mobile states.
+      // The organization root is a shell destination belonging to no mode, so the switcher
+      // reads outside app modes rather than naming the default mode (#1866). That copy is
+      // localized, and this loop runs both languages, so read it for the combination being
+      // shot; hardcoding the English one would fail the Arabic mobile states.
       await expect(page.getByTestId("mode-switcher").first()).toContainText(
-        WORKSPACE_MODE_LABELS.default[combo.locale],
+        copyLocale("navigation", combo.locale)("outsideMode"),
         { timeout: READY_TIMEOUT_MS }
       )
     }
+    // #1920: neither the collapsed rail nor the mobile drawer head may scroll sideways.
+    // Polled, not one-shot: the rail and the drawer animate their width for 200ms after the
+    // click above, and a single evaluate lands mid-transition. The settled widths are the
+    // assertion; a head that still scrolls once settled fails with its measured widths.
+    await expect
+      .poll(
+        async () =>
+          page
+            .getByTestId("sidebar-identity")
+            .first()
+            .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+        { timeout: READY_TIMEOUT_MS }
+      )
+      .toBe(false)
+    const head = await page
+      .getByTestId("sidebar-identity")
+      .first()
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }))
+    expect(
+      head.scrollWidth,
+      `sidebar head scrolls sideways: scrollWidth ${head.scrollWidth} > clientWidth ${head.clientWidth}`
+    ).toBeLessThanOrEqual(head.clientWidth + 1)
     await page.waitForTimeout(600)
     const file = `${combo.locale}-${combo.scheme}-${combo.viewport}-${screen}.png`
     await page.screenshot({ path: resolve(OUT, file) })
@@ -1690,9 +1972,17 @@ async function captureModeSwitcher(
  * preference lives on the device, so seeding the storage key would photograph a state the
  * app never wrote, and a shared context would leak one combination's choice into the next.
  * The stale state mutates the value of the entry the app wrote, the way a retired mode
- * presents. Both frames assert the selected label (and, for the fallback, the notice copy)
- * before shooting, so a run that restored the default or swallowed the notice fails here
- * instead of saving a plausible picture of the wrong state.
+ * presents. Both frames assert the shell state the workspace route actually renders
+ * since #1866 — the sidebar's shell destinations and a switcher reading outside app
+ * modes, not a mode's sections; the fallback frame also asserts the notice copy.
+ * Which mode the preference restored is proved after each shot, not on the shell
+ * route (no mode link or section is current there, and the switcher's options are
+ * all inactive outside a mode): the capture navigates to `/items`, a destination
+ * both fixture modes own, where the server-selected mode wins the shared route
+ * (#1809) and the switcher names it. A run that restored the default or swallowed
+ * the notice fails here instead of saving a plausible picture of the wrong state.
+ * The pictures stay on the canonical workspace URL; the mode-owned route is visited
+ * only to assert, never photographed.
  */
 async function captureModePreference(
   browser: import("@playwright/test").Browser,
@@ -1713,6 +2003,43 @@ async function captureModePreference(
     const secondLabel = WORKSPACE_MODE_LABELS.second[locale]
     const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
     const fallbackNotice = copyFor("fallback").replace("{mode}", defaultLabel)
+    const outsideMode = copyFor("outsideMode")
+    const shellSection = copyFor("shellSection")
+    const expectWorkspaceShell = async (
+      page: import("@playwright/test").Page
+    ) => {
+      // The sidebar shows the shell destinations under their own section heading, and
+      // the switcher names no mode: /workspace belongs to no app mode (#1866). The
+      // heading is attached rather than visible because the sidebar also renders a
+      // hidden copy for the other form factor.
+      await expect(
+        page.getByText(shellSection, { exact: true }).first()
+      ).toBeAttached({ timeout: READY_TIMEOUT_MS })
+      await expect(page.getByTestId("mode-switcher").first()).toContainText(
+        outsideMode,
+        { timeout: READY_TIMEOUT_MS }
+      )
+    }
+    // Proof of which mode was restored, on a route a mode owns: `/items` is a
+    // destination of both fixture modes, so the server-selected mode stays selected
+    // on the shared route and the switcher names it there. On /workspace itself no
+    // mode is current (#1866), so asserting a mode link there can never pass.
+    const expectRestoredMode = async (
+      page: import("@playwright/test").Page,
+      viewportName: string,
+      modeLabel: string
+    ) => {
+      await page.goto(`${WEB_URL}/organization/${organization.id}/items`, {
+        waitUntil: "load",
+      })
+      await openMobileDrawer(page, viewportName)
+      const trigger = page.getByTestId("mode-switcher").first()
+      await expect(trigger).toContainText(modeLabel, {
+        timeout: READY_TIMEOUT_MS,
+      })
+      await expect(trigger).not.toContainText(outsideMode)
+      await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+    }
     for (const scheme of SCHEMES) {
       for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
         const context = await browser.newContext({
@@ -1760,20 +2087,20 @@ async function captureModePreference(
         await menu.getByRole("menuitem", { name: secondLabel }).click()
         // Choosing a mode navigates, and on a phone the navigation closes the drawer with it: the
         // switcher is inside the drawer now, so every read after a navigation opens it again (#1804).
+        // Explicit entry names the chosen mode (#1917); the bare canonical URL below is
+        // shell again (#1866), with the preference restoring underneath.
         await openMobileDrawer(page, viewportName)
-        await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          secondLabel,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await expect(
+          page.getByTestId("mode-switcher").first()
+        ).toContainText(secondLabel, { timeout: READY_TIMEOUT_MS })
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
-        await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          secondLabel,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await expectWorkspaceShell(page)
         await expect(page.getByText(fallbackNotice)).toHaveCount(0)
         await expect(page.getByText("Something went wrong!")).toHaveCount(0)
         await shoot(EXTRA_CAPTURES.workspaceSavedModeRestored.screen)
+        await expectRestoredMode(page, viewportName, secondLabel)
+        await page.goto(workspace, { waitUntil: "load" })
 
         // The saved mode stops existing: the configured default shows with the fallback
         // notice, and the preference is cleared rather than overwritten with the fallback.
@@ -1785,15 +2112,13 @@ async function captureModePreference(
         })
         await page.goto(workspace, { waitUntil: "load" })
         await openMobileDrawer(page, viewportName)
-        await expect(page.getByTestId("mode-switcher").first()).toContainText(
-          defaultLabel,
-          { timeout: READY_TIMEOUT_MS }
-        )
+        await expectWorkspaceShell(page)
         await expect(page.getByText(fallbackNotice)).toBeVisible({
           timeout: READY_TIMEOUT_MS,
         })
         await expect(page.getByText("Something went wrong!")).toHaveCount(0)
         await shoot(EXTRA_CAPTURES.workspaceStaleModeFallback.screen)
+        await expectRestoredMode(page, viewportName, defaultLabel)
         await expect
           .poll(
             () =>
@@ -1805,6 +2130,186 @@ async function captureModePreference(
             { timeout: READY_TIMEOUT_MS }
           )
           .toEqual([])
+
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The post-creation landing (#1917): arriving at `?landing=default` naming
+ * no mode routes into the server-selected default mode explicitly, so the
+ * switcher names it and its sections are present with no by-hand switch.
+ * Asserted before shooting in every locale/scheme/viewport; a run that
+ * photographed the modeless shell fails instead of saving it.
+ */
+async function captureDefaultLanding(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const defaultLabel = WORKSPACE_MODE_LABELS.default[locale]
+    const outsideMode = copyFor("outsideMode")
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/workspace?landing=default`,
+          { waitUntil: "load" }
+        )
+        await expect(page).toHaveURL(/\/workspace\?mode=[^&]+$/, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await openMobileDrawer(page, viewportName)
+        const trigger = page.getByTestId("mode-switcher").first()
+        await expect(trigger).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(trigger).toContainText(defaultLabel, {
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(trigger).not.toContainText(outsideMode)
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.workspaceDefaultLanding.screen,
+          READY_TIMEOUT_MS
+        )
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.workspaceDefaultLanding.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.workspaceDefaultLanding.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, file))).size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.workspaceDefaultLanding.screen}`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * The specialised POS layout frame (#624 shell slice 1): entering the
+ * pos-layout mode replaces the standard sidebar with the minimal register
+ * frame. Each combination first proves the same organization in its
+ * standard mode shows the sidebar and no frame, then enters POS through
+ * the workspace URL and asserts the frame, the exit switcher naming POS,
+ * the online status and the absent sidebar trigger before shooting — a
+ * run that photographed the standard shell, or a frame with no way out,
+ * fails here instead of saving a plausible picture of the wrong state.
+ * On mobile there is no drawer to open: the frame has no sidebar, so the
+ * exit switcher must be visible directly.
+ */
+async function capturePosFrame(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account } = base
+  // Its own organization, like the saved-preference capture: adding modes
+  // to the shared one would change pictures other slices are reviewed
+  // against. The fixture stores layout "pos" on the POS version mode:
+  // stored layout is authoritative in workspace assembly, and the column
+  // default "standard" would override the catalog layout fallback.
+  const organization = await createOrganization(api, account)
+  seedWorkspaceApplication(organization.id, {
+    secondMode: true,
+    posMode: true,
+  })
+  const workspace = `${WEB_URL}/organization/${organization.id}/workspace`
+
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("navigation", locale)
+    const posLabel = WORKSPACE_MODE_LABELS.pos[locale]
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+
+        // Standard mode on the same organization: sidebar, no frame.
+        await page.goto(workspace, { waitUntil: "load" })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.getByTestId("pos-frame")).toHaveCount(0)
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(1)
+
+        // Enter the register: the frame replaces the sidebar entirely.
+        await page.goto(`${workspace}?mode=pos`, { waitUntil: "load" })
+        await expect(page.getByTestId("pos-frame")).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expectCaptureSettled(
+          page,
+          EXTRA_CAPTURES.posFrame.screen,
+          READY_TIMEOUT_MS
+        )
+        await expect(page.locator('[data-sidebar="trigger"]')).toHaveCount(0)
+        await expect(page.getByTestId("mode-switcher").first()).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        await expect(page.getByTestId("mode-switcher").first()).toContainText(
+          posLabel,
+          { timeout: READY_TIMEOUT_MS }
+        )
+        await expect(
+          page.getByTestId("pos-frame").getByText(copyFor("posFrameOnline"))
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(page.getByText("Something went wrong!")).toHaveCount(0)
+
+        await page.waitForTimeout(400)
+        await page.addStyleTag({
+          content: ".sticky { position: static !important; }",
+        })
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.posFrame.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file), fullPage: true })
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.posFrame.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: (await stat(resolve(OUT, file))).size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} ${EXTRA_CAPTURES.posFrame.screen}`
+        )
 
         await context.close()
       }
@@ -2079,6 +2584,7 @@ test("capture the tenant app: shell, dashboard and module states", async () => {
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
   const { viewer } = await arrangeDashboard(base)
+  await arrangeSalesDocuments(base)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -2104,6 +2610,10 @@ test("capture the tenant app: module and feature settings", async () => {
   // (run 50359591254, inspected 2026-12-19).
   seedSwitchableFeature(base.organization.id)
   seedSwitchableFeature(base.populated.id)
+  // #1546: without a priced currency a provider accepts, the Billing screen in this group
+  // photographs unpriced plans with no currency selector and no pay button. Seeded for this
+  // group only, the same way the switchable feature above is.
+  seedBillingCapture()
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -2201,6 +2711,7 @@ test("capture the tenant app: documents", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
+  await arrangeSalesDocuments(base)
   const browser = await chromium.launch()
   await captureScreens(
     browser,
@@ -2443,6 +2954,11 @@ async function captureRoleDialogs(
   // organization's assigned Business Application, and a fresh organization has none — the first
   // run of this group photographed the empty state, which is a real state but not the change.
   const { api, account, populated } = base
+  // The role editor is plan-gated since #1956: without `feature.custom_roles` the create dialog
+  // renders the plan refusal instead of the Mode Access section and this group times out. Grant it
+  // on the organization this group photographs rather than relying on another group having run
+  // first in the same job.
+  seedSwitchableFeature(populated.id)
   const seed = await seedRoleForDialog(api, account, populated.id)
   // #735 item 9: a second assigned application, so the rows are grouped under their application
   // rather than listed flat.
@@ -2783,12 +3299,42 @@ test("capture the tenant app: App Mode saved preference", async () => {
   await base.api.dispose()
 })
 
+test("capture the tenant app: default-mode landing", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureDefaultLanding(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: POS layout frame", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await capturePosFrame(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: sidebar states", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureSidebarStates(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: sidebar organisation combobox", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSidebarOrgCombobox(browser, base)
   await browser.close()
   await base.api.dispose()
 })
@@ -2806,6 +3352,197 @@ test("capture the tenant app: POS receipt", async () => {
   )
   const browser = await chromium.launch()
   await capturePosReceipt(browser, base, sale)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #1617: the printable invoice. It is the document behind the Print action on an invoice detail, so
+ * no routed screen reaches it: the capture opens that action on a posted invoice and waits for
+ * `#sales-invoice-document`, the element the document prints itself from. It asserts the document's
+ * own title and the invoice number inside that element, so a document that rendered a heading and
+ * nothing else fails here instead of being photographed as complete.
+ */
+async function captureSalesInvoicePrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const invoice = await seedDraftInvoice(api, account, orgId)
+  // A draft holds no number until it is issued (#2145): post it and read the number the document got.
+  const invoiceNumber = await postDraftInvoice(
+    api,
+    account,
+    orgId,
+    invoice.invoiceId
+  )
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-invoice", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${orgId}/sales-invoices/${invoice.invoiceId}`,
+          { waitUntil: "load" }
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("ui.print.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const document = page.locator("#sales-invoice-document")
+        await expect(document).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(invoiceNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesInvoicePrint.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesInvoicePrint.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-invoice-print (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+/**
+ * #1936: the printable credit note. It has no detail screen, so the capture opens the Print action on
+ * the list row that holds the note and waits for `#sales-credit-note-document`, the element the
+ * document prints itself from. It asserts the note's own number inside that element, so a document
+ * that rendered a heading and nothing else fails here instead of being photographed as complete.
+ */
+async function captureSalesCreditNotePrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const headers = { authorization: `Bearer ${account.accessToken}` }
+  const post = async (path: string, data: unknown = {}) => {
+    const res = await api.post(`${API_URL}${path}`, { headers, data })
+    if (!res.ok())
+      throw new Error(`capture seed ${path}: ${res.status()} ${await res.text()}`)
+    return (await res.json()).data
+  }
+  const invoice = await seedDraftInvoice(api, account, orgId)
+  await post(`/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}/post`)
+  const posted = await (
+    await api.get(
+      `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${invoice.invoiceId}`,
+      { headers }
+    )
+  )
+    .json()
+    .then((body) => body.data)
+  const note = await post(`/api/salesCreditNote/organizations/${orgId}/sales-credit-notes`, {
+    salesInvoiceId: invoice.invoiceId,
+    creditDate: new Date().toISOString().slice(0, 10),
+    amountMinor: (BigInt(posted.outstandingAmount) / 2n).toString(),
+    reason: "Capture seed credit",
+  })
+  await post(`/api/salesCreditNote/organizations/${orgId}/sales-credit-notes/${note.id}/post`)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-credit-note", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${orgId}/sales-credit-notes`, {
+          waitUntil: "load",
+        })
+        await page
+          .getByRole("button", { name: copyFor("ui.print.action"), exact: true })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        const document = page.locator("#sales-credit-note-document")
+        await expect(document).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await expect(
+          document.getByText(note.number, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesCreditNotePrint.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesCreditNotePrint.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-credit-note-print (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales credit note print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesCreditNotePrint(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+test("capture the tenant app: sales invoice print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesInvoicePrint(browser, base)
   await browser.close()
   await base.api.dispose()
 })
@@ -3432,13 +4169,9 @@ async function captureSalesCreditCreatePaths(
     return (await res.json()).data
   }
   const owed = await seedDraftInvoice(api, account, orgId)
-  await post(
-    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${owed.invoiceId}/post`
-  )
+  const owedNumber = await postDraftInvoice(api, account, orgId, owed.invoiceId)
   const paid = await seedDraftInvoice(api, account, orgId)
-  await post(
-    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}/post`
-  )
+  const paidNumber = await postDraftInvoice(api, account, orgId, paid.invoiceId)
   const paidInvoice = await (
     await api.get(
       `${API_URL}/api/salesInvoice/organizations/${orgId}/sales-invoices/${paid.invoiceId}`,
@@ -3467,8 +4200,11 @@ async function captureSalesCreditCreatePaths(
   // #1616: a third posted invoice with a posted credit note for part of
   // what it is owed, so its detail has a credited amount to show.
   const credited = await seedDraftInvoice(api, account, orgId)
-  await post(
-    `/api/salesInvoice/organizations/${orgId}/sales-invoices/${credited.invoiceId}/post`
+  const creditedNumber = await postDraftInvoice(
+    api,
+    account,
+    orgId,
+    credited.invoiceId
   )
   const creditedInvoice = await (
     await api.get(
@@ -3558,11 +4294,11 @@ async function captureSalesCreditCreatePaths(
               .first()
           ).toBeVisible({ timeout: step })
           await expect(
-            dialog.getByText(owed.invoiceNumber).first()
+            dialog.getByText(owedNumber).first()
           ).toBeVisible({
             timeout: step,
           })
-          await expect(dialog.getByText(paid.invoiceNumber)).toHaveCount(0)
+          await expect(dialog.getByText(paidNumber)).toHaveCount(0)
           await shoot(extra.screen)
         }
         const creditCopy = copyLocale("sales-credit-note", locale)
@@ -3585,6 +4321,29 @@ async function captureSalesCreditCreatePaths(
           })
         ).toBeDisabled({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailPaid.screen)
+        // #1936: the receipt for the payment that settled this invoice, opened from its detail. The
+        // settled line is asserted before the shot, so a dialog that opened without a document fails
+        // here instead of being photographed as an empty frame.
+        const receiptCopy = copyLocale("sales-invoice", locale)
+        console.log(
+          `sales receipt ${where}: ${EXTRA_CAPTURES.salesInvoiceReceipt.screen}`
+        )
+        await page
+          .getByRole("button", {
+            name: receiptCopy("ui.receiptDocument.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: step })
+        const receiptDialog = page.getByRole("dialog")
+        await expect(receiptDialog).toBeVisible({ timeout: step })
+        await expect(
+          receiptDialog
+            .getByText(receiptCopy("ui.receiptDocument.settled"), { exact: true })
+            .first()
+        ).toBeVisible({ timeout: step })
+        await shoot(EXTRA_CAPTURES.salesInvoiceReceipt.screen)
+        await page.keyboard.press("Escape")
         const invoiceCopy = copyLocale("sales-invoice", locale)
         console.log(
           `sales credit create paths ${where}: ${EXTRA_CAPTURES.salesInvoiceDetailCredited.screen}`
@@ -3599,7 +4358,7 @@ async function captureSalesCreditCreatePaths(
           page.getByText(invoiceCopy("ui.credited"), { exact: true }).first()
         ).toBeVisible({ timeout: step })
         await expect(
-          page.getByText(credited.invoiceNumber).first()
+          page.getByText(creditedNumber).first()
         ).toBeVisible({ timeout: step })
         await shoot(EXTRA_CAPTURES.salesInvoiceDetailCredited.screen)
         // #1644: the invoices list itself, on the same seeded org - the
@@ -3614,7 +4373,15 @@ async function captureSalesCreditCreatePaths(
         await expect(
           page.getByPlaceholder(invoiceCopy("ui.searchPlaceholder"))
         ).toBeVisible({ timeout: step })
-        await expect(page.getByText(owed.invoiceNumber).first()).toBeVisible({
+        // #2173: the list renders two layouts at once - the table, hidden below `md`, and the
+        // card - so the first text match can be the hidden table cell. Same narrowing this file
+        // already uses elsewhere (`.filter({ visible: true })`), not a looser wait.
+        await expect(
+          page
+            .getByText(owedNumber)
+            .filter({ visible: true })
+            .first()
+        ).toBeVisible({
           timeout: step,
         })
         await expect(
@@ -3868,6 +4635,98 @@ async function captureTaxRateSignOffWarning(
   }
 }
 
+/**
+ * #2075: tax names reading through `name_translations` on the three tabs, en
+ * and ar. Rows are seeded written with the map; the server mirrors `nameAr`
+ * and the map, so a frame cannot tell map-read from legacy-read - the unit
+ * test proves map-wins, these frames prove the rendered locale names and the
+ * class form seeding from the map.
+ */
+async function captureTaxNameTranslations(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const step = STEP_TIMEOUT_MS
+  const code = await createActiveTestTaxCode(api, account, organization.id, "TEST-NT", 1000)
+  await createTestTaxGroup(api, account, organization.id, "TEST-NT-G", code.id)
+  await createTestTaxClass(api, account, organization.id, "TEST-NT-C")
+  const frames = [
+    { extra: EXTRA_CAPTURES.taxNameTranslationsCodes, tab: null, row: "tax-code-TEST-NT" },
+    { extra: EXTRA_CAPTURES.taxNameTranslationsGroups, tab: "tax-tab-groups", row: "tax-group-TEST-NT-G" },
+    { extra: EXTRA_CAPTURES.taxNameTranslationsClasses, tab: "tax-tab-classes", row: "tax-class-TEST-NT-C" },
+  ] as const
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("tax", locale)
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: browserContextLocale(locale),
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    await page.goto(`${WEB_URL}/organization/${organization.id}/tax`, {
+      waitUntil: "load",
+    })
+    const screen = page.getByTestId("tax-page")
+    await expect(screen).toBeVisible({ timeout: step })
+    for (const frame of frames) {
+      if (frame.tab) await page.getByTestId(frame.tab).click({ timeout: step })
+      const row = page.getByTestId(frame.row)
+      await expect(row).toBeVisible({ timeout: step })
+      await expect(row).toContainText(
+        locale === "ar" ? "اختبار TEST-NT" : "TEST TEST-NT",
+        { timeout: step }
+      )
+      if (frame.tab === "tax-tab-classes") {
+        // The edit form seeds both name fields from the stored row.
+        await row
+          .getByRole("button", { name: copyFor("codes.edit") })
+          .click({ timeout: step })
+        await expect(page.getByLabel(copyFor("common.nameEn"))).toHaveValue(
+          "TEST TEST-NT-C",
+          { timeout: step }
+        )
+        await expect(page.getByLabel(copyFor("common.nameAr"))).toHaveValue(
+          "اختبار TEST-NT-C",
+          { timeout: step }
+        )
+      }
+      await page.waitForTimeout(400)
+      const file = `${locale}-light-desktop-${frame.extra.screen}.png`
+      await screen.screenshot({ path: resolve(OUT, file) })
+      const { size } = await stat(resolve(OUT, file))
+      shots.push({
+        file,
+        screen: frame.extra.screen,
+        locale,
+        scheme: "light",
+        viewport: "desktop",
+        bytes: size,
+      })
+      console.log(`captured ${locale} light desktop ${frame.extra.screen} (${size} bytes)`)
+    }
+    await context.close()
+  }
+}
+
+test("capture the tenant app: tax name translations", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureTaxNameTranslations(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
 test("capture the tenant app: tax rate sign-off warning", async () => {
   test.setTimeout(GROUP_TIMEOUT_MS)
   await mkdir(OUT, { recursive: true })
@@ -3882,7 +4741,95 @@ test("capture the tenant app: tax rate sign-off warning", async () => {
  * Last, so it lists whatever the groups above actually produced. A group that failed names itself
  * in the run; the index then shows which images are missing instead of implying a complete set.
  */
+/**
+ * #1936: the printable sales order.
+ *
+ * The order detail screen holds the whole order, so the document opens from its Print action and reads
+ * nothing new. The capture opens that action on a seeded confirmed order and waits for
+ * `#sales-order-document`, then for the order's own number inside it - the two things a blank or
+ * mis-mounted document would fail.
+ */
+async function captureSalesOrderPrint(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  const seed = await seedConfirmedOrder(base.api, account, organization.id)
+  const step = STEP_TIMEOUT_MS
+  const extra = EXTRA_CAPTURES.salesOrderPrint
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-order", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const where = `${locale} ${scheme} ${viewportName}`
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        console.log(`${where}: ${extra.screen}`)
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/sales-orders/${seed.orderId}`,
+          { waitUntil: "load" }
+        )
+        await expect(page.locator("h1")).toBeVisible({ timeout: step })
+        await page
+          .getByRole("button", { name: copyFor("ui.print.action"), exact: true })
+          .first()
+          .click({ timeout: step })
+        const document = page.locator("#sales-order-document")
+        await expect(document).toBeVisible({ timeout: step })
+        await expect(
+          document.getByText(copyFor("ui.print.documentTitle"), { exact: true })
+        ).toBeVisible({ timeout: step })
+        await expect(
+          document.getByText(seed.orderNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: step })
+        await document.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${extra.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: extra.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(`captured ${where} ${extra.screen} (${size} bytes)`)
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales order print document", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesOrderPrint(browser, base)
+})
+
 test("write the capture index", async () => {
+  // Sharded (#1963): this test lands in one shard and would judge a quarter of the set as
+  // missing the rest. The merge job writes the index on the merged set instead, from the
+  // shots.json fragments each shard leaves; the missing/unexpected verdict moves with it.
+  test.skip(
+    Boolean(CAPTURE_SHARD),
+    "sharded run: the merge job writes the index on the merged set (#1963)"
+  )
   await mkdir(OUT, { recursive: true })
   // Both halves of the manifest are read off the disk, not off what the groups reported: a file is
   // the only proof a shot happened, and a group that died mid-way can have reported less than it
@@ -3940,4 +4887,116 @@ test("write the capture index", async () => {
     unexpected,
     `the artifact holds ${unexpected.length} images no declared capture produces`
   ).toEqual([])
+})
+
+/**
+ * #2170: the credit-note dialog the sales-returns list opens. It has no route of its own - it is a
+ * dialog behind the row action on a posted return - so the capture seeds that return with its
+ * posted, partly-owed invoice, opens the action and waits for the dialog.
+ *
+ * It asserts the two things the picture has to be worth: the dialog is the credit-note form (its
+ * amount field, which is the one control every locale has), and the invoice named inside it is the
+ * seeded invoice. A dialog that opened on the wrong invoice, or on none, fails here instead of
+ * being photographed as if it were right.
+ */
+async function captureSalesReturnCreditNote(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const orgId = organization.id
+  const seeded = await seedPostedReturnWithOwedInvoice(api, account, orgId)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("sales-return", locale)
+    const noteCopy = copyLocale("sales-credit-note", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(`${WEB_URL}/organization/${orgId}/sales-returns`, {
+          waitUntil: "load",
+        })
+        // Both layouts are in the DOM at once - the table is `hidden md:block`, the cards are
+        // `md:hidden` - so a bare `.first()` resolves to the table's copy of the number and, on a
+        // phone, waits on a hidden element until it times out. Ask for the one that is visible.
+        await expect(
+          page
+            .getByText(seeded.returnNumber, { exact: false })
+            .filter({ visible: true })
+            .first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The row with its action, while the dialog is still shut (#2170). Taken here rather than
+        // from the documents group because that group arranges no sales data and would photograph
+        // the empty state, and taken before the click because the modal blurs its backdrop.
+        await page.waitForTimeout(400)
+        const rowFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesReturnRow.screen}.png`
+        await page.screenshot({ path: resolve(OUT, rowFile) })
+        const rowSize = (await stat(resolve(OUT, rowFile))).size
+        shots.push({
+          file: rowFile,
+          screen: EXTRA_CAPTURES.salesReturnRow.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: rowSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-returns-row (${rowSize} bytes)`
+        )
+        await page
+          .getByRole("button", {
+            name: copyFor("ui.creditNote.action"),
+            exact: true,
+          })
+          .first()
+          .click({ timeout: STEP_TIMEOUT_MS })
+        // The amount field is the credit-note dialog's own control; waiting for it is waiting for
+        // the dialog, in every locale, without depending on a sentence that carries a number.
+        const amount = page.getByLabel(noteCopy("ui.dialog.amount"))
+        await expect(amount).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        // The dialog has to be about THIS return's invoice, not some other invoice on the list.
+        await expect(
+          page.getByText(seeded.invoiceNumber, { exact: false }).first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.salesReturnCreditNote.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.salesReturnCreditNote.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} sales-return-credit-note (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: sales return credit note dialog", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureSalesReturnCreditNote(browser, base)
+  await browser.close()
+  await base.api.dispose()
 })

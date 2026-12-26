@@ -1,11 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
-import {
-  FormShell,
-  InputField,
-  SubmitButton,
-} from "@workspace/ui/blocks/form"
+import { FormShell, InputField, SubmitButton } from "@workspace/ui/blocks/form"
 
 import {
   SkipChecklistInstanceItemFormSchema,
@@ -57,7 +53,11 @@ export function SkipChecklistInstanceItemForm({
           copy={copy.note}
           disabled={isPending}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

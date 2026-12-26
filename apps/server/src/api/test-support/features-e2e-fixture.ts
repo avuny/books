@@ -43,6 +43,21 @@ await db
     reason: "features capture fixture (#1708)",
   })
   .onConflictDoNothing()
+// The role editor is a paid-plan surface: `role.service.ts` refuses create and update without
+// `customRoles`, and since #1956 the editor does not even render on a plan that lacks it — the
+// capture photographs the refusal panel instead of the dialog and the group fails. The populated
+// organization is on a free plan in the test database, so the entitlement is granted here the same
+// way `feature.attachments` is, scoped to the one organization the capture arranged.
+await db
+  .insert(organizationEntitlementOverrides)
+  .values({
+    orgId,
+    key: "feature.custom_roles",
+    kind: "feature",
+    value: true,
+    reason: "role editor capture fixture (#1956)",
+  })
+  .onConflictDoNothing()
 await recomputeEntitlements(db, orgId, { cause: "features_capture_e2e" })
 
 // Fail loudly here rather than photographing the empty state again: the whole point of the
@@ -53,7 +68,12 @@ if (snapshot.featureStates?.["feature.attachments"] !== "enabled") {
     `features capture fixture: feature.attachments should resolve enabled for ${orgId}, got ${JSON.stringify(snapshot.featureStates ?? {})}`
   )
 }
+if (snapshot.featureStates?.["feature.custom_roles"] !== "enabled") {
+  throw new Error(
+    `role editor capture fixture: feature.custom_roles should resolve enabled for ${orgId}, got ${JSON.stringify(snapshot.featureStates ?? {})}`
+  )
+}
 console.log(
-  `features capture fixture: feature.attachments enabled for ${orgId}`
+  `features capture fixture: feature.attachments and feature.custom_roles enabled for ${orgId}`
 )
 process.exit(0)

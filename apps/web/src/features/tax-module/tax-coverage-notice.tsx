@@ -25,11 +25,17 @@ export function TaxCoverageNotice({
   const { t } = useTranslation("tax")
   const labels = useTaxLabels()
   const { coverage } = useTaxRuleCoverage(orgId, direction)
-  const lines = coverageNoticeLines(coverage, labels.directions[direction] ?? direction)
+  const lines = coverageNoticeLines(
+    coverage,
+    labels.directions[direction] ?? direction
+  )
 
   if (lines.length === 0) return null
 
-  const sentence = (cause: CoverageCause, values: { rules: number; direction: string }) => {
+  const sentence = (
+    cause: CoverageCause,
+    values: { rules: number; direction: string }
+  ) => {
     switch (cause) {
       case "NO_RULE_FOR_DIRECTION":
         return t("coverage.NO_RULE_FOR_DIRECTION", values)

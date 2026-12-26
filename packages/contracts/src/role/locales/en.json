@@ -9,7 +9,7 @@
     "ROLE_INVALID_PERMISSION": "One of the permissions is not valid.",
     "ROLE_MEMBER_NOT_FOUND": "Member not found.",
     "ROLE_MEMBER_NOT_ASSIGNABLE": "Roles can only be assigned to active managed members.",
-    "ROLE_ESCALATION_NOT_ALLOWED": "You can only assign roles whose permissions you already have."
+    "ROLE_ESCALATION_NOT_ALLOWED": "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself."
   },
   "labels": {
     "resources": {
@@ -207,13 +207,23 @@
     "title": "Create role",
     "description": "Name the role and choose what it can do.",
     "submitLabel": "Create role",
-    "submittingLabel": "Creating…"
+    "submittingLabel": "Creating…",
+    "planUnavailable": {
+      "title": "Custom roles are not on this plan",
+      "description": "This organization's plan does not include custom roles, so there is nothing to name here. Your system roles still work as they are."
+    }
   },
   "update": {
     "title": "Edit role",
     "description": "Rename the role or change its permissions.",
     "submitLabel": "Save changes",
-    "submittingLabel": "Saving…"
+    "submittingLabel": "Saving…",
+    "planLocked": {
+      "title": "Editing is closed on this plan",
+      "description": "This organization's plan does not include custom roles, so this role can be viewed but not changed. Its permissions stay exactly as they are. Deleting it is still available from the roles list.",
+      "loading": "Loading the role's permissions…",
+      "loadFailed": "The role's permissions could not be loaded."
+    }
   },
   "fields": {
     "name": {

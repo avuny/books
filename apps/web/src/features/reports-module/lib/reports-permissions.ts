@@ -14,16 +14,13 @@ import type { ReportKey, ReportsAbilities } from "../types.js"
  * (D-REP-4, AC2).
  */
 export function deriveReportsAbilities(
-  snapshot: PermissionSnapshot,
+  snapshot: PermissionSnapshot
 ): ReportsAbilities {
   const canReadPayrollCost = hasPermission(
     snapshot,
-    "read_payroll_cost:hr-report",
+    "read_payroll_cost:hr-report"
   )
-  const canReadSensitive = hasPermission(
-    snapshot,
-    "read_sensitive:hr-report",
-  )
+  const canReadSensitive = hasPermission(snapshot, "read_sensitive:hr-report")
   return {
     canReadHub: hasPermission(snapshot, "read:hr-report"),
     canReadHeadcount: hasPermission(snapshot, "read_headcount:hr-report"),
@@ -31,13 +28,10 @@ export function deriveReportsAbilities(
     canReadAbsence: hasPermission(snapshot, "read_absence:hr-report"),
     canReadLeaveLiability: hasPermission(
       snapshot,
-      "read_leave_liability:hr-report",
+      "read_leave_liability:hr-report"
     ),
     canReadPayrollCost,
-    canReadCertificates: hasPermission(
-      snapshot,
-      "read_certificates:hr-report",
-    ),
+    canReadCertificates: hasPermission(snapshot, "read_certificates:hr-report"),
     canReadSensitive,
     canOpenPayrollCost: canReadPayrollCost && canReadSensitive,
     canCaptureSnapshot: hasPermission(snapshot, "create:hr-report"),
@@ -48,7 +42,7 @@ export function deriveReportsAbilities(
 /** Whether the caller may open one report (payroll needs both legs). */
 export function canReadReport(
   abilities: ReportsAbilities,
-  reportKey: ReportKey,
+  reportKey: ReportKey
 ): boolean {
   switch (reportKey) {
     case "headcount":
@@ -73,7 +67,7 @@ export function canReadReport(
  */
 export function canExportReport(
   abilities: ReportsAbilities,
-  reportKey: ReportKey,
+  reportKey: ReportKey
 ): boolean {
   return abilities.canExport && canReadReport(abilities, reportKey)
 }

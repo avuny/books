@@ -659,6 +659,134 @@ test("--seed-touched: a branch with no pending migration passes and says why", (
 })
 
 /**
+ * A pending set that only creates new tables (#1307: 0131 creates
+ * operational_branches and touches no baseline table, by design) has no
+ * baseline rows to rehearse against, so --seed-touched skips with a stated
+ * reason instead of failing as vacuous. The pair below is the proof the
+ * skip is narrow: the same shape plus a DROP of a baseline table still
+ * fails, because that is a pending migration acting on existing data.
+ */
+const NEW_TABLE_JOURNAL = {
+  version: "7",
+  dialect: "postgresql",
+  entries: [
+    { idx: 0, version: "7", when: 1700000000000, tag: "0000_test", breakpoints: true },
+    { idx: 1, version: "7", when: 1700000001000, tag: "0001_add_gadgets", breakpoints: true },
+  ],
+}
+const NEW_TABLE_0000 = `CREATE TABLE "widgets" (
+\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+\t"name" text NOT NULL
+);
+`
+const NEW_TABLE_0001 = `CREATE TABLE "gadgets" (
+\t"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+\t"name" text NOT NULL,
+\t"widget_id" uuid,
+\tCONSTRAINT "gadgets_widget_id_widgets_id_fk" FOREIGN KEY ("widget_id") REFERENCES "public"."widgets"("id") ON DELETE no action ON UPDATE no action
+);
+--> statement-breakpoint
+ALTER TABLE "gadgets" ADD COLUMN "code" text;
+--> statement-breakpoint
+CREATE INDEX "ix_gadgets_name" ON "gadgets" USING btree ("name");
+`
+const NEW_TABLE_SNAPSHOT = {
+  id: "00000000-0000-0000-0000-000000000003",
+  prevId: null,
+  version: "7",
+  dialect: "postgresql",
+  tables: {
+    "public.widgets": {
+      name: "widgets",
+      schema: "",
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        name: { name: "name", type: "text", primaryKey: false, notNull: true },
+      },
+      indexes: {},
+      foreignKeys: {},
+      compositePrimaryKeys: {},
+      uniqueConstraints: {},
+      checkConstraints: {},
+    },
+    "public.gadgets": {
+      name: "gadgets",
+      schema: "",
+      columns: {
+        id: { name: "id", type: "uuid", primaryKey: true, notNull: true, default: "gen_random_uuid()" },
+        name: { name: "name", type: "text", primaryKey: false, notNull: true },
+        code: { name: "code", type: "text", primaryKey: false, notNull: false },
+        widget_id: { name: "widget_id", type: "uuid", primaryKey: false, notNull: false },
+      },
+      indexes: {
+        ix_gadgets_name: {
+          name: "ix_gadgets_name",
+          columns: [{ expression: "name", isExpression: false, asc: true, nulls: "last" }],
+          isUnique: false,
+          method: "btree",
+          concurrently: false,
+          with: {},
+        },
+      },
+      foreignKeys: {
+        gadgets_widget_id_widgets_id_fk: {
+          name: "gadgets_widget_id_widgets_id_fk",
+          tableFrom: "gadgets",
+          tableTo: "widgets",
+          columnsFrom: ["widget_id"],
+          columnsTo: ["id"],
+          onDelete: "no action",
+          onUpdate: "no action",
+        },
+      },
+      compositePrimaryKeys: {},
+      uniqueConstraints: {},
+      checkConstraints: {},
+    },
+  },
+  enums: {},
+}
+const NEW_TABLE_TREE = {
+  sql: { "0000_test.sql": NEW_TABLE_0000, "0001_add_gadgets.sql": NEW_TABLE_0001 },
+  meta: { "0000_snapshot.json": NEW_TABLE_SNAPSHOT, "0001_snapshot.json": NEW_TABLE_SNAPSHOT },
+  journal: NEW_TABLE_JOURNAL,
+}
+
+test("--seed-touched: a new-table-only pending migration passes and says why", () => {
+  const result = runAuditTree({ ...NEW_TABLE_TREE, args: ["--from", "0000", "--seed-touched"] })
+  assert.equal(
+    result.status,
+    0,
+    "creating a table that holds no baseline rows is not a vacuous rehearsal:\n" +
+      result.stdout +
+      result.stderr
+  )
+  assert.ok(
+    result.stdout.includes("populated rehearsal skipped: pending migrations only create new table(s) gadgets"),
+    "the log should name the new table and why the rehearsal was skipped:\n" + result.stdout
+  )
+})
+
+test("--seed-touched: a new table plus a dropped baseline table still fails as vacuous", () => {
+  const result = runAuditTree({
+    ...NEW_TABLE_TREE,
+    sql: {
+      "0000_test.sql": NEW_TABLE_0000,
+      "0001_add_gadgets.sql": NEW_TABLE_0001 + '--> statement-breakpoint\nDROP TABLE "widgets";\n',
+    },
+    args: ["--from", "0000", "--seed-touched"],
+  })
+  assert.equal(
+    result.status,
+    1,
+    "the new-table skip must not cover a pending migration that acts on a baseline table:\n" +
+      result.stdout +
+      result.stderr
+  )
+  assert.ok(result.stderr.includes("vacuous"), "expected the vacuous failure in:\n" + result.stderr)
+})
+
+/**
  * #1505: ten money-document tables are seeded from hand-shaped rows in
  * seed-fixtures.mjs rather than from column types, because a type-derived
  * literal cannot satisfy a format, an amount ceiling or a two-column identity.

@@ -55,7 +55,10 @@ export function AssemblyOrderMobileCard({
           label: copy.warehouseLabel,
           value: order.warehouseName ?? order.warehouseId,
         },
-        { label: copy.totalCostLabel, value: copy.formatMoney(order.totalCostMinor) },
+        {
+          label: copy.totalCostLabel,
+          value: copy.formatMoney(order.totalCostMinor),
+        },
         { label: copy.statusLabel, value: copy.getStatusLabel(order.status) },
       ]}
       actions={

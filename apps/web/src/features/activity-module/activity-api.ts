@@ -8,10 +8,7 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import type {
-  PermissionSnapshot,
-  PermissionStatement,
-} from "@avuny/contracts"
+import type { PermissionSnapshot, PermissionStatement } from "@avuny/contracts"
 import type {
   AsyncOptionsSource,
   ComboboxOption,
@@ -113,7 +110,7 @@ export function normalizeActivity(data: RawActivity): ActivityDto {
 export type RawActivityListItem = RawActivity
 
 export function normalizeActivityListItem(
-  data: RawActivityListItem,
+  data: RawActivityListItem
 ): ActivityListItemDto {
   return normalizeActivity(data)
 }
@@ -143,7 +140,7 @@ export function useActivityListQuery(
     completed,
     overdue,
     search,
-  }: ActivityListParams,
+  }: ActivityListParams
 ) {
   const trimmed = search.trim()
   const query = useActivityList(
@@ -159,7 +156,7 @@ export function useActivityListQuery(
       overdue: overdue ?? undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -167,10 +164,10 @@ export function useActivityListQuery(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeActivityListItem(item as unknown as RawActivityListItem),
+            normalizeActivityListItem(item as unknown as RawActivityListItem)
           )
         : NO_ACTIVITIES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -189,7 +186,7 @@ export function useActivity(orgId: string, activityId: string) {
   const raw = query.data?.data
   const activity = useMemo(
     () => (raw ? normalizeActivity(raw as unknown as RawActivity) : null),
-    [raw],
+    [raw]
   )
   return { activity, isLoading: query.isLoading, error: query.error }
 }
@@ -227,9 +224,7 @@ export function useLeadOptionsSource(orgId: string): AsyncOptionsSource {
 }
 
 /** Deals as an async combobox source (parent picker in the create form). */
-export function useOpportunityOptionsSource(
-  orgId: string,
-): AsyncOptionsSource {
+export function useOpportunityOptionsSource(orgId: string): AsyncOptionsSource {
   return useCursorOptions({
     queryKey: getOpportunityOptionsQueryKey(orgId),
     fetchPage: async ({ cursor, search, limit, signal }) =>
@@ -258,7 +253,7 @@ export function useLeadNames(orgId: string): {
   }, [query.data])
   const getLeadName = useCallback(
     (leadId: string) => byId.get(leadId) ?? null,
-    [byId],
+    [byId]
   )
   return { getLeadName }
 }
@@ -280,7 +275,7 @@ export function useOpportunityNames(orgId: string): {
   }, [query.data])
   const getOpportunityName = useCallback(
     (opportunityId: string) => byId.get(opportunityId) ?? null,
-    [byId],
+    [byId]
   )
   return { getOpportunityName }
 }
@@ -315,7 +310,7 @@ export function useMemberOptions(orgId: string): AsyncOptionsSource {
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -333,7 +328,7 @@ export function useMemberOptions(orgId: string): AsyncOptionsSource {
           isActive: "true",
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -399,7 +394,7 @@ export function useMemberNames(orgId: string): {
   }, [query.data])
   const getMemberName = useCallback(
     (userId: string) => byId.get(userId) ?? null,
-    [byId],
+    [byId]
   )
   return { getMemberName }
 }
@@ -420,7 +415,7 @@ function useInvalidateActivities(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 

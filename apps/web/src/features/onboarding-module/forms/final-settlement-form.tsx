@@ -2,9 +2,11 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
 import {
+  AsyncComboboxField,
   FormShell,
-  InputField,
   SubmitButton,
+  type AsyncComboboxCopy,
+  type AsyncOptionsSource,
 } from "@workspace/ui/blocks/form"
 
 import {
@@ -17,6 +19,8 @@ import type { FinalSettlementFormCopy } from "./final-settlement-form-types.js"
 export type FinalSettlementFormProps = {
   copy: FinalSettlementFormCopy
   defaultValues: FinalSettlementFormInput
+  employeeSource: AsyncOptionsSource
+  employeeCombobox: AsyncComboboxCopy
   onSubmit: (values: FinalSettlementFormValues) => void
   isPending: boolean
   /** Already localized. Shown in the form-level alert. */
@@ -28,11 +32,17 @@ export type FinalSettlementFormProps = {
 export function FinalSettlementForm({
   copy,
   defaultValues,
+  employeeSource,
+  employeeCombobox,
   onSubmit,
   isPending,
   errorMessage,
 }: FinalSettlementFormProps) {
-  const form = useForm<FinalSettlementFormInput, unknown, FinalSettlementFormValues>({
+  const form = useForm<
+    FinalSettlementFormInput,
+    unknown,
+    FinalSettlementFormValues
+  >({
     resolver: zodResolver(FinalSettlementFormSchema),
     defaultValues,
   })
@@ -48,13 +58,20 @@ export function FinalSettlementForm({
         noValidate
         className="space-y-6"
       >
-        <InputField
+        <AsyncComboboxField
           control={form.control}
           name="employeeId"
           copy={copy.employee}
+          comboboxCopy={employeeCombobox}
+          source={employeeSource}
           disabled={isPending}
+          placeholder={copy.employee.placeholder}
         />
-        <SubmitButton loading={isPending} label={copy.submit} loadingLabel={copy.submitting} />
+        <SubmitButton
+          loading={isPending}
+          label={copy.submit}
+          loadingLabel={copy.submitting}
+        />
       </form>
     </FormShell>
   )

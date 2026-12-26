@@ -10,15 +10,17 @@ import {
   TaxErrorCode,
 } from "@avuny/contracts"
 import type { MiddlewareHandler } from "hono"
-import type { PermissionKey } from "@avuny/contracts"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import type { PosSaleService } from "../pos-sale.service.js"
 
 export interface PosSaleRouteDeps {
   service: PosSaleService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 /**
@@ -43,10 +45,12 @@ const body = (code: string, msg: string, sale?: unknown) => ({
  * The middleware gate below is only the first of the permissions a sale needs. Each document step runs as the cashier
  * against its own service, so the whole set is: `create:sales-order` (this route), `confirm:sales-order`,
  * `create:sales-delivery` + `post:sales-delivery`, `create:sales-invoice` + `post:sales-invoice`,
- * `create:customer-payment` + `post:customer-payment`, and `read:sales-order` for the delivery step's order read.
- * A role built for the register needs all of them; #1855 measured this and a cashier missing any one of them sees a
- * compensated sale. The compensation path additionally needs `delete:*` on the four documents and
- * `cancel:sales-order` / reverse rights on each, which is tracked separately.
+ * `create:customer-payment` + `post:customer-payment`, `read:sales-order` for the delivery step's order read and
+ * `read:sales-invoice` for the payment step's invoice read. A role built for the register needs all of them;
+ * #1855 measured this, and since #1858 the service checks the whole set before anything is written, so a cashier
+ * missing one is refused up front with the missing grants named instead of stranding a draft document part-way.
+ * The compensation path additionally needs `delete:*` on the four documents and `cancel:sales-order` / reverse
+ * rights on each; whether a cashier must hold those is the owner's decision in #1858, so they are not preflighted.
  */
 export const createPosSaleRoute = ({
   service,
@@ -82,6 +86,7 @@ export const createPosSaleRoute = ({
         TaxErrorCode.TAX_CLASS_UNRESOLVED,
         TaxErrorCode.TAX_RULE_UNRESOLVED,
         TaxErrorCode.TAX_RULE_INVALID,
+        TaxErrorCode.TAX_JURISDICTION_REQUIRED,
       ]),
       503: jsonError("Temporary failure, retry with the same key", [
         Code.POS_SALE_STEP_FAILED,
@@ -137,6 +142,13 @@ export const createPosSaleRoute = ({
         ) as never
       case "INVALID":
         return c.json(body(out.code, out.code), 422) as never
+      case "FORBIDDEN":
+        // Refused by the grant preflight before anything was written (#1858); the message names the
+        // missing grants in the shape the register already reads (#1888).
+        return c.json(
+          body(out.code, compensatedMessage(out.code, out.detail)),
+          403
+        ) as never
       default:
         return c.json(
           body(Code.POS_SALE_COMPENSATED, compensatedMessage(out.code, out.detail), out.sale),

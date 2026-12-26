@@ -4,7 +4,10 @@ import {
 } from "@workspace/ui/blocks/data-table"
 
 import { PartyTypeBadge } from "../components/party-type-badge.js"
-import { PartyRoleBadges, type PartyRoleBadgeCopy } from "../components/party-role-badges.js"
+import {
+  PartyRoleBadges,
+  type PartyRoleBadgeCopy,
+} from "../components/party-role-badges.js"
 import type { PartyListItemDto, PartyType } from "../types.js"
 
 export interface PartyMobileCardProps {
@@ -28,7 +31,7 @@ export function PartyMobileCard({
 }: PartyMobileCardProps) {
   return (
     <div
-      className="bg-card text-card-foreground border-border rounded-lg border p-4 space-y-3"
+      className="space-y-3 rounded-lg border border-border bg-card p-4 text-card-foreground"
       onClick={onSelect}
     >
       <div className="flex items-start justify-between gap-2">
@@ -42,14 +45,14 @@ export function PartyMobileCard({
         <DataTableRowActions actions={actions} triggerLabel={actionsLabel} />
       </div>
 
-      <div className="text-muted-foreground text-xs space-y-1">
+      <div className="space-y-1 text-xs text-muted-foreground">
         {party.primaryEmail ? <div>{party.primaryEmail}</div> : null}
         {party.primaryPhone ? <div dir="ltr">{party.primaryPhone}</div> : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1">
         <PartyRoleBadges roles={party.roles} copy={roleBadges} />
-        <span className="text-muted-foreground text-xs">
+        <span className="text-xs text-muted-foreground">
           {formatDate(party.updatedAt)}
         </span>
       </div>

@@ -162,7 +162,9 @@ function entryFromFactor(factor: string): ConversionEntry {
 function entryToFactor({ direction, amount }: ConversionEntry): string {
   const a = amount.trim()
   if (!isPositiveDecimal(a)) return a
-  return direction === "perUnit" ? trimDecimal(a) : (reciprocalDecimal(a) ?? "0")
+  return direction === "perUnit"
+    ? trimDecimal(a)
+    : (reciprocalDecimal(a) ?? "0")
 }
 
 /* -------------------------------------------------------------------------- */

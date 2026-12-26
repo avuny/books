@@ -53,7 +53,9 @@ export function CompleteChecklistInstanceItemDialog({
   const completeMutation = useCompleteChecklistInstanceItemMutation(orgId)
   const copy = useCompleteChecklistInstanceItemFormCopy()
 
-  const handleSubmit = async (values: CompleteChecklistInstanceItemFormValues) => {
+  const handleSubmit = async (
+    values: CompleteChecklistInstanceItemFormValues
+  ) => {
     setServerError(null)
     try {
       const res = await completeMutation.mutateAsync({

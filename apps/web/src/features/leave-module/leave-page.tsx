@@ -10,11 +10,7 @@ import { LeaveRequestList } from "./list/index.js"
 import { MyLeave } from "./my-leave/index.js"
 
 export type LeaveTab =
-  | "requests"
-  | "myLeave"
-  | "approvals"
-  | "calendar"
-  | "balances"
+  "requests" | "myLeave" | "approvals" | "calendar" | "balances"
 
 const TABS: readonly LeaveTab[] = [
   "requests",
@@ -42,7 +38,11 @@ export function LeavePage({ orgId, onViewRequest }: LeavePageProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" aria-label={t("page.tabs.aria")} className="flex flex-wrap gap-1">
+      <div
+        role="tablist"
+        aria-label={t("page.tabs.aria")}
+        className="flex flex-wrap gap-1"
+      >
         {TABS.map((item) => (
           <Button
             key={item}
@@ -59,10 +59,7 @@ export function LeavePage({ orgId, onViewRequest }: LeavePageProps) {
       </div>
 
       {tab === "requests" ? (
-        <LeaveRequestList
-          orgId={orgId}
-          onViewRequest={onViewRequest}
-        />
+        <LeaveRequestList orgId={orgId} onViewRequest={onViewRequest} />
       ) : tab === "myLeave" ? (
         <MyLeave orgId={orgId} onViewRequest={onViewRequest} />
       ) : tab === "approvals" ? (

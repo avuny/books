@@ -1,8 +1,13 @@
 // generate-routes.ts
 // Auto-generates the module import block and app.route() registrations in
 // src/api/routes.ts by scanning src/api/modules/* for exported *Routes identifiers.
+// Every router instance a module exports is registered (#1921): a module with
+// two, like inventory-costing, mounts both.
 //
-// Route path override: add module → path entries to scripts/routes.config.json
+// Route path override: add module → path entries to scripts/routes.config.json.
+// An entry may instead be { "path": ..., "comment": [...] } when the override
+// needs its reason kept beside the mount; the comment lines are emitted above
+// the mount so regeneration cannot eat the explanation (#1921).
 //
 // Usage:
 //   tsx ./scripts/generate-routes.ts
@@ -16,7 +21,7 @@ import {
   watch,
 } from "node:fs"
 import { resolve, dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -47,31 +52,40 @@ function toCamelCase(str: string): string {
     .join("")
 }
 
+interface RouteOverride {
+  path: string
+  comment?: string[]
+}
+
 /** Reads routes.config.json (if it exists) and returns the path overrides. */
-function loadConfig(): Record<string, string> {
+function loadConfig(): Record<string, RouteOverride> {
   try {
-    return JSON.parse(readFileSync(configPath, "utf-8")) as Record<
+    const raw = JSON.parse(readFileSync(configPath, "utf-8")) as Record<
       string,
-      string
+      string | RouteOverride
     >
+    return Object.fromEntries(
+      Object.entries(raw).map(([moduleName, override]) => [
+        moduleName,
+        typeof override === "string" ? { path: override } : override,
+      ])
+    )
   } catch {
     return {}
   }
 }
 
 /**
- * Scans a module's index.ts and returns all exported identifiers that end with
- * "Routes" (e.g. `organizationRoutes`, `usersRoutes`).
+ * Returns every exported identifier in a module index.ts that ends with
+ * "Routes" and is a router instance (e.g. `organizationRoutes`,
+ * `inventoryCostingReportRoutes`), in declaration order.
+ *
+ * Factory functions (e.g. `createUnitRoutes`) also end with "Routes" but
+ * return a router only when called — passing one directly to app.route()
+ * causes a runtime crash — so they are registered only when a module exports
+ * no instance at all, which preserves the previous fallback.
  */
-function findRoutesExport(moduleDir: string): string | null {
-  const indexPath = join(moduleDir, "index.ts")
-  let content: string
-  try {
-    content = readFileSync(indexPath, "utf-8")
-  } catch {
-    return null
-  }
-
+export function routesExportsFromIndexSource(content: string): string[] {
   // Match patterns like:
   //   export { fooRoutes } from "..."
   //   export { fooRoutes, Bar } from "..."
@@ -84,16 +98,22 @@ function findRoutesExport(moduleDir: string): string | null {
       .filter(Boolean)
   )
 
-  // Prefer a plain instance (e.g. `unitRoutes`) over a factory function
-  // (e.g. `createUnitRoutes`). Both end with "Routes", but factories start
-  // with "create" and return a router only when called — passing them directly
-  // to app.route() causes a runtime crash.
-  const allRoutes = exportedNames.filter((n) => n.endsWith("Routes"))
-  return (
-    allRoutes.find((n) => !n.startsWith("create")) ??
-    allRoutes[0] ??
-    null
+  const allRoutes = [...new Set(exportedNames)].filter((n) =>
+    n.endsWith("Routes")
   )
+  const instances = allRoutes.filter((n) => !n.startsWith("create"))
+  return instances.length > 0 ? instances : allRoutes.slice(0, 1)
+}
+
+/** Scans a module's index.ts for its exported router instances. */
+function findRoutesExports(moduleDir: string): string[] {
+  try {
+    return routesExportsFromIndexSource(
+      readFileSync(join(moduleDir, "index.ts"), "utf-8")
+    )
+  } catch {
+    return []
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -103,7 +123,8 @@ function findRoutesExport(moduleDir: string): string | null {
 export function generateRoutes(): void {
   const config = loadConfig()
 
-  // Collect modules that export a *Routes identifier
+  // Collect every router instance each module exports (#1921): one entry per
+  // export, modules in folder order, exports in index.ts declaration order.
   const entries = readdirSync(modulesDir)
     .filter((name) => {
       const fullPath = join(modulesDir, name)
@@ -112,15 +133,20 @@ export function generateRoutes(): void {
     .sort()
     .flatMap((moduleName) => {
       const moduleDir = join(modulesDir, moduleName)
-      const routesExport = findRoutesExport(moduleDir)
-      if (!routesExport) return []
+      const routesExports = findRoutesExports(moduleDir)
+      if (routesExports.length === 0) return []
 
       // Determine the URL path: prefer config override, fall back to
       // "/" + camelCase of the folder name.
-      const routePath =
-        config[moduleName] ?? `/${toCamelCase(moduleName)}`
+      const override = config[moduleName]
+      const routePath = override?.path ?? `/${toCamelCase(moduleName)}`
 
-      return [{ moduleName, routesExport, routePath }]
+      return routesExports.map((routesExport, index) => ({
+        moduleName,
+        routesExport,
+        routePath,
+        comment: index === 0 ? override?.comment : undefined,
+      }))
     })
 
   if (entries.length === 0) {
@@ -137,7 +163,12 @@ export function generateRoutes(): void {
     .join("\n")
 
   const routesBlock = entries
-    .map(({ routePath, routesExport }) => `app.route("${routePath}", ${routesExport})`)
+    .map(({ routePath, routesExport, comment }) =>
+      [
+        ...(comment ?? []).map((line) => `// ${line}`),
+        `app.route("${routePath}", ${routesExport})`,
+      ].join("\n")
+    )
     .join("\n")
 
   // Read the current routes.ts and replace between the markers
@@ -175,16 +206,24 @@ export function generateRoutes(): void {
   )
 }
 
-generateRoutes()
+// Run only when invoked as a script, so unit tests can import the pure
+// export-collection rule without regenerating routes.ts.
+const invokedAsScript =
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 
-if (process.argv.includes("--watch")) {
-  console.log("[routes] Watching for changes in modules directory...")
-  let timeout: NodeJS.Timeout | null = null
-  watch(modulesDir, { recursive: false }, () => {
-    if (timeout) clearTimeout(timeout)
-    timeout = setTimeout(() => {
-      console.log("[routes] Change detected, regenerating...")
-      generateRoutes()
-    }, 300)
-  })
+if (invokedAsScript) {
+  generateRoutes()
+
+  if (process.argv.includes("--watch")) {
+    console.log("[routes] Watching for changes in modules directory...")
+    let timeout: NodeJS.Timeout | null = null
+    watch(modulesDir, { recursive: false }, () => {
+      if (timeout) clearTimeout(timeout)
+      timeout = setTimeout(() => {
+        console.log("[routes] Change detected, regenerating...")
+        generateRoutes()
+      }, 300)
+    })
+  }
 }

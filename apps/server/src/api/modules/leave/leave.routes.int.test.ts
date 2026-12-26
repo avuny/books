@@ -454,8 +454,10 @@ describe("leave routes (integration)", { timeout: 120_000 }, () => {
   /* ------------------------------------------------------------------ Entitlement */
   describe("entitlement", () => {
     it("blocks writes while hr_leave is disabled but leaves reads open", async () => {
-      // Fresh org: hr_leave is locked (no system plan includes it).
-      const { owner, org } = await createUserWithOrganization(t.app)
+      // Since #1919 a fresh org starts on Pro, which includes hr_leave, so the module is disabled
+      // explicitly: this test is about the gate, not about what the starting plan happens to grant.
+      const { owner, org } = await createHrTenant()
+      await disableHrLeave(org.id)
       const b = base(org.id)
 
       const denied = await owner.api.post(`${b}/leave-types`, {

@@ -37,7 +37,10 @@ export function ExpenseCategoryForm({
 }: ExpenseCategoryFormProps) {
   const form = useForm<ExpenseCategoryFormValues>({
     resolver: zodResolver(
-      useMemo(() => createExpenseCategoryFormSchema(copy.validation), [copy.validation]),
+      useMemo(
+        () => createExpenseCategoryFormSchema(copy.validation),
+        [copy.validation]
+      )
     ),
     defaultValues,
     mode: "onSubmit",
@@ -49,62 +52,58 @@ export function ExpenseCategoryForm({
       description={copy.description}
       errorMessage={serverError}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        noValidate
-        className="space-y-6"
-      >
-      <InputField control={control} name="code" copy={copy.code} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <InputField control={control} name="nameEn" copy={copy.nameEn} />
-        <InputField control={control} name="nameAr" copy={copy.nameAr} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <InputField
-          control={control}
-          name="descriptionEn"
-          copy={copy.descriptionEn}
-        />
-        <InputField
-          control={control}
-          name="descriptionAr"
-          copy={copy.descriptionAr}
-        />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <InputField
-          control={control}
-          name="expenseMappingKey"
-          copy={copy.expenseMappingKey}
-        />
-        <InputField
-          control={control}
-          name="approvalThreshold"
-          copy={copy.approvalThreshold}
-          inputMode="decimal"
-        />
-      </div>
-      <SelectField
-        control={control}
-        name="requiresReceipt"
-        copy={copy.requiresReceipt}
-        options={[
-          { value: "yes", label: copy.requiresReceiptYes },
-          { value: "no", label: copy.requiresReceiptNo },
-        ]}
-      />
-      {showStatus ? (
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-6">
+        <InputField control={control} name="code" copy={copy.code} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField control={control} name="nameEn" copy={copy.nameEn} />
+          <InputField control={control} name="nameAr" copy={copy.nameAr} />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField
+            control={control}
+            name="descriptionEn"
+            copy={copy.descriptionEn}
+          />
+          <InputField
+            control={control}
+            name="descriptionAr"
+            copy={copy.descriptionAr}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <InputField
+            control={control}
+            name="expenseMappingKey"
+            copy={copy.expenseMappingKey}
+          />
+          <InputField
+            control={control}
+            name="approvalThreshold"
+            copy={copy.approvalThreshold}
+            inputMode="decimal"
+          />
+        </div>
         <SelectField
           control={control}
-          name="status"
-          copy={copy.status}
+          name="requiresReceipt"
+          copy={copy.requiresReceipt}
           options={[
-            { value: "DRAFT", label: copy.statusDraft },
-            { value: "ACTIVE", label: copy.statusActive },
-            { value: "INACTIVE", label: copy.statusInactive },
+            { value: "yes", label: copy.requiresReceiptYes },
+            { value: "no", label: copy.requiresReceiptNo },
           ]}
         />
-      ) : null}
+        {showStatus ? (
+          <SelectField
+            control={control}
+            name="status"
+            copy={copy.status}
+            options={[
+              { value: "DRAFT", label: copy.statusDraft },
+              { value: "ACTIVE", label: copy.statusActive },
+              { value: "INACTIVE", label: copy.statusInactive },
+            ]}
+          />
+        ) : null}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {onCancel ? (
             <Button

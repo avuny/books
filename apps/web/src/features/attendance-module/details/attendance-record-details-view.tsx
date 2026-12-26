@@ -67,9 +67,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function TextValue({ value }: { value: string | null | undefined }) {
-  return (
-    <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
-  )
+  return <dd className="font-medium text-foreground">{value ? value : "—"}</dd>
 }
 
 // UI only. No i18n, API, auth or navigation knowledge.
@@ -166,9 +164,7 @@ export function AttendanceRecordDetailsView({
       <div className="rounded-lg border border-border bg-card p-5 text-card-foreground">
         <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <Field label={copy.employeeLabel}>
-            <TextValue
-              value={employeeName ?? copy.unknownEmployee}
-            />
+            <TextValue value={employeeName ?? copy.unknownEmployee} />
           </Field>
           <Field label={copy.workDateLabel}>
             <dd className="font-medium text-foreground tabular-nums">
@@ -213,9 +209,7 @@ export function AttendanceRecordDetailsView({
           </Field>
           <Field label={copy.shiftLabel}>
             <dd className="font-medium text-foreground">
-              {record.shiftId
-                ? (shiftName ?? copy.unknownShift)
-                : copy.noShift}
+              {record.shiftId ? (shiftName ?? copy.unknownShift) : copy.noShift}
             </dd>
           </Field>
           <Field label={copy.createdLabel}>

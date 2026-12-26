@@ -8,7 +8,7 @@ export interface PartyEmailsProps {
 
 export function PartyEmails({ emails, primaryLabel }: PartyEmailsProps) {
   if (emails.length === 0) {
-    return <span className="text-muted-foreground text-sm">—</span>
+    return <span className="text-sm text-muted-foreground">—</span>
   }
 
   return (
@@ -17,7 +17,7 @@ export function PartyEmails({ emails, primaryLabel }: PartyEmailsProps) {
         <li key={e.id} className="flex items-center gap-2">
           <span>{e.email}</span>
           {e.label ? (
-            <span className="text-muted-foreground text-xs">({e.label})</span>
+            <span className="text-xs text-muted-foreground">({e.label})</span>
           ) : null}
           {e.isPrimary ? (
             <Badge variant="outline" className="text-xs">

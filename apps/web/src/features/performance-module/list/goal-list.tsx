@@ -28,10 +28,7 @@ import {
 import { GOAL_STATUSES } from "../types.js"
 import type { GoalDto, GoalScope, GoalStatus } from "../types.js"
 import { GoalButton } from "../forms/index.js"
-import {
-  createGoalColumns,
-  type GoalColumnsCopy,
-} from "./goal-columns.js"
+import { createGoalColumns, type GoalColumnsCopy } from "./goal-columns.js"
 
 const SCOPES: readonly GoalScope[] = ["all", ...GOAL_STATUSES]
 
@@ -71,17 +68,19 @@ export function GoalList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { goals, total, isLoading, isError, error, refetch } =
-    useGoalListQuery(orgId, {
+  const { goals, total, isLoading, isError, error, refetch } = useGoalListQuery(
+    orgId,
+    {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
       scope,
       search,
-    })
+    }
+  )
   const abilities = usePerformanceAbilities(orgId)
   const { getGoalStatusLabel, formatDate } = usePerformanceLabels()
   const { getCycleName } = useCycleNames(orgId)
@@ -124,7 +123,7 @@ export function GoalList({
       }
       return actions
     },
-    [t, onViewGoal, abilities.canUpdateGoal, abilities.canDeleteGoal],
+    [t, onViewGoal, abilities.canUpdateGoal, abilities.canDeleteGoal]
   )
 
   /* columns + table */
@@ -146,12 +145,12 @@ export function GoalList({
       unknownEmployee: t("table.unknownEmployee"),
       unknownCycle: t("table.unknownCycle"),
     }),
-    [t, getGoalStatusLabel, formatDate, getCycleName],
+    [t, getGoalStatusLabel, formatDate, getCycleName]
   )
 
   const columns = useMemo(
     () => createGoalColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<GoalDto>({
@@ -226,9 +225,7 @@ export function GoalList({
             clearLabel={t("list.goals.search.clear")}
           />
         }
-        actions={
-          abilities.canCreateGoal ? <GoalButton orgId={orgId} /> : null
-        }
+        actions={abilities.canCreateGoal ? <GoalButton orgId={orgId} /> : null}
       />
 
       {actionError ? (

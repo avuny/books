@@ -18,19 +18,29 @@ vi.mock("@tanstack/react-router", () => ({
     to?: string
     params?: { orgId?: string }
   }) => (
-    <a className={className} href={(to ?? "").replace("$orgId", params?.orgId ?? "")}>
+    <a
+      className={className}
+      href={(to ?? "").replace("$orgId", params?.orgId ?? "")}
+    >
       {children}
     </a>
   ),
 }))
 
 vi.mock("../../module-switch-module/module-api", () => ({
-  useModuleData: () => ({ isLoading: false, isError: false, modules: state.modules }),
+  useModuleData: () => ({
+    isLoading: false,
+    isError: false,
+    modules: state.modules,
+  }),
 }))
 
 import { AdvancedInventoryOffNotice } from "./advanced-inventory-off-notice"
 
-const copy = { text: "Batches stay off without the module.", linkLabel: "Open Advanced Inventory" }
+const copy = {
+  text: "Batches stay off without the module.",
+  linkLabel: "Open Advanced Inventory",
+}
 
 function moduleIn(key: string, moduleState: ModuleView["state"]): ModuleView {
   return {
@@ -44,12 +54,17 @@ function moduleIn(key: string, moduleState: ModuleView["state"]): ModuleView {
 }
 
 function render() {
-  return renderToString(<AdvancedInventoryOffNotice orgId="org-1" copy={copy} />)
+  return renderToString(
+    <AdvancedInventoryOffNotice orgId="org-1" copy={copy} />
+  )
 }
 
 describe("AdvancedInventoryOffNotice (#824)", () => {
   it("names the module and links its switch when Advanced Inventory is off", () => {
-    state.modules = [moduleIn("inventory", "enabled"), moduleIn("inventory_advanced", "off")]
+    state.modules = [
+      moduleIn("inventory", "enabled"),
+      moduleIn("inventory_advanced", "off"),
+    ]
     const html = render()
     expect(html).toContain(copy.text)
     expect(html).toContain(copy.linkLabel)

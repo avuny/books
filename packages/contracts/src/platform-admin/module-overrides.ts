@@ -1,6 +1,7 @@
 import { z } from "@avuny/zod"
 import { MODULES, type ModuleSpec } from "../modules/registry.js"
 import type { PlatformRegistryView } from "./plans.js"
+import { TranslationWriteMapSchema } from "../translations/schemas.js"
 
 /**
  * Module display-name and description overrides (A3-02 follow-up, PLATFORM-ADMIN-SPEC 6).
@@ -21,17 +22,25 @@ export function isKnownModuleKey(key: string): boolean {
   return MODULE_OVERRIDE_KEYS.includes(key)
 }
 
-const NAME_MAX = 80
-const DESCRIPTION_MAX = 240
+export const MODULE_OVERRIDE_NAME_MAX = 80
+export const MODULE_OVERRIDE_DESCRIPTION_MAX = 240
 
 export const ModuleOverrideSchema = z.object({
   /** Registry module key. */
   module: z.string().min(1),
-  nameEn: z.string().trim().min(1).max(NAME_MAX).nullable(),
-  nameAr: z.string().trim().min(1).max(NAME_MAX).nullable(),
+  nameEn: z.string().trim().min(1).max(MODULE_OVERRIDE_NAME_MAX).nullable(),
+  nameAr: z.string().trim().min(1).max(MODULE_OVERRIDE_NAME_MAX).nullable(),
   /** Null falls back to the registry value, which is empty for descriptions. */
-  descriptionEn: z.string().trim().max(DESCRIPTION_MAX).nullable(),
-  descriptionAr: z.string().trim().max(DESCRIPTION_MAX).nullable(),
+  descriptionEn: z.string().trim().max(MODULE_OVERRIDE_DESCRIPTION_MAX).nullable(),
+  descriptionAr: z.string().trim().max(MODULE_OVERRIDE_DESCRIPTION_MAX).nullable(),
+  /**
+   * Translation maps (#2073 dual-write): non-English locales; `en` in a write map
+   * means the English base. Optional on the wire for older clients; the platform
+   * service always emits the stored map. An absent key inherits the registry value
+   * for that locale — never the English override.
+   */
+  nameTranslations: TranslationWriteMapSchema.optional(),
+  descriptionTranslations: TranslationWriteMapSchema.optional(),
 })
 export type ModuleOverride = z.infer<typeof ModuleOverrideSchema>
 
@@ -101,16 +110,21 @@ export function applyModuleOverrides(
     modules: view.modules.map((m) => {
       const o = byKey.get(m.key)
       if (!o) return m
+      // Per-locale inherit (#2073): map first, then the legacy column, then the
+      // registry value for that locale. An absent Arabic key inherits registry
+      // Arabic — it never falls back to the English override.
+      const nameAr = o.nameTranslations?.ar ?? o.nameAr
+      const descriptionAr = o.descriptionTranslations?.ar ?? o.descriptionAr
       return {
         ...m,
-        name: { en: o.nameEn ?? m.name.en, ar: o.nameAr ?? m.name.ar },
+        name: { en: o.nameEn ?? m.name.en, ar: nameAr ?? m.name.ar },
         description: {
           en: o.descriptionEn ?? m.description.en,
-          ar: o.descriptionAr ?? m.description.ar,
+          ar: descriptionAr ?? m.description.ar,
         },
         overridden: {
-          name: o.nameEn !== null || o.nameAr !== null,
-          description: o.descriptionEn !== null || o.descriptionAr !== null,
+          name: o.nameEn !== null || nameAr !== null,
+          description: o.descriptionEn !== null || descriptionAr !== null,
         },
       }
     }),

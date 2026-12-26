@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { and, eq } from "@avuny/db"
 import {
+  currencies,
+  organizationUsers,
+  organizations,
   platformAuditEvents,
   sessions,
+  timezones,
   userIdentifiers,
   users,
 } from "@avuny/db"
@@ -22,6 +26,7 @@ import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
 import { withFreshTotp } from "../../test-support/totp.js"
+import { membershipSelect } from "./platform-user.service.js"
 
 /** A4-03 tenant user screens over HTTP. */
 
@@ -146,7 +151,35 @@ describe("tenant user screens (A4-03)", () => {
   it("lists, shows detail without secrets, disables, enables and revokes sessions", async () => {
     const { cookie } = await signInSuperAdmin()
     const s = await seedUser()
+    let seededOrgId = ""
     try {
+      // #1060: seed a membership through the actual organizationUsers ->
+      // organizations join, with distinct membership and organization ids.
+      await db
+        .insert(currencies)
+        .values({ code: "EGP", name: "Egyptian pound" })
+        .onConflictDoNothing()
+      await db.insert(timezones).values({ name: "UTC" }).onConflictDoNothing()
+      const [org] = await db
+        .insert(organizations)
+        .values({
+          code: `pu${s.tag.slice(-10)}`,
+          name: `Org ${s.tag}`,
+          defaultCurrency: "EGP",
+          timezone: "UTC",
+        })
+        .returning()
+      seededOrgId = org!.id
+      const [membership] = await db
+        .insert(organizationUsers)
+        .values({
+          orgId: org!.id,
+          userId: s.user.id,
+          type: "owner",
+          username: "owner",
+        })
+        .returning()
+      expect(membership!.id).not.toBe(org!.id)
       const list = await get<PlatformUserList>(
         `/platform-users?search=${s.tag}`,
         cookie
@@ -160,6 +193,22 @@ describe("tenant user screens (A4-03)", () => {
         cookie
       )
       expect(detail.body.data!.activeSessions).toBe(2)
+      // #1060 value-shape through the real join: the organization id/code/name
+      // land in their own fields and the organization id is the seeded org's,
+      // not the membership row's. (The mapped Drizzle path maps by position,
+      // so this alone would pass on the old select too; the generated-SQL
+      // assertion below is the regression test.)
+      expect(detail.body.data!.organizationCount).toBe(1)
+      expect(detail.body.data!.memberships).toEqual([
+        {
+          organizationId: seededOrgId,
+          organizationCode: `pu${s.tag.slice(-10)}`,
+          organizationName: `Org ${s.tag}`,
+          type: "owner",
+          isActive: true,
+          roles: [],
+        },
+      ])
       const raw = JSON.stringify(detail.body)
       expect(raw).not.toContain("secret-hash")
       expect(raw).not.toContain("refreshTokenHash")
@@ -234,6 +283,14 @@ describe("tenant user screens (A4-03)", () => {
         ])
       )
     } finally {
+      if (seededOrgId) {
+        await db
+          .delete(organizationUsers)
+          .where(eq(organizationUsers.orgId, seededOrgId))
+        await db
+          .delete(organizations)
+          .where(eq(organizations.id, seededOrgId))
+      }
       await s.cleanup()
     }
   })
@@ -258,5 +315,24 @@ describe("tenant user screens (A4-03)", () => {
     const forgedRes = await get(`/platform-users?cursor=${forged}`, cookie)
     expect(forgedRes.status, JSON.stringify(forgedRes.body)).toBe(422)
     expect(forgedRes.body.code).toBe(Code.INVALID_CURSOR)
+  })
+
+  it("the generated SQL carries an explicit alias for every joined column", () => {
+    // #1060: built from the service's own membership select object (not a
+    // copy), so removing an alias there fails this. toSQL() renders without
+    // executing.
+    const sqlText = db
+      .select(membershipSelect)
+      .from(organizationUsers)
+      .innerJoin(organizations, eq(organizations.id, organizationUsers.orgId))
+      .toSQL().sql
+    for (const alias of [
+      "organization_user_id",
+      "organization_id",
+      "organization_code",
+      "organization_name",
+    ]) {
+      expect(sqlText).toContain(`as "${alias}"`)
+    }
   })
 })

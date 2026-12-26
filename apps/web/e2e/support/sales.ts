@@ -1,3 +1,7 @@
+// A seed's name is not its specification: check what a helper actually writes before relying on
+// it. The order seeds run in can change what the API accepts - seedTaxedPurchase creates the
+// organization's tax codes, and after that an untaxed sales order line is refused with
+// TAX_CLASS_UNRESOLVED (#1128, run 51834669325), so the sales documents seed before it.
 import type { APIRequestContext } from "@playwright/test"
 import { API_URL } from "./env.ts"
 import { createActiveTestTaxCode, uniqueId, type Account } from "./api.ts"
@@ -33,7 +37,8 @@ type Page<T> = { items?: T[] } | T[]
 
 export interface DraftInvoiceSeed {
   invoiceId: string
-  invoiceNumber: string
+  /** Null: a draft holds no number until it is issued (#2145). Use postDraftInvoice for the number. */
+  invoiceNumber: string | null
   orderId: string
   deliveryId: string
   itemName: string
@@ -157,7 +162,8 @@ export interface ConfirmedOrderSeed {
 export async function seedConfirmedOrder(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  opts: { partyName?: string; requestedDeliveryDate?: string } = {}
 ): Promise<ConfirmedOrderSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { tag, org, itemName } = c
@@ -169,7 +175,9 @@ export async function seedConfirmedOrder(
     {
       roles: ["CUSTOMER"],
       partyType: "ORGANIZATION",
-      displayName: `Customer ${tag}`,
+      // A frame is judged on what it shows, and a hashed party name shows nothing: it has no word
+      // shapes to wrap or clip, so a card that breaks a long name looks the same as one that fits it.
+      displayName: opts.partyName ?? `Customer ${tag}`,
     }
   )
   const today = new Date().toISOString().slice(0, 10)
@@ -181,6 +189,9 @@ export async function seedConfirmedOrder(
     {
       partyId: customer.id,
       orderDate: today,
+      ...(opts.requestedDeliveryDate
+        ? { requestedDeliveryDate: opts.requestedDeliveryDate }
+        : {}),
       warehouseId: c.warehouseId,
       lines: [
         {
@@ -222,9 +233,19 @@ export async function seedDraftInvoice(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  header: { invoiceDate?: string; dueDate?: string } = {}
+  header: {
+    invoiceDate?: string
+    dueDate?: string
+    partyName?: string
+    requestedDeliveryDate?: string
+  } = {}
 ): Promise<DraftInvoiceSeed> {
-  const o = await seedConfirmedOrder(request, account, orgId)
+  const o = await seedConfirmedOrder(request, account, orgId, {
+    ...(header.partyName ? { partyName: header.partyName } : {}),
+    ...(header.requestedDeliveryDate
+      ? { requestedDeliveryDate: header.requestedDeliveryDate }
+      : {}),
+  })
   const { org, itemName } = o
   const order = { id: o.orderId, lines: [{ id: o.orderLineId }] }
   const today = new Date().toISOString().slice(0, 10)
@@ -264,9 +285,35 @@ export async function seedDraftInvoice(
   }
 }
 
+/**
+ * Posts a seeded draft and returns the number it was issued (#2145).
+ *
+ * A draft holds no number, so a caller that expects to see one on screen - a printed document, a
+ * picker of posted invoices, a detail heading - has to post first and take the number from the
+ * posted document rather than from the draft it created.
+ */
+export async function postDraftInvoice(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  invoiceId: string
+): Promise<string> {
+  const posted = await call<{ number: string | null }>(
+    request,
+    account,
+    "POST",
+    `/salesInvoice/organizations/${orgId}/sales-invoices/${invoiceId}/post`,
+    {}
+  )
+  if (!posted.number)
+    throw new Error(`posted invoice ${invoiceId} has no number`)
+  return posted.number
+}
+
 export interface TwoLineInvoiceSeed {
   invoiceId: string
-  invoiceNumber: string
+  /** Null: a draft holds no number until it is issued (#2145). Use postDraftInvoice for the number. */
+  invoiceNumber: string | null
   /** First line: 4 billed at 100.00. Second line: 3 billed at 50.00. Draft subtotal 550.00. */
   firstItem: string
   secondItem: string
@@ -499,8 +546,21 @@ export async function seedTaxedOrder(
 ): Promise<TaxedOrderSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { org, tag } = c
-  const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000)
-  const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD")
+  const vat = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-VAT-${tag}`,
+    1000
+  )
+  const wht = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-WHT-${tag}`,
+    500,
+    "WITHHELD"
+  )
   // #1390: the order path now asks the classifier instead of trusting the code on the line, and an organization
   // with tax codes but no rule has nothing to classify with, so the order is refused with TAX_CLASS_UNRESOLVED.
   // A real organization gets its rules with the tax profile, so the arrange creates the one a profile would: no
@@ -511,11 +571,17 @@ export async function seedTaxedOrder(
     direction: "SALES",
     resultTaxCodeId: vat.id,
   })
-  const customer = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
-    roles: ["CUSTOMER"],
-    partyType: "ORGANIZATION",
-    displayName: `Customer ${tag}`,
-  })
+  const customer = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/party${org}/parties`,
+    {
+      roles: ["CUSTOMER"],
+      partyType: "ORGANIZATION",
+      displayName: `Customer ${tag}`,
+    }
+  )
   const today = new Date().toISOString().slice(0, 10)
   const line = (taxCodeId: string) => ({
     itemId: c.itemId,
@@ -528,16 +594,32 @@ export async function seedTaxedOrder(
     taxRateBps: 0,
     taxCodeId,
   })
-  const order = await call<{ id: string; number: string }>(request, account, "POST", `/salesOrder${org}/sales-orders`, {
-    partyId: customer.id,
-    orderDate: today,
-    warehouseId: c.warehouseId,
-    lines: [line(vat.id), line(wht.id)],
-  })
+  const order = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/salesOrder${org}/sales-orders`,
+    {
+      partyId: customer.id,
+      orderDate: today,
+      warehouseId: c.warehouseId,
+      lines: [line(vat.id), line(wht.id)],
+    }
+  )
   if (opts.confirm) {
-    await call<unknown>(request, account, "POST", `/salesOrder${org}/sales-orders/${order.id}/confirm`)
+    await call<unknown>(
+      request,
+      account,
+      "POST",
+      `/salesOrder${org}/sales-orders/${order.id}/confirm`
+    )
   }
-  return { orderId: order.id, orderNumber: order.number, vatCode: vat.code, whtCode: wht.code }
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    vatCode: vat.code,
+    whtCode: wht.code,
+  }
 }
 
 export interface TaxedPurchaseSeed {
@@ -559,17 +641,39 @@ export async function seedTaxedPurchase(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  opts: { confirm?: boolean; withBill?: boolean } = {}
+  opts: { confirm?: boolean; withBill?: boolean; vendorName?: string } = {}
 ): Promise<TaxedPurchaseSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { org, tag } = c
-  const vat = await createActiveTestTaxCode(request, account, orgId, `TEST-VAT-${tag}`, 1000, "ADDED", "PURCHASES")
-  const wht = await createActiveTestTaxCode(request, account, orgId, `TEST-WHT-${tag}`, 500, "WITHHELD", "PURCHASES")
-  const vendor = await call<IdOnly>(request, account, "POST", `/party${org}/parties`, {
-    roles: ["VENDOR"],
-    partyType: "ORGANIZATION",
-    displayName: `Vendor ${tag}`,
-  })
+  const vat = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-VAT-${tag}`,
+    1000,
+    "ADDED",
+    "PURCHASES"
+  )
+  const wht = await createActiveTestTaxCode(
+    request,
+    account,
+    orgId,
+    `TEST-WHT-${tag}`,
+    500,
+    "WITHHELD",
+    "PURCHASES"
+  )
+  const vendor = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/party${org}/parties`,
+    {
+      roles: ["VENDOR"],
+      partyType: "ORGANIZATION",
+      displayName: opts.vendorName ?? `Vendor ${tag}`,
+    }
+  )
   const today = new Date().toISOString().slice(0, 10)
   const line = (taxCodeId: string) => ({
     itemId: c.itemId,
@@ -582,33 +686,291 @@ export async function seedTaxedPurchase(
     taxRateBps: 0,
     taxCodeId,
   })
-  const order = await call<{ id: string; number: string; lines: IdOnly[] }>(request, account, "POST", `/purchaseOrder${org}/purchase-orders`, {
-    partyId: vendor.id,
-    orderDate: today,
-    warehouseId: c.warehouseId,
-    lines: [line(vat.id), line(wht.id)],
-  })
+  const order = await call<{ id: string; number: string; lines: IdOnly[] }>(
+    request,
+    account,
+    "POST",
+    `/purchaseOrder${org}/purchase-orders`,
+    {
+      partyId: vendor.id,
+      orderDate: today,
+      warehouseId: c.warehouseId,
+      lines: [line(vat.id), line(wht.id)],
+    }
+  )
   let bill = { id: "", number: "" }
   if (opts.confirm || opts.withBill) {
-    await call<unknown>(request, account, "POST", `/purchaseOrder${org}/purchase-orders/${order.id}/confirm`)
+    await call<unknown>(
+      request,
+      account,
+      "POST",
+      `/purchaseOrder${org}/purchase-orders/${order.id}/confirm`
+    )
   }
   if (opts.withBill) {
-    const receipt = await call<IdOnly>(request, account, "POST", `/purchaseReceipt${org}/purchase-orders/${order.id}/receipts`, {
-      receiptDate: today,
-      lines: order.lines.map((l) => ({
-        purchaseOrderLineId: l.id,
-        unitId: c.unitId,
-        locationId: c.locationId,
-        receivedQty: "2",
-        acceptedQty: "2",
-        isDirect: true,
-      })),
-    })
-    await call<unknown>(request, account, "POST", `/purchaseReceipt${org}/purchase-receipts/${receipt.id}/post`)
-    bill = await call<{ id: string; number: string }>(request, account, "POST", `/vendorBill${org}/vendor-bills/from-receipt`, {
-      purchaseReceiptId: receipt.id,
-      invoiceDate: today,
-    })
+    const receipt = await call<IdOnly>(
+      request,
+      account,
+      "POST",
+      `/purchaseReceipt${org}/purchase-orders/${order.id}/receipts`,
+      {
+        receiptDate: today,
+        lines: order.lines.map((l) => ({
+          purchaseOrderLineId: l.id,
+          unitId: c.unitId,
+          locationId: c.locationId,
+          receivedQty: "2",
+          acceptedQty: "2",
+          isDirect: true,
+        })),
+      }
+    )
+    await call<unknown>(
+      request,
+      account,
+      "POST",
+      `/purchaseReceipt${org}/purchase-receipts/${receipt.id}/post`
+    )
+    bill = await call<{ id: string; number: string }>(
+      request,
+      account,
+      "POST",
+      `/vendorBill${org}/vendor-bills/from-receipt`,
+      {
+        purchaseReceiptId: receipt.id,
+        invoiceDate: today,
+      }
+    )
   }
-  return { orderId: order.id, orderNumber: order.number, billId: bill.id, billNumber: bill.number, vatCode: vat.code, whtCode: wht.code }
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    billId: bill.id,
+    billNumber: bill.number,
+    vatCode: vat.code,
+    whtCode: wht.code,
+  }
+}
+
+export interface PostedReturnSeed {
+  returnId: string
+  returnNumber: string
+  deliveryId: string
+  /** The posted invoice the delivery was billed on: the document a credit note is issued against. */
+  invoiceId: string
+  invoiceNumber: string
+}
+
+/**
+ * A posted sales return, its posted invoice, and the invoice still owing - the three things the
+ * sales-returns screen needs to show anything but an empty state (#2170).
+ *
+ * The invoice has to be **posted with money still owed**, because a credit note cannot exceed what
+ * is still due and the invoice picker deliberately does not offer a fully paid one. The return has
+ * to be **posted**, because the credit-note action only exists on a posted return: a draft return
+ * cannot be linked to a note at all (`checkReturnLink` refuses a non-posted return).
+ *
+ * The return line names its allocation because a posted delivery has them, and the service refuses
+ * a line on a delivery with allocations that does not say which batch slice it gives back.
+ */
+export async function seedPostedReturnWithOwedInvoice(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string
+): Promise<PostedReturnSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const returnable = await call<{
+    lines: {
+      salesDeliveryLineId: string
+      allocations: { stockMovementLineId: string; returnableBaseQty: string }[]
+      returnableBaseQty: string
+    }[]
+  }>(
+    request,
+    account,
+    "GET",
+    `/salesReturn${org}/sales-deliveries/${draft.deliveryId}/returnable-lines`
+  )
+  const line = returnable.lines.find((l) => l.returnableBaseQty !== "0")
+  if (!line)
+    throw new Error(
+      `delivery ${draft.deliveryId} has nothing returnable after invoicing`
+    )
+  const allocation = line.allocations.find((a) => a.stockMovementLineId)
+  if (!allocation)
+    throw new Error(
+      `delivery line ${line.salesDeliveryLineId} has no allocation to return against`
+    )
+  const today = new Date().toISOString().slice(0, 10)
+  const created = await call<{ id: string; number: string }>(
+    request,
+    account,
+    "POST",
+    `/salesReturn${org}/sales-returns`,
+    {
+      salesDeliveryId: draft.deliveryId,
+      returnDate: today,
+      lines: [
+        {
+          salesDeliveryLineId: line.salesDeliveryLineId,
+          quantity: "1",
+          stockMovementLineId: allocation.stockMovementLineId,
+          condition: "RESTOCK",
+          reasonCode: "NOT_NEEDED",
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/salesReturn${org}/sales-returns/${created.id}/post`,
+    {}
+  )
+  return {
+    returnId: created.id,
+    returnNumber: created.number,
+    deliveryId: draft.deliveryId,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+  }
+}
+
+export interface PostedCustomerPaymentSeed {
+  paymentId: string
+  invoiceId: string
+  invoiceNumber: string
+  partyId: string
+}
+
+/**
+ * Arrange helper: a posted invoice and a posted customer payment that settles it in full.
+ *
+ * The customer-payments list capture photographed an empty state (#1128), so every change to its
+ * card landed on a frame that proved nothing. A list row needs a posted payment, and a posted
+ * payment needs an invoice to allocate against: both come from the real API here.
+ */
+export async function seedPostedCustomerPayment(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opts: { partyName?: string; requestedDeliveryDate?: string } = {}
+): Promise<PostedCustomerPaymentSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId, opts)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const invoice = await call<{ partyId: string; outstandingAmount: string }>(
+    request,
+    account,
+    "GET",
+    `/salesInvoice${org}/sales-invoices/${draft.invoiceId}`
+  )
+  const payment = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/customerPayment${org}/customer-payments`,
+    {
+      partyId: invoice.partyId,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      method: "cash",
+      allocations: [
+        {
+          salesInvoiceId: draft.invoiceId,
+          amountMinor: invoice.outstandingAmount,
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/customerPayment${org}/customer-payments/${payment.id}/post`,
+    {}
+  )
+  return {
+    paymentId: payment.id,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+    partyId: invoice.partyId,
+  }
+}
+
+export interface PostedCreditNoteSeed {
+  creditNoteId: string
+  invoiceId: string
+  invoiceNumber: string
+  amountMinor: string
+}
+
+/**
+ * Arrange helper: a posted invoice with a posted credit note for half of what it is owed.
+ *
+ * Same gap as the payment seed (#1128): the sales-credit-notes list had no seeded row, so its
+ * capture only ever showed the empty state.
+ */
+export async function seedPostedCreditNote(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opts: {
+    partyName?: string
+    requestedDeliveryDate?: string
+    reason?: string
+  } = {}
+): Promise<PostedCreditNoteSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId, opts)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const invoice = await call<{ outstandingAmount: string }>(
+    request,
+    account,
+    "GET",
+    `/salesInvoice${org}/sales-invoices/${draft.invoiceId}`
+  )
+  const amountMinor = (BigInt(invoice.outstandingAmount) / 2n).toString()
+  const note = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/salesCreditNote${org}/sales-credit-notes`,
+    {
+      salesInvoiceId: draft.invoiceId,
+      creditDate: new Date().toISOString().slice(0, 10),
+      amountMinor,
+      reason: opts.reason ?? "Capture seed credit",
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/salesCreditNote${org}/sales-credit-notes/${note.id}/post`,
+    {}
+  )
+  return {
+    creditNoteId: note.id,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+    amountMinor,
+  }
 }

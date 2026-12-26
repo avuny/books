@@ -14,7 +14,7 @@ import {
   type OrganizationUserDto,
   OrganizationUserErrorCode,
 } from "@avuny/contracts"
-import type { OrganizationInvitation, Tx } from "@avuny/db"
+import type { OrganizationInvitation, OrganizationUser } from "@avuny/db"
 import { logger } from "@avuny/logger"
 import { fail, ok, type Result } from "@avuny/utils"
 import {
@@ -84,6 +84,19 @@ const addDays = (d: Date, days: number) =>
   new Date(d.getTime() + days * 86_400_000)
 
 type AcceptRef = { kind: "id"; id: string } | { kind: "token"; token: string }
+
+/**
+ * A domain failure discovered after a write inside a transaction. Thrown, not
+ * returned, so the transaction rolls back: returning would try to commit, and
+ * after a constraint error PostgreSQL has already aborted the transaction.
+ */
+class TxFailure extends Error {
+  readonly result: Result<never, Code>
+  constructor(result: Result<never, Code>) {
+    super(result.msg)
+    this.result = result
+  }
+}
 
 export const createOrganizationInvitationService = ({
   repo,
@@ -219,75 +232,190 @@ export const createOrganizationInvitationService = ({
       })
     }
 
-    // Check plan limits
+    /*
+     * Seat limit, counted and spent in one locked transaction (#2144).
+     *
+     * The per-org advisory lock serializes accept (and create) for this org, so
+     * the active count read here cannot be raced by a parallel accept adding a
+     * member between the count and the insert. Only ACTIVE members count: the
+     * invitation being accepted is still pending and must not count against
+     * itself (1 active + this invite = 2/2 succeeds), and other pending invites
+     * reserve their seats at create time, not here.
+     */
     const max = await limits.getMax(row.orgId, "managedUsers")
-    if (max !== null) {
-      const active = await organizationUserService.countActive(
-        row.orgId,
-        "managed"
-      )
-      if (active >= max) {
-        return fail({
-          error: Err.ORGANIZATION_INVITATION_LIMIT_REACHED,
-          msg: "The user limit has been reached",
-        })
-      }
-    }
+    let member: OrganizationUser
+    try {
+      member = await repo.transaction(async (tx) => {
+        await organizationUserService.lockOrgMembership(row.orgId, tx)
 
-    // Add or reactivate member through organizationUserService
-    const memberResult = await organizationUserService.addMember({
-      orgId: row.orgId,
-      userId,
-      type: "managed",
-    })
+        // Re-read under the lock: a parallel accept of this same invitation
+        // (or a revoke) may have landed while the checks above ran.
+        const fresh = await repo.findInOrg(row.orgId, row.id, tx)
+        if (!fresh || fresh.status !== "pending") {
+          throw new TxFailure(
+            fail({
+              error:
+                fresh?.status === "expired"
+                  ? Err.ORGANIZATION_INVITATION_EXPIRED
+                  : Err.ORGANIZATION_INVITATION_NOT_PENDING,
+              msg: fresh?.status === "expired" ? MSG.expired : MSG.notPending,
+            })
+          )
+        }
 
-    if (!memberResult.success) {
-      if (
-        memberResult.error ===
-        OrganizationUserErrorCode.ORGANIZATION_USER_USERNAME_TAKEN
-      ) {
-        return fail({
-          error: Err.ORGANIZATION_INVITATION_USERNAME_TAKEN,
-          msg: "The username is already in use in this organization",
-        })
-      }
-      return fail({
-        error: Err.ORGANIZATION_INVITATION_ALREADY_MEMBER,
-        msg: "You are already a member of this organization",
+        const existingNow = await organizationUserService.findMember(
+          row.orgId,
+          userId,
+          tx
+        )
+        if (existingNow?.isActive) {
+          throw new TxFailure(
+            fail({
+              error: Err.ORGANIZATION_INVITATION_ALREADY_MEMBER,
+              msg: "You are already a member of this organization",
+            })
+          )
+        }
+
+        if (max !== null) {
+          const active = await organizationUserService.countActive(
+            row.orgId,
+            "managed",
+            tx
+          )
+          if (active >= max) {
+            throw new TxFailure(
+              fail({
+                error: Err.ORGANIZATION_INVITATION_LIMIT_REACHED,
+                msg: "The user limit has been reached",
+              })
+            )
+          }
+        }
+
+        const memberResult = await organizationUserService.addMember(
+          { orgId: row.orgId, userId, type: "managed" },
+          tx
+        )
+        if (!memberResult.success) {
+          throw new TxFailure(
+            fail({
+              error:
+                memberResult.error ===
+                OrganizationUserErrorCode.ORGANIZATION_USER_USERNAME_TAKEN
+                  ? Err.ORGANIZATION_INVITATION_USERNAME_TAKEN
+                  : Err.ORGANIZATION_INVITATION_ALREADY_MEMBER,
+              msg:
+                memberResult.error ===
+                OrganizationUserErrorCode.ORGANIZATION_USER_USERNAME_TAKEN
+                  ? "The username is already in use in this organization"
+                  : "You are already a member of this organization",
+            })
+          )
+        }
+
+        const accepted = await repo.markAccepted(
+          row.id,
+          {
+            acceptedOrgUserId: memberResult.data.id,
+            inviteeUserId: userId,
+            now,
+          },
+          tx
+        )
+        if (!accepted) {
+          // Roll the member insert back with the invitation state.
+          throw new TxFailure(
+            fail({
+              error: Err.ORGANIZATION_INVITATION_NOT_PENDING,
+              msg: MSG.notPending,
+            })
+          )
+        }
+        await repo.revokeOtherPending(
+          row.orgId,
+          row.id,
+          { inviteeUserId: userId, identifier: row.identifier },
+          now,
+          tx
+        )
+        return memberResult.data
       })
+    } catch (err) {
+      if (err instanceof TxFailure) return err.result
+      throw err
     }
 
-    const member = memberResult.data
 
-    // Assign role if specified on invitation
+    /*
+     * Grant the role the invitation promised (#706).
+     *
+     * The inviter's authority was judged when the invitation was created, and it is honored here: a
+     * later change to the inviter's roles does not invalidate a grant that was legitimate when made,
+     * and the invitee is not punished for it. The one thing that can still stop the grant is the role
+     * itself - if it is gone, or its permission statements are no longer the ones the invitation was
+     * issued against, the membership is accepted without it and the reason is recorded. A null
+     * fingerprint (an invitation created before the column existed) is no verdict at all, so the role
+     * is granted.
+     */
+    let withheld: { roleId: string; reason: string } | null = null
     if (row.roleId) {
-      const inviterMember = await organizationUserService.findMemberById(
+      const currentFingerprint = await roleService.roleStatementsFingerprint(
         row.orgId,
-        row.invitedBy
+        row.roleId
       )
-      await roleService.assignRole({
-        orgId: row.orgId,
-        memberId: member.id,
-        roleId: row.roleId,
-        assignedByUserId: inviterMember?.userId ?? null,
-      })
-    }
+      if (currentFingerprint === null) {
+        withheld = {
+          roleId: row.roleId,
+          reason: "the role no longer exists in this organization",
+        }
+      } else if (row.roleFingerprint && currentFingerprint !== row.roleFingerprint) {
+        withheld = {
+          roleId: row.roleId,
+          reason: "the role's permissions changed after the invitation was created",
+        }
+      }
 
-    // Mark invitation accepted and revoke other pending
-    await repo.transaction(async (tx) => {
-      await repo.markAccepted(
-        row.id,
-        { acceptedOrgUserId: member.id, inviteeUserId: userId, now },
-        tx
-      )
-      await repo.revokeOtherPending(
-        row.orgId,
-        row.id,
-        { inviteeUserId: userId, identifier: row.identifier },
-        now,
-        tx
-      )
-    })
+      if (!withheld) {
+        const inviterMember = await organizationUserService.findMemberById(
+          row.orgId,
+          row.invitedBy
+        )
+        // The service guards the write itself (#2136): the member must be an active managed member
+        // of this organization and the role must be visible here. A refusal is treated like the
+        // fingerprint mismatch above - the membership is accepted without the role, and the reason
+        // is recorded - rather than failing an acceptance the invitee has already earned.
+        const assigned = await roleService.assignRole({
+          orgId: row.orgId,
+          memberId: member.id,
+          roleId: row.roleId,
+          assignedByUserId: inviterMember?.userId ?? null,
+        })
+        if (!assigned.success) {
+          withheld = { roleId: row.roleId, reason: `the grant was refused (${assigned.error})` }
+          logger.warn(
+            {
+              orgId: row.orgId,
+              invitationId: row.id,
+              roleId: withheld.roleId,
+              error: assigned.error,
+              reason: withheld.reason,
+            },
+            "invitation accepted without its role: the grant was refused"
+          )
+        }
+      } else {
+        logger.warn(
+          {
+            orgId: row.orgId,
+            invitationId: row.id,
+            roleId: withheld.roleId,
+            reason: withheld.reason,
+          },
+          "invitation accepted without its role: the role no longer matches what was granted"
+        )
+      }
+    }
 
     await activityLog.log({
       action: ORG_INVITATION_AUDIT_EVENTS.ACCEPTED,
@@ -295,6 +423,11 @@ export const createOrganizationInvitationService = ({
       orgId: member.orgId,
       resource: "organization_invitation",
       resourceId: row.id,
+      // A withheld role is part of what "accepted" means here, so it rides on the acceptance entry
+      // rather than inventing an event type: a reviewer sees which case happened without reading code.
+      ...(withheld
+        ? { metadata: { roleWithheld: withheld.roleId, roleWithheldReason: withheld.reason } }
+        : {}),
     })
     await activityLog.log({
       action: ORG_USER_AUDIT_EVENTS.JOINED,
@@ -337,6 +470,31 @@ export const createOrganizationInvitationService = ({
         })
       }
 
+      /*
+       * The role-grant policy, judged here rather than at acceptance (#706).
+       *
+       * An invitation is a promise to grant a role, so the inviter must be able to make that grant at
+       * the moment they make it - the same question the roles route asks through setMemberRoles. Once
+       * the invitation exists it was either validly issued or it was not, and a later change to the
+       * inviter's own roles does not retroactively invalidate it. This is also the last moment the
+       * refusal is useful: it happens before any mail goes out.
+       */
+      const grant = await roleService.canGrantRoles(orgId, actorId, [input.roleId])
+      if (!grant.success) {
+        return fail({
+          error: Err.ORGANIZATION_INVITATION_FORBIDDEN,
+          msg: "You can only invite with a role whose permissions you already have",
+        })
+      }
+
+      /*
+       * The snapshot (#706): what this role's permissions are right now. Stored on the invitation and
+       * never rewritten, so acceptance can tell whether the role still means what it meant here. A
+       * null fingerprint (role vanished between the check and the read) stores null, which acceptance
+       * reads as "no verdict available".
+       */
+      const roleFingerprint = await roleService.roleStatementsFingerprint(orgId, input.roleId)
+
       // Check inviter membership
       const inviter = await organizationUserService.findMember(orgId, actorId)
       if (!inviter || !inviter.isActive) return forbidden()
@@ -364,65 +522,94 @@ export const createOrganizationInvitationService = ({
       const now = clock()
       const issued = tokens.generate()
 
-      // Check plan limits
+      /*
+       * Seat limit, counted and spent in one locked transaction (#2144).
+       *
+       * The per-org advisory lock (the same `org_members:` lock accept takes)
+       * serializes create/accept for this org, so the active + pending count
+       * read here cannot be raced by a parallel create inserting between the
+       * count and this insert. The plan maximum itself is read before the
+       * transaction to keep the lock hold short; the counts are the race.
+       */
       const max = await limits.getMax(orgId, "managedUsers")
-      if (max !== null) {
-        const active = await organizationUserService.countActive(
-          orgId,
-          "managed"
-        )
-        const pending = await repo.countPending(orgId, now)
-        if (active + pending >= max) {
-          return fail({
-            error: Err.ORGANIZATION_INVITATION_LIMIT_REACHED,
-            msg: "The user limit has been reached",
-          })
-        }
-      }
 
-      const outcome = await repo.transaction(async (tx) => {
-        const org = await repo.findOrganization(orgId, tx)
-        if (!org || org.deletedAt || org.status !== "active") {
-          return {
-            failed: true as const,
-            error: Err.ORGANIZATION_INVITATION_ORGANIZATION_UNAVAILABLE,
-            msg: MSG.orgUnavailable,
+      type CreateOutcome =
+        | { failed: true; error: Code; msg: string }
+        | {
+            failed: false
+            row: OrganizationInvitation
+            org: { id: string; code: string; name: string }
           }
-        }
+      let outcome: CreateOutcome
+      try {
+        outcome = await repo.transaction(async (tx) => {
+          await organizationUserService.lockOrgMembership(orgId, tx)
 
-        await repo.expireStaleForTarget(
-          orgId,
-          { identifier, inviteeUserId },
-          now,
-          tx
-        )
+          const org = await repo.findOrganization(orgId, tx)
+          if (!org || org.deletedAt || org.status !== "active") {
+            return {
+              failed: true as const,
+              error: Err.ORGANIZATION_INVITATION_ORGANIZATION_UNAVAILABLE,
+              msg: MSG.orgUnavailable,
+            }
+          }
 
-        const res = await repo.insert(
-          {
+          await repo.expireStaleForTarget(
             orgId,
-            identifier,
-            roleId: input.roleId,
-            inviteeUserId,
-            tokenHash: issued.hash,
-            status: "pending",
-            invitedBy: inviter.id,
-            expiresAt: addDays(now, INVITATION_TTL_DAYS),
-            lastSentAt: now,
-            sendCount: 1,
-          },
-          tx
-        )
+            { identifier, inviteeUserId },
+            now,
+            tx
+          )
 
-        if (!res.ok) {
-          return {
-            failed: true as const,
-            error: Err.ORGANIZATION_INVITATION_ALREADY_PENDING,
-            msg: "There is already a pending invitation for this person",
+          if (max !== null) {
+            const active = await organizationUserService.countActive(
+              orgId,
+              "managed",
+              tx
+            )
+            const pending = await repo.countPending(orgId, now, tx)
+            if (active + pending >= max) {
+              return {
+                failed: true as const,
+                error: Err.ORGANIZATION_INVITATION_LIMIT_REACHED,
+                msg: "The user limit has been reached",
+              }
+            }
           }
-        }
 
-        return { failed: false as const, row: res.row, org }
-      })
+          const res = await repo.insert(
+            {
+              orgId,
+              identifier,
+              roleId: input.roleId,
+              roleFingerprint,
+              inviteeUserId,
+              tokenHash: issued.hash,
+              status: "pending",
+              invitedBy: inviter.id,
+              expiresAt: addDays(now, INVITATION_TTL_DAYS),
+              lastSentAt: now,
+              sendCount: 1,
+            },
+            tx
+          )
+
+          if (!res.ok) {
+            // Thrown so the aborted transaction rolls back (see TxFailure).
+            throw new TxFailure(
+              fail({
+                error: Err.ORGANIZATION_INVITATION_ALREADY_PENDING,
+                msg: "There is already a pending invitation for this person",
+              })
+            )
+          }
+
+          return { failed: false as const, row: res.row, org }
+        })
+      } catch (err) {
+        if (err instanceof TxFailure) return err.result
+        throw err
+      }
 
       if (outcome.failed) {
         return fail({ error: outcome.error, msg: outcome.msg })

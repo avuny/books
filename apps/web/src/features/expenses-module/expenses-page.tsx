@@ -10,11 +10,7 @@ import { ExpenseClaimList } from "./list/index.js"
 import { MyClaims } from "./my-claims/index.js"
 
 export type ExpensesTab =
-  | "claims"
-  | "myClaims"
-  | "approvals"
-  | "categories"
-  | "balances"
+  "claims" | "myClaims" | "approvals" | "categories" | "balances"
 
 const TABS: readonly ExpensesTab[] = [
   "claims",

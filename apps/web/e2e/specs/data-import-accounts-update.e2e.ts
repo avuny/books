@@ -93,9 +93,12 @@ test.describe("accounts import update mode (real browser, real API, real databas
       // chart no longer fits one page and the codes created here sort after the seeded ones. Look
       // each row up by code instead of paging the whole list.
       const findByCode = async (code: string) => {
-        const res = await request.get(`${url}?search=${encodeURIComponent(code)}`, {
-          headers,
-        })
+        const res = await request.get(
+          `${url}?search=${encodeURIComponent(code)}`,
+          {
+            headers,
+          }
+        )
         expect(res.ok(), await res.text()).toBe(true)
         const body = (await res.json()) as {
           data: AccountRow[] | { items: AccountRow[] }

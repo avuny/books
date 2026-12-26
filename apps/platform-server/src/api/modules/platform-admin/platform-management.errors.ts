@@ -16,6 +16,7 @@ import {
   PlatformAppTypeErrorCode,
   SiteErrorCode as SiteCode,
 } from "@avuny/contracts/platform-admin"
+import { TranslationErrorCode } from "@avuny/contracts/translations"
 
 /** HTTP mapping for admin and role management errors (A1-05). */
 export const platformManagementErrorsHttpMap = {
@@ -105,8 +106,29 @@ export const platformPlanErrorsHttpMap = {
   },
 } as const
 
+/** Translation-map refusals on override and catalog writes (#2073): all 422, nothing written. */
+const translationErrorsHttpMap = {
+  [TranslationErrorCode.TRANSLATION_MAP_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The translation map is not valid",
+  },
+  [TranslationErrorCode.TRANSLATION_LOCALE_UNSUPPORTED]: {
+    statusCode: 422,
+    responseMessage: "That locale is not enabled for this field",
+  },
+  [TranslationErrorCode.TRANSLATION_VALUE_INVALID]: {
+    statusCode: 422,
+    responseMessage: "A translation value is not valid",
+  },
+  [TranslationErrorCode.TRANSLATION_BASE_LOCALE_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The base locale belongs in the base field",
+  },
+} as const
+
 /** HTTP mapping for sidebar override errors (A3-02). */
 export const platformSidebarOverrideErrorsHttpMap = {
+  ...translationErrorsHttpMap,
   [PlatformSidebarOverrideErrorCode.UNKNOWN_KEY]: {
     statusCode: 422,
     responseMessage: "That key is not in the registry",
@@ -119,6 +141,7 @@ export const platformSidebarOverrideErrorsHttpMap = {
 
 /** HTTP mapping for module display override errors (A3-02 follow-up). */
 export const platformModuleOverrideErrorsHttpMap = {
+  ...translationErrorsHttpMap,
   [PlatformModuleOverrideErrorCode.UNKNOWN_MODULE]: {
     statusCode: 422,
     responseMessage: "That key is not a module in the registry",
@@ -382,6 +405,7 @@ export const platformPaymentErrorsHttpMap = {
 
 /** HTTP mapping for the Business Application editor (#733). */
 export const platformBusinessApplicationErrorsHttpMap = {
+  ...translationErrorsHttpMap,
   [PlatformBusinessApplicationErrorCode.APPLICATION_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "Business Application not found",
@@ -412,7 +436,7 @@ export const platformBusinessApplicationErrorsHttpMap = {
   },
   [PlatformBusinessApplicationErrorCode.REVERT_SOURCE_NOT_PUBLISHED]: {
     statusCode: 409,
-    responseMessage: "Only a published version can be reverted to",
+    responseMessage: "Only a published or retired version can be reverted to",
   },
   [PlatformBusinessApplicationErrorCode.DRAFT_EXISTS]: {
     statusCode: 409,
@@ -520,6 +544,7 @@ export const platformBusinessApplicationErrorsHttpMap = {
  * an entry here `handleResult` would answer 500 with a domain code in the body.
  */
 export const platformAppTypeErrorsHttpMap = {
+  ...translationErrorsHttpMap,
   [PlatformAppTypeErrorCode.APP_TYPE_NOT_FOUND]: {
     statusCode: 404,
     responseMessage: "App type not found",

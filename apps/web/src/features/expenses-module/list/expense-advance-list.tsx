@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
-import {
-  Banknote,
-  Check,
-  Eye,
-  HandCoins,
-  Pencil,
-  Send,
-  X,
-} from "lucide-react"
+import { Banknote, Check, Eye, HandCoins, Pencil, Send, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -101,8 +93,9 @@ export function ExpenseAdvanceList({
     pageIndex: 0,
     pageSize: 20,
   })
-  const [advanceToEdit, setAdvanceToEdit] =
-    useState<ExpenseAdvanceDto | null>(null)
+  const [advanceToEdit, setAdvanceToEdit] = useState<ExpenseAdvanceDto | null>(
+    null
+  )
   const [advanceToCancel, setAdvanceToCancel] =
     useState<ExpenseAdvanceDto | null>(null)
   const [advanceToSubmit, setAdvanceToSubmit] =
@@ -111,8 +104,9 @@ export function ExpenseAdvanceList({
     advance: ExpenseAdvanceDto
     decision: "APPROVED" | "REJECTED"
   } | null>(null)
-  const [advanceToGive, setAdvanceToGive] =
-    useState<ExpenseAdvanceDto | null>(null)
+  const [advanceToGive, setAdvanceToGive] = useState<ExpenseAdvanceDto | null>(
+    null
+  )
   const [advanceToSettle, setAdvanceToSettle] =
     useState<ExpenseAdvanceDto | null>(null)
   const [advanceToRecover, setAdvanceToRecover] =
@@ -121,7 +115,7 @@ export function ExpenseAdvanceList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -158,13 +152,13 @@ export function ExpenseAdvanceList({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatMoney = useCallback(
     (amountMinor: string, currency: string) =>
       formatMinorAmount(amountMinor, currency),
-    [],
+    []
   )
 
   const hasActiveFilters = employeeIdFilter === undefined && employeeId !== ""
@@ -181,15 +175,15 @@ export function ExpenseAdvanceList({
       formatApproverName(
         decidedBy,
         getApproverName,
-        t("table.approverNameNotShown"),
+        t("table.approverNameNotShown")
       ),
-    [getApproverName, t],
+    [getApproverName, t]
   )
 
   const describeAdvance = useCallback(
     (advance: ExpenseAdvanceDto) =>
       getEmployeeName(advance.employeeId) ?? advance.employeeId,
-    [getEmployeeName],
+    [getEmployeeName]
   )
 
   /* row actions: view → submit / edit → approve / reject → give / settle / recover → cancel (no delete: D-EXP-1) */
@@ -225,15 +219,13 @@ export function ExpenseAdvanceList({
           id: "approve",
           label: t("actions.approve"),
           icon: <Check className="size-4" aria-hidden />,
-          onSelect: () =>
-            setAdvanceToDecide({ advance, decision: "APPROVED" }),
+          onSelect: () => setAdvanceToDecide({ advance, decision: "APPROVED" }),
         })
         actions.push({
           id: "reject",
           label: t("actions.reject"),
           icon: <X className="size-4" aria-hidden />,
-          onSelect: () =>
-            setAdvanceToDecide({ advance, decision: "REJECTED" }),
+          onSelect: () => setAdvanceToDecide({ advance, decision: "REJECTED" }),
         })
       }
       if (abilities.canUpdateAdvance && allowed.canGive) {
@@ -270,12 +262,7 @@ export function ExpenseAdvanceList({
       }
       return actions
     },
-    [
-      t,
-      onViewAdvance,
-      abilities.canUpdateAdvance,
-      abilities.canApproveAdvance,
-    ],
+    [t, onViewAdvance, abilities.canUpdateAdvance, abilities.canApproveAdvance]
   )
 
   /* columns + table */
@@ -296,12 +283,19 @@ export function ExpenseAdvanceList({
       unknownEmployee: t("table.unknownEmployee"),
       formatApprover,
     }),
-    [t, getAdvanceStatusLabel, formatDate, formatMoney, getEmployeeName, formatApprover],
+    [
+      t,
+      getAdvanceStatusLabel,
+      formatDate,
+      formatMoney,
+      getEmployeeName,
+      formatApprover,
+    ]
   )
 
   const columns = useMemo(
     () => createExpenseAdvanceColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<ExpenseAdvanceDto>({
@@ -484,7 +478,7 @@ export function ExpenseAdvanceList({
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(
               "{name}",
-              describeAdvance(row.original),
+              describeAdvance(row.original)
             )}
             onClick={() => onViewAdvance(row.original.id)}
           />
@@ -585,11 +579,11 @@ export function ExpenseAdvanceList({
           (confirmKind === "cancel"
             ? t("advance.cancel.description").replace(
                 "{name}",
-                confirmAdvance ? describeAdvance(confirmAdvance) : "",
+                confirmAdvance ? describeAdvance(confirmAdvance) : ""
               )
             : t("advance.submit.description").replace(
                 "{name}",
-                confirmAdvance ? describeAdvance(confirmAdvance) : "",
+                confirmAdvance ? describeAdvance(confirmAdvance) : ""
               ))
         }
         confirmLabel={

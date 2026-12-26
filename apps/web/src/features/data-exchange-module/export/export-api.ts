@@ -19,7 +19,9 @@ import type {
 
 export function useExportEntities(orgId: string) {
   const q = useListDataExchangeEntities(orgId)
-  const items = q.data ? unwrap<{ items: DataExchangeEntityDto[] }>(q.data).items : []
+  const items = q.data
+    ? unwrap<{ items: DataExchangeEntityDto[] }>(q.data).items
+    : []
   return { entities: items.filter((e) => e.canExport), isLoading: q.isLoading }
 }
 
@@ -32,7 +34,9 @@ export async function startExportJob(orgId: string, body: ExportSyncBody) {
 }
 
 export async function advanceExportJob(orgId: string, jobId: string) {
-  return unwrap<AdvanceExportResponse>(await advanceExport(orgId, jobId, {} as never))
+  return unwrap<AdvanceExportResponse>(
+    await advanceExport(orgId, jobId, {} as never)
+  )
 }
 
 export async function cancelExportJob(orgId: string, jobId: string) {
@@ -41,14 +45,29 @@ export async function cancelExportJob(orgId: string, jobId: string) {
 
 export async function fetchExportList(
   orgId: string,
-  params: { page: number; pageSize: number; status?: ExportJobDto["status"]; entity?: string; createdFrom?: string; createdTo?: string }
+  params: {
+    page: number
+    pageSize: number
+    status?: ExportJobDto["status"]
+    entity?: string
+    createdFrom?: string
+    createdTo?: string
+  }
 ) {
-  return unwrap<{ items: ExportJobDto[]; page: number; pageSize: number; total: number }>(
-    (await listExports(orgId, params)) as never
-  )
+  return unwrap<{
+    items: ExportJobDto[]
+    page: number
+    pageSize: number
+    total: number
+  }>((await listExports(orgId, params)) as never)
 }
 
 /** The file text of a finished job. The response is kept raw so NDJSON is not parsed as JSON. */
-export async function fetchExportFile(orgId: string, jobId: string): Promise<string> {
-  return (await downloadExport(orgId, jobId, { transformResponse: [(d: unknown) => d] } as never)) as unknown as string
+export async function fetchExportFile(
+  orgId: string,
+  jobId: string
+): Promise<string> {
+  return (await downloadExport(orgId, jobId, {
+    transformResponse: [(d: unknown) => d],
+  } as never)) as unknown as string
 }

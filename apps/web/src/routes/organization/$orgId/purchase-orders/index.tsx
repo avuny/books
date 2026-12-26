@@ -19,21 +19,27 @@ function PurchaseOrdersPage() {
       orgId={orgId}
       createAction={
         <>
-        <Button
-          variant="outline"
-          onClick={() =>
-            navigate({ to: "/organization/$orgId/payment-terms", params: { orgId } })
-          }
-        >
-          {t("paymentTerms.manage")}
-        </Button>
-        <Button
-          onClick={() =>
-            navigate({ to: "/organization/$orgId/purchase-orders/new", params: { orgId } })
-          }
-        >
-          {t("list.newButton")}
-        </Button>
+          <Button
+            variant="outline"
+            onClick={() =>
+              navigate({
+                to: "/organization/$orgId/payment-terms",
+                params: { orgId },
+              })
+            }
+          >
+            {t("paymentTerms.manage")}
+          </Button>
+          <Button
+            onClick={() =>
+              navigate({
+                to: "/organization/$orgId/purchase-orders/new",
+                params: { orgId },
+              })
+            }
+          >
+            {t("list.newButton")}
+          </Button>
         </>
       }
       onViewOrder={(orderId) =>

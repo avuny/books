@@ -21,22 +21,39 @@ const BOOT = { timeout: 30_000 }
 // The screen scopes stock to its default warehouse (warehouseList[0]), not the seed
 // warehouse the fixtures stock. Since #1577 a stocked item reads as zero-stock there and
 // is refused, so pick the seed warehouse (and its stockable bin) before adding.
-async function pickSeedWarehouse(page: Page, seed: { warehouseId: string; locationId: string }) {
+async function pickSeedWarehouse(
+  page: Page,
+  seed: { warehouseId: string; locationId: string }
+) {
   // Select by option value (the ids), not label: the rendered option text is not the seed
   // name the label lookup assumed, and selectOption({ label }) timed out waiting for it.
   // The selects render only when there is more than one warehouse/location; with one, the
   // screen already scopes stock to it, so a missing option is not a failure.
   const warehouseOption = page.locator(`option[value="${seed.warehouseId}"]`)
-  if (await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(() => true, () => false)) {
-    await page.locator("select").filter({ has: warehouseOption }).first().selectOption(seed.warehouseId)
+  if (
+    await warehouseOption.waitFor({ state: "attached", timeout: 30_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
+    await page
+      .locator("select")
+      .filter({ has: warehouseOption })
+      .first()
+      .selectOption(seed.warehouseId)
   }
   const binOption = page.locator(`option[value="${seed.locationId}"]`)
-  if (await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(() => true, () => false)) {
+  if (
+    await binOption.waitFor({ state: "attached", timeout: 3_000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
     const bin = page.locator("select").filter({ has: binOption }).first()
-    if ((await bin.inputValue()) !== seed.locationId) await bin.selectOption(seed.locationId)
+    if ((await bin.inputValue()) !== seed.locationId)
+      await bin.selectOption(seed.locationId)
   }
 }
-
 
 const variants = [
   { name: "en-light-desktop", locale: "en", theme: "light", viewport: desktop },
@@ -84,8 +101,12 @@ for (const v of variants) {
       await expect(cart).toContainText(seed.itemName, BOOT)
       // The resolved price shows as text, never as an editable field.
       await expect(cart.getByTestId("pos-line-price")).toHaveText("100")
-      await expect(cart.getByRole("textbox", { name: t("ui.priceColumn") })).toHaveCount(0)
-      await expect(cart.getByRole("textbox", { name: t("ui.discountColumn") })).toHaveCount(0)
+      await expect(
+        cart.getByRole("textbox", { name: t("ui.priceColumn") })
+      ).toHaveCount(0)
+      await expect(
+        cart.getByRole("textbox", { name: t("ui.discountColumn") })
+      ).toHaveCount(0)
       await testInfo.attach(`price-lockdown-${v.name}`, {
         body: await page.screenshot({ animations: "disabled" }),
         contentType: "image/png",
@@ -98,7 +119,10 @@ test.describe("quick-sale price lockdown, no-price item", () => {
   test.use({ viewport: desktop })
 
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(([l]) => localStorage.setItem("i18nextLng", l!), ["en"])
+    await page.addInitScript(
+      ([l]) => localStorage.setItem("i18nextLng", l!),
+      ["en"]
+    )
   })
 
   test("an item without a selling price explains itself and cannot be charged", async ({
@@ -110,17 +134,23 @@ test.describe("quick-sale price lockdown, no-price item", () => {
     const org = await createOrganization(request, account)
     const seed = await seedCatalog(request, account, org.id)
     const priceless = `Priceless ${seed.tag}`
-    await call<{ id: string }>(request, account, "POST", `/item${seed.org}/items`, {
-      name: priceless,
-      categoryId: seed.categoryId,
-      baseUnitId: seed.unitId,
-      costPrice: "10",
-      // Stock on hand: a tracked item with none is refused at add time since #1577;
-      // this spec is about the missing price, so the item must reach the cart.
-      openingStock: {
-        lines: [{ locationId: seed.locationId, quantity: "10", cost: "10" }],
-      },
-    })
+    await call<{ id: string }>(
+      request,
+      account,
+      "POST",
+      `/item${seed.org}/items`,
+      {
+        name: priceless,
+        categoryId: seed.categoryId,
+        baseUnitId: seed.unitId,
+        costPrice: "10",
+        // Stock on hand: a tracked item with none is refused at add time since #1577;
+        // this spec is about the missing price, so the item must reach the cart.
+        openingStock: {
+          lines: [{ locationId: seed.locationId, quantity: "10", cost: "10" }],
+        },
+      }
+    )
 
     await page.goto(`/organization/${org.id}/pos-sales/new`)
     await pickSeedWarehouse(page, seed)

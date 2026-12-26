@@ -42,13 +42,16 @@ export function GoalDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t(`goal.${mode}.title`)}</DialogTitle>
-          <DialogDescription>
-            {t(`goal.${mode}.description`)}
-          </DialogDescription>
+          <DialogDescription>{t(`goal.${mode}.description`)}</DialogDescription>
         </DialogHeader>
 
         {goalId ? (
-          <UpdateGoal key={goalId} orgId={orgId} goalId={goalId} onSuccess={handleSuccess} />
+          <UpdateGoal
+            key={goalId}
+            orgId={orgId}
+            goalId={goalId}
+            onSuccess={handleSuccess}
+          />
         ) : (
           <CreateGoal orgId={orgId} onSuccess={handleSuccess} />
         )}

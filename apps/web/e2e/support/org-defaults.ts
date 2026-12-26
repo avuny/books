@@ -37,7 +37,7 @@ function assertLocalTestDatabase(): void {
     !hostname.endsWith(".localtest.me")
   ) {
     throw new Error(
-      `Refusing to write the new-organization defaults: TEST_DATABASE_URL points at non-local host "${hostname}".`,
+      `Refusing to write the new-organization defaults: TEST_DATABASE_URL points at non-local host "${hostname}".`
     )
   }
 }
@@ -91,7 +91,9 @@ async function acquireOverrideLock(): Promise<void> {
       return
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
-      const holder = Number(await readFile(OVERRIDE_LOCK, "utf8").catch(() => ""))
+      const holder = Number(
+        await readFile(OVERRIDE_LOCK, "utf8").catch(() => "")
+      )
       if (holderIsAlive(holder)) {
         throw new Error(
           `Another spec is holding the new-organization defaults override (pid ${holder}). ` +
@@ -145,7 +147,7 @@ async function writeDefaults(defaults: Defaults): Promise<void> {
         String(defaults.trialDays ?? 0),
         ...(defaults.defaultAppMode ? [defaults.defaultAppMode] : []),
       ],
-      { cwd: REPO_ROOT, timeout: 120_000 },
+      { cwd: REPO_ROOT, timeout: 120_000 }
     )
     if (stdout.trim()) console.log(stdout.trim())
     if (stderr.trim()) console.log(stderr.trim())
@@ -157,7 +159,7 @@ async function writeDefaults(defaults: Defaults): Promise<void> {
           error.message
         : String(error)
     throw new Error(
-      `Failed to write the new-organization defaults: ${String(detail).trim()}`,
+      `Failed to write the new-organization defaults: ${String(detail).trim()}`
     )
   }
 }
@@ -176,10 +178,14 @@ export async function setNewOrgDefaults(defaults: Defaults): Promise<void> {
  * cross-app import would be the only one of its kind. `e2e-defaults.test.ts` on the server side is
  * what pins the value; this comment is what points at it.
  */
-const SUITE_DEFAULTS = {
+export const SUITE_DEFAULTS = {
   defaultPlanCode: "max",
   trialDays: 0,
   defaultAppMode: null,
+  // The shipped default application (#1785). Written explicitly: the accessor resolves an
+  // absent key to this value on read, so omitting it here would make the read-back assertion
+  // (#1859) compare against a shape the row never reads as.
+  defaultApplicationKey: "general-business",
 } as const
 
 /**
@@ -203,11 +209,45 @@ export async function resetNewOrgDefaults(): Promise<void> {
       throw new Error(
         "Refusing to reset the new-organization defaults: this process does not hold the override " +
           "lock, so writing here could overwrite another spec's live override. Call " +
-          "setNewOrgDefaults() first, and guard a teardown with holdsOrgDefaultsOverride().",
+          "setNewOrgDefaults() first, and guard a teardown with holdsOrgDefaultsOverride()."
       )
     assertLocalTestDatabase()
     await writeDefaults(SUITE_DEFAULTS)
   } finally {
     await releaseOverrideLock()
+  }
+}
+
+/**
+ * Read the stored defaults row back through the test-only script's read mode (#1859), which
+ * loads it via the accessor the creation path uses. This is what lets a spec assert a reset
+ * actually restored the suite default: before it, a wrong `SUITE_DEFAULTS` or a reset that
+ * silently no-oped passed every spec while the database sat on a plan nobody intended.
+ */
+export async function readNewOrgDefaults(): Promise<{
+  defaultPlanCode: string
+  trialDays: number
+  defaultAppMode: string | null
+  defaultApplicationKey: string | null
+}> {
+  assertLocalTestDatabase()
+  const { stdout } = await execFileAsync(
+    "pnpm",
+    [
+      "--filter",
+      "@avuny/books-server",
+      "exec",
+      "tsx",
+      "src/api/test-support/set-new-org-defaults.ts",
+      "--read",
+    ],
+    { cwd: REPO_ROOT, timeout: 120_000 }
+  )
+  const line = stdout.trim().split("\n").at(-1) ?? ""
+  return JSON.parse(line) as {
+    defaultPlanCode: string
+    trialDays: number
+    defaultAppMode: string | null
+    defaultApplicationKey: string | null
   }
 }

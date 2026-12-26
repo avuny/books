@@ -6,6 +6,7 @@ import {
   isValidFactor,
   lookupFactor,
   normalizeDecimal,
+  unitQtyFromBase,
   type ConversionUnitRef,
 } from "./unit-conversion.rules.js"
 
@@ -62,6 +63,26 @@ describe("invertFactor", () => {
     expect(invertFactor("12")).toBe("0.083333333333")
     expect(invertFactor("1")).toBe("1")
     expect(invertFactor("3")).toBe("0.333333333333")
+  })
+})
+
+describe("unitQtyFromBase", () => {
+  it("truncates at the document quantity scale, so the quantity never exceeds the base it came from", () => {
+    // 2/3 rounded up would be 0.666667, which multiplies back to 2.000001 and the write path refuses it.
+    expect(unitQtyFromBase("2", "3")).toBe("0.666666")
+    expect(unitQtyFromBase("5", "7")).toBe("0.714285")
+    expect(unitQtyFromBase("2", "12")).toBe("0.166666")
+  })
+  it("returns the whole quantity when the factor divides it evenly (#1379 drift case)", () => {
+    // The float path gave 3 x (1/3).toFixed(6) = 0.999999 here.
+    expect(unitQtyFromBase("3", "3")).toBe("1")
+    expect(unitQtyFromBase("4", "2")).toBe("2")
+    expect(unitQtyFromBase("10", "1")).toBe("10")
+    expect(unitQtyFromBase("1", "1000")).toBe("0.001")
+  })
+  it("keeps the places a reciprocal times a quantity loses", () => {
+    // One division, not a rounded reciprocal multiplied back.
+    expect(unitQtyFromBase("1000000", "3")).toBe("333333.333333")
   })
 })
 

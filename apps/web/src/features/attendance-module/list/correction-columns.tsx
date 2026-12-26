@@ -84,7 +84,7 @@ export function createCorrectionColumns({
       cell: ({ row }) => (
         <CorrectionRecordCell orgId={orgId} recordId={row.original.recordId}>
           {(record) => (
-            <span className="text-muted-foreground text-sm tabular-nums">
+            <span className="text-sm text-muted-foreground tabular-nums">
               {record?.workDate ?? "—"}
             </span>
           )}
@@ -96,7 +96,7 @@ export function createCorrectionColumns({
       header: copy.reason,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm">
+        <span className="text-sm text-muted-foreground">
           {getCorrectionDisplayName(row.original)}
         </span>
       ),
@@ -106,7 +106,7 @@ export function createCorrectionColumns({
       header: copy.requestedBy,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs break-all">
+        <span className="text-xs break-all text-muted-foreground">
           {row.original.requestedBy}
         </span>
       ),
@@ -116,7 +116,7 @@ export function createCorrectionColumns({
       header: copy.decidedBy,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs break-all">
+        <span className="text-xs break-all text-muted-foreground">
           {row.original.decidedBy ?? "—"}
         </span>
       ),

@@ -22,6 +22,7 @@ import {
   useUnitAbilities,
   useUnitList,
 } from "../unit-api"
+import { unitDisplayName } from "../lib/unit-label"
 import type { UnitDto } from "../types"
 import { createUnitColumns, type UnitColumnsCopy } from "./unit-columns"
 import { UnitMobileCard } from "./unit-mobile-card"
@@ -51,11 +52,14 @@ export function UnitList({ orgId, onViewUnit }: UnitListProps) {
     return () => clearTimeout(handle)
   }, [search])
 
-  const { items, total, isLoading, isError, error, refetch } = useUnitList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    search: debouncedSearch || undefined,
-  })
+  const { items, total, isLoading, isError, error, refetch } = useUnitList(
+    orgId,
+    {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      search: debouncedSearch || undefined,
+    }
+  )
 
   const [unitToEdit, setUnitToEdit] = useState<UnitDto | null>(null)
   const [unitToDelete, setUnitToDelete] = useState<UnitDto | null>(null)
@@ -111,6 +115,7 @@ export function UnitList({ orgId, onViewUnit }: UnitListProps) {
   const columnsCopy = useMemo<UnitColumnsCopy>(
     () => ({
       name: t("table.name"),
+      displayName: (unit) => unitDisplayName(unit, i18n.language),
       symbol: t("table.symbol"),
       type: t("table.type"),
       scope: t("table.scope"),
@@ -133,7 +138,7 @@ export function UnitList({ orgId, onViewUnit }: UnitListProps) {
         inactive: t("status.inactive"),
       },
     }),
-    [t, formatDate]
+    [t, formatDate, i18n.language]
   )
 
   const columns = useMemo(
@@ -278,7 +283,9 @@ export function UnitList({ orgId, onViewUnit }: UnitListProps) {
         description={
           deleteError ??
           t("delete.description", {
-            name: unitToDelete?.name,
+            name: unitToDelete
+              ? unitDisplayName(unitToDelete, i18n.language)
+              : undefined,
             symbol: unitToDelete?.symbol,
           })
         }

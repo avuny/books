@@ -96,12 +96,7 @@ export function QueryErrorState({
         <p className="text-xs text-muted-foreground">{detail}</p>
       ) : null}
       {!forbidden && onRetry ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-4"
-          onClick={onRetry}
-        >
+        <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
           <RefreshCw className="size-4" aria-hidden />
           {copy.retry}
         </Button>

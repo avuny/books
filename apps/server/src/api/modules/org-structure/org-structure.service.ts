@@ -5,6 +5,7 @@ import {
   GRADE_AUDIT_EVENTS,
   ORG_CHART_MAX_DEPTH,
   POSITION_AUDIT_EVENTS,
+  ORG_STRUCTURE_NAME_MAX_LENGTH,
   OrgStructureErrorCode,
   BranchOptionCursorSchema,
   DepartmentOptionCursorSchema,
@@ -43,6 +44,12 @@ import {
   type UpdateGradeInput,
   type UpdatePositionInput,
 } from "@avuny/contracts/org-structure"
+import {
+  planTranslationMerge,
+  validateTranslationWrite,
+  TranslationErrorCode,
+} from "@avuny/contracts/translations"
+import { locales } from "@avuny/i18n"
 import {
   RoleErrorCode,
   type ActivityLogAction,
@@ -91,7 +98,86 @@ import type {
   OrgStructureServiceDeps,
 } from "./org-structure.types.js"
 
-type Code = OrgStructureErrorCode | RoleErrorCode
+type Code = OrgStructureErrorCode | RoleErrorCode | TranslationErrorCode
+
+/**
+ * Department name write plan (#1946 pilot dual-write). The English base
+ * stays in `nameEn` and the legacy `nameAr` column stays as its mirror
+ * until the pilot's second PR; the map carries the other locales.
+ *
+ * - A supplied `nameTranslations` map is validated by the shared helper
+ *   (enabled locales from `@avuny/i18n`, the field's 150 limit); `en`
+ *   inside the map means the base.
+ * - The legacy fields and the map must agree when both are sent: a
+ *   conflicting `nameEn`/`nameAr` against `en`/`ar` in the map is
+ *   refused (422) rather than one silently winning.
+ * - Whichever surface carries the Arabic name, both stores get it:
+ *   `nameAr` mirrors the map's `ar`, and a legacy-only `nameAr` write
+ *   lands in the map as its `ar` entry.
+ * - Deleting a locale (removing its key) is not expressible yet: the
+ *   write-map contract carries non-empty strings only, so no delete
+ *   surface is invented here.
+ */
+type DepartmentNameWrite =
+  | {
+      ok: true
+      nameEn?: string
+      nameAr?: string
+      /** Merge patch for the map; empty when no locale changes. */
+      translations: Record<string, string>
+    }
+  | Failure
+
+function planDepartmentNameWrite(input: {
+  nameEn?: string
+  nameAr?: string
+  nameTranslations?: Record<string, string>
+}): DepartmentNameWrite {
+  let base = input.nameEn
+  let translations: Record<string, string> = {}
+
+  if (input.nameTranslations !== undefined) {
+    const validated = validateTranslationWrite(input.nameTranslations, {
+      enabledLocales: locales,
+      maxLength: ORG_STRUCTURE_NAME_MAX_LENGTH,
+    })
+    if (!validated.ok) {
+      const issue = validated.issues[0]
+      return stop(
+        issue?.code ?? TranslationErrorCode.TRANSLATION_MAP_INVALID,
+        issue?.message ?? "The name translations are not valid"
+      )
+    }
+    const plan = planTranslationMerge(validated)
+    if (
+      plan.base !== undefined &&
+      base !== undefined &&
+      plan.base !== base
+    ) {
+      return stop(
+        TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+        "nameEn and nameTranslations.en disagree on the English name"
+      )
+    }
+    base = plan.base ?? base
+    translations = { ...plan.patch }
+  }
+
+  if (
+    input.nameAr !== undefined &&
+    translations.ar !== undefined &&
+    input.nameAr !== translations.ar
+  ) {
+    return stop(
+      TranslationErrorCode.TRANSLATION_VALUE_INVALID,
+      "nameAr and nameTranslations.ar disagree on the Arabic name"
+    )
+  }
+  const nameAr = translations.ar ?? input.nameAr
+  if (nameAr !== undefined) translations = { ...translations, ar: nameAr }
+
+  return { ok: true, nameEn: base, nameAr, translations }
+}
 
 type Failure = { ok: false; error: Code; msg: string }
 
@@ -317,12 +403,16 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
       )
     }
 
+    const nameWrite = planDepartmentNameWrite(input)
+    if (!nameWrite.ok) return toFailure(nameWrite)
+
     const row = await repo.insertDepartment(orgId, {
       // Initial status is always ACTIVE, set by the service.
       status: "ACTIVE",
       code: input.code,
-      nameEn: input.nameEn,
-      nameAr: input.nameAr,
+      nameEn: nameWrite.nameEn ?? input.nameEn,
+      nameAr: nameWrite.nameAr ?? input.nameAr,
+      nameTranslations: nameWrite.translations,
       parentId: input.parentId ?? null,
       headEmployeeId: input.headEmployeeId ?? null,
     })
@@ -473,10 +563,15 @@ export function createOrgStructureService(deps: OrgStructureServiceDeps) {
           }
         }
 
+        const nameWrite = planDepartmentNameWrite(input)
+        if (!nameWrite.ok) return nameWrite
+
         const patch: DepartmentPatch = {}
         if (input.code !== undefined) patch.code = input.code
-        if (input.nameEn !== undefined) patch.nameEn = input.nameEn
-        if (input.nameAr !== undefined) patch.nameAr = input.nameAr
+        if (nameWrite.nameEn !== undefined) patch.nameEn = nameWrite.nameEn
+        if (nameWrite.nameAr !== undefined) patch.nameAr = nameWrite.nameAr
+        if (Object.keys(nameWrite.translations).length > 0)
+          patch.nameTranslations = nameWrite.translations
         if (input.parentId !== undefined) patch.parentId = input.parentId
         if (input.headEmployeeId !== undefined)
           patch.headEmployeeId = input.headEmployeeId

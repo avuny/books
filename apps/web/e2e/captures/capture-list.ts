@@ -21,6 +21,13 @@ export type CaptureScreen = {
   ready: string
   /** Shoots this screen on another organization; defaults to the captured one (#1075). */
   orgId?: string
+  /**
+   * The files this screen renders, relative to `apps/web/src` (#1385). A pull request that touches
+   * one of them in a module already mapped here needs this screen in the artifact, or a reason in
+   * `UNPHOTOGRAPHED`: a green check must mean the changed screen was photographed, not that some
+   * other screen was.
+   */
+  covers?: string[]
 }
 
 export const SCREENS: CaptureScreen[] = [
@@ -29,6 +36,17 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}`,
     // The screen's own page heading, not the app shell: `#root > *` resolves as soon as React
     // mounts and would photograph a skeleton (review on #1055).
+    ready: "h1",
+  },
+  // #218 gap 3: the dashboard with data in it. `dashboard` above is the fresh organization a new
+  // customer meets first, which is the right picture for the empty state and proves nothing about
+  // a populated one. PROGRESS.md recorded populated coverage for English/light desktop and
+  // Arabic/dark phone (#394) and posted sales/purchase/aging cards in English/light desktop (#396)
+  // - representative, not the full grid. This entry shoots the populated dashboard at every
+  // combination, which is what closes that gap rather than widening it by one more pair.
+  {
+    slug: "dashboard-populated",
+    path: ({ orgId }) => `/organization/${orgId}`,
     ready: "h1",
   },
 
@@ -48,6 +66,22 @@ export const SCREENS: CaptureScreen[] = [
     path: ({ orgId }) => `/organization/${orgId}/workspace`,
     ready: "h1",
   },
+  // #1866: a path under the organization that no route declares belongs to no app mode, and the
+  // catch-all route says so inside the shell instead of dropping to a bare router not-found. The
+  // capture path is a real undeclared segment: the route pattern it exercises is
+  // `/organization/$orgId/$`, but a literal `$` cannot be navigated to - the browser
+  // percent-encodes it to `%24`, so the landed URL never equals the declared path and the
+  // rendered-screen check fails the shot. The splat pattern itself is accounted for in
+  // `NOT_CAPTURED` in ui.capture.ts, because the capture-coverage guard matches capture paths
+  // against route patterns exactly and no concrete path equals the splat. Shot in every
+  // combination, so the belongs-to-nothing state is on record in en and ar at desktop and
+  // phone widths, beside the outside-app-modes shell state the workspace capture above already
+  // photographs.
+  {
+    slug: "route-no-mode",
+    path: ({ orgId }) => `/organization/${orgId}/not-a-mode`,
+    ready: "h1",
+  },
   // The sales invoices list is where a user picks between creating an invoice and ringing up a
   // quick sale, so a change to which header action does what has to be visible here (#952).
   {
@@ -61,6 +95,17 @@ export const SCREENS: CaptureScreen[] = [
     slug: "sales-credit-notes",
     path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
     ready: "h1",
+  },
+  // #2170: the sales-returns list had no captured path at all, so every change to it landed on a
+  // written exemption instead of a picture. This entry photographs the routed screen itself - its
+  // headings, its table and its empty state, in every combination - which is the half a route
+  // capture can carry. The row action and the dialog it opens are the other half, and they need a
+  // posted return to exist at all: `salesReturnCreditNote` below seeds one and captures them.
+  {
+    slug: "sales-returns",
+    path: ({ orgId }) => `/organization/${orgId}/sales-returns`,
+    ready: "h1",
+    covers: ["features/sales-return-module/list/sales-return-list.tsx"],
   },
   {
     slug: "customer-payments",
@@ -87,6 +132,15 @@ export const SCREENS: CaptureScreen[] = [
   {
     slug: "application",
     path: ({ orgId }) => `/organization/${orgId}/settings/application`,
+    ready: "h1",
+  },
+  // #1546: the billing screen offers a payable currency distinct from the organization's own.
+  // Shot in the settings group after `seedBillingCapture` writes a priced currency a provider
+  // accepts, because the reference seed carries no plan prices or providers and the selector
+  // and pay buttons this change is about would not render at all.
+  {
+    slug: "billing",
+    path: ({ orgId }) => `/organization/${orgId}/settings/billing`,
     ready: "h1",
   },
 
@@ -147,6 +201,45 @@ export const SCREENS: CaptureScreen[] = [
   {
     slug: "sales-orders",
     path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  // #2185: #2178 moved the five sales-document lists onto an organization seeded with one of each
+  // document, so the artifact could show a populated list and nothing else - and a change to an
+  // empty state had no picture at all. These five are the same routes on the organization that is
+  // kept empty on purpose, so each list is photographed in both states rather than one instead of
+  // the other. No `orgId`: the empty organization is the default one (#1075 is the mechanism the
+  // populated five use in the other direction).
+  {
+    slug: "purchase-orders-empty",
+    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-orders-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-invoices-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-credit-notes-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
+    ready: "h1",
+  },
+  {
+    slug: "customer-payments-empty",
+    path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
+    ready: "h1",
+  },
+  // #1936: the customer statement screen. The API has served this report since it was written and no
+  // screen rendered it, so the screen is the new surface here; the document behind its Statement action
+  // gets its own capture once the screen is reviewed.
+  {
+    slug: "customer-statement",
+    path: ({ orgId }) => `/organization/${orgId}/ar-reports/customer-statement`,
     ready: "h1",
   },
   {
@@ -236,6 +329,11 @@ export const MOBILE_COMBOS = ALL_COMBOS.filter(
 export const ONE_COMBO: Combo[] = [
   { locale: "en", scheme: "light", viewport: "desktop" },
 ]
+/** English and Arabic at desktop width: the pair a locale-name claim needs. */
+export const EN_AR_COMBOS: Combo[] = [
+  { locale: "en", scheme: "light", viewport: "desktop" },
+  { locale: "ar", scheme: "light", viewport: "desktop" },
+]
 /**
  * #1756: the one combination that can prove a locale fix. Every other Arabic frame runs in an
  * Arabic browser context, so a formatter that falls back to the runtime locale renders Arabic
@@ -245,7 +343,12 @@ export const ONE_COMBO: Combo[] = [
  * combination covers the class; the matrix does not double.
  */
 export const LOCALE_PROBE_COMBOS: Combo[] = [
-  { locale: "ar", scheme: "light", viewport: "desktop", browserLocale: "en-US" },
+  {
+    locale: "ar",
+    scheme: "light",
+    viewport: "desktop",
+    browserLocale: "en-US",
+  },
 ]
 
 /**
@@ -263,9 +366,32 @@ export const LOCALE_PROBE_COMBOS: Combo[] = [
  * already been written against, and the index caught it as "missing 40 of 218". Every screen in
  * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
  */
+/**
+ * The five sales-document lists and the empty-state sibling each one needs (#2185).
+ *
+ * Data rather than a comment because a test reads it: #2178 left every one of these lists
+ * photographed only on the seeded organization, and nothing failed - the artifact was green and
+ * simply had no frame of an empty list. This pairing is what makes the pair the unit, so dropping
+ * an `-empty` entry is a red test rather than a quietly thinner artifact.
+ */
+export const EMPTY_STATE_SIBLINGS = {
+  "purchase-orders": "purchase-orders-empty",
+  "sales-orders": "sales-orders-empty",
+  "sales-invoices": "sales-invoices-empty",
+  "sales-credit-notes": "sales-credit-notes-empty",
+  "customer-payments": "customer-payments-empty",
+} as const
+
 export const GROUP_SCREENS = {
-  shell: ["dashboard", "items", "workspace", "sales-invoices"],
-  settings: ["modules", "features", "application"],
+  shell: [
+    "dashboard",
+    "dashboard-populated",
+    "items",
+    "workspace",
+    "route-no-mode",
+    "sales-invoices",
+  ],
+  settings: ["modules", "features", "application", "billing"],
   masterData: [
     "units",
     "unit-collections",
@@ -276,8 +402,15 @@ export const GROUP_SCREENS = {
   operations: ["stock-movements", "inventory-adjustments"],
   documents: [
     "purchase-orders",
+    "purchase-orders-empty",
     "sales-orders",
+    "sales-orders-empty",
+    "sales-invoices-empty",
+    "sales-credit-notes-empty",
+    "customer-payments-empty",
+    "customer-statement",
     "sales-credit-notes",
+    "sales-returns",
     "customer-payments",
     "boms",
     "boms-new",
@@ -381,7 +514,51 @@ export const EXTRA_CAPTURES = {
   // and `SCREENS` is a list of paths. Seeded sale, then the sale history's Reprint, in every locale,
   // scheme and viewport: the receipt follows the page direction, so Arabic is a different picture
   // rather than a translated one.
-  posReceipt: { screen: "pos-receipt", combos: ALL_COMBOS },
+  posReceipt: {
+    screen: "pos-receipt",
+    combos: ALL_COMBOS,
+    covers: [
+      "features/pos-sale-module/receipt.tsx",
+      "features/pos-sale-module/receipt-dialog.tsx",
+    ],
+  },
+  // #1617: the printable invoice. No routed screen reaches it - it is the document behind the Print
+  // action on an invoice detail - so the capture opens that action and waits for
+  // `#sales-invoice-document`, the element the document prints itself from. Shot in every
+  // combination: the document follows the page direction, so Arabic is a different picture.
+  salesInvoicePrint: { screen: "sales-invoice-print", combos: ALL_COMBOS },
+  // #1936: the printable credit note. The note has no detail screen, so the capture opens the Print
+  // action on its list row and waits for `#sales-credit-note-document`, the element the document
+  // prints itself from. Shot in every combination: it follows the page direction, so Arabic is a
+  // different picture.
+  salesCreditNotePrint: {
+    screen: "sales-credit-note-print",
+    combos: ALL_COMBOS,
+  },
+  // #2170: the list with a posted return on it, before anything is opened. The `sales-returns`
+  // screen above is shot by the documents group, which arranges no sales data, so that frame is
+  // the empty state and cannot show the row or its action. This one is taken inside the seeded
+  // flow, while the dialog is still shut: the row, its status, its total and the credit-note
+  // action on it are all unobstructed. It exists because the dialog frame is not a substitute -
+  // the modal blurs its backdrop, so the action behind it photographs as unreadable shapes.
+  salesReturnRow: { screen: "sales-returns-row", combos: ALL_COMBOS },
+  // #2170: the credit-note dialog the sales-returns list opens. No routed screen reaches it - it is
+  // a dialog behind the row action on a posted return - so the capture seeds a posted return with
+  // its posted, partly-owed invoice, opens that action and waits for the dialog. It is the surface
+  // #2167 added and the reason the list is captured at all: the picture has to show the dialog open
+  // with the return's own invoice in it, not an empty form.
+  salesReturnCreditNote: {
+    screen: "sales-return-credit-note",
+    combos: ALL_COMBOS,
+    covers: [
+      "features/sales-return-module/credit/return-credit-note-dialog.tsx",
+    ],
+  },
+  // #1936: the printable sales order. The detail screen prints it from a dialog, so the capture opens
+  // that action on a seeded confirmed order and waits for `#sales-order-document`, the element the
+  // document prints itself from. Shot in every combination: it follows the page direction, so Arabic
+  // is a different picture.
+  salesOrderPrint: { screen: "sales-order-print", combos: ALL_COMBOS },
   // #1652 (c): the standalone vendor bill dialog. No route reaches it - it is a dialog behind the list's
   // New bill action - and its line table only fills once a POSTED receipt exists for the chosen supplier,
   // which is what `support/purchase.ts` now seeds. Photographed with supplier, order and receipt chosen and
@@ -394,14 +571,35 @@ export const EXTRA_CAPTURES = {
   // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
   // screen offering to resume it. One deliberate picture each, not a matrix.
-  posSaleStep: { screen: "pos-sale-step", combos: ONE_COMBO },
-  posSaleAbandoned: { screen: "pos-sale-abandoned", combos: ONE_COMBO },
-  posSaleHistory: { screen: "pos-sale-history", combos: ONE_COMBO },
+  posSaleStep: {
+    screen: "pos-sale-step",
+    combos: ONE_COMBO,
+    covers: [
+      "features/pos-sale-module/new-sale.tsx",
+      "features/pos-sale-module/omni-field.tsx",
+    ],
+  },
+  posSaleAbandoned: {
+    screen: "pos-sale-abandoned",
+    combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
+  posSaleHistory: {
+    screen: "pos-sale-history",
+    combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
   // #1646: a charge that fails on insufficient stock. The routes answer with the step code in
   // `message`; the cashier must read the written message in their language, never the raw enum.
   // English and Arabic, because the copy itself is the claim.
   posChargeError: {
     screen: "pos-charge-error",
+    // #1888: the panel that draws the refused charge's reason lives in `charge-failure.tsx`, and the
+    // register that mounts it in `new-sale.tsx` - so this is the screen a change to either must reach.
+    covers: [
+      "features/pos-sale-module/charge-failure.tsx",
+      "features/pos-sale-module/new-sale.tsx",
+    ],
     combos: [
       { locale: "en", scheme: "light", viewport: "desktop" },
       { locale: "ar", scheme: "light", viewport: "desktop" },
@@ -412,20 +610,31 @@ export const EXTRA_CAPTURES = {
   posSaleResumeProcessing: {
     screen: "pos-sale-resume-processing",
     combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
   },
   posSaleResumeFinished: {
     screen: "pos-sale-resume-finished",
     combos: ONE_COMBO,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
   },
   // #1677: the register had no way to cancel a sale, though the route and the hook existed. The row has to
   // offer Cancel while the sale is PROCESSING, the press has to ask first, and the sale has to read Cancelled
   // afterwards with nothing left to press - three states, because the control and its result are different claims.
-  posSaleCancelAction: { screen: "pos-sale-cancel-action", combos: ALL_COMBOS },
+  posSaleCancelAction: {
+    screen: "pos-sale-cancel-action",
+    combos: ALL_COMBOS,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
   posSaleCancelConfirm: {
     screen: "pos-sale-cancel-confirm",
     combos: ALL_COMBOS,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
   },
-  posSaleCancelled: { screen: "pos-sale-cancelled", combos: ALL_COMBOS },
+  posSaleCancelled: {
+    screen: "pos-sale-cancelled",
+    combos: ALL_COMBOS,
+    covers: ["features/pos-sale-module/sale-history.tsx"],
+  },
   // #1711: the App Mode switcher crashed the shell when it was opened, and the defect was invisible until someone
   // clicked it. Two frames per combination: the menu open with its label and options, and the shell intact after
   // closing it, so a fix that only moved the failure cannot pass.
@@ -442,6 +651,20 @@ export const EXTRA_CAPTURES = {
   },
   workspaceStaleModeFallback: {
     screen: "workspace-stale-mode-fallback",
+    combos: ALL_COMBOS,
+  },
+  // #624 shell slice 1: the specialised POS layout frame. Entering the
+  // pos-layout mode replaces the sidebar with the minimal register frame
+  // (mode name, destinations, connectivity, exit switcher); the capture
+  // asserts the frame and the absent sidebar before shooting, in every
+  // locale/scheme/viewport because the frame is the whole shell.
+  posFrame: { screen: "pos-frame", combos: ALL_COMBOS },
+  // #1917: the post-creation landing in the server-selected default mode.
+  // Driven through `?landing=default` per combination and asserted (explicit
+  // `?mode=` entry, switcher naming the default, not outside app modes)
+  // before shooting, in en and ar.
+  workspaceDefaultLanding: {
+    screen: "workspace-default-landing",
     combos: ALL_COMBOS,
   },
   // #1425 (#1477): the draft leave-request and expense-claim details,
@@ -533,6 +756,13 @@ export const EXTRA_CAPTURES = {
     screen: "sales-invoice-detail-paid",
     combos: ALL_COMBOS,
   },
+  // #1936: the receipt a posted payment produces, opened from the invoice it settled. The surface is
+  // the document itself, so the frame has to show the payment block and the settled line, not just a
+  // dialog that happens to be open.
+  salesInvoiceReceipt: {
+    screen: "sales-invoice-receipt",
+    combos: ALL_COMBOS,
+  },
   // #1616: a posted invoice with a posted credit note against it - the
   // detail must show the credited amount so total/paid/credited/
   // outstanding reconcile on the screen.
@@ -575,6 +805,23 @@ export const EXTRA_CAPTURES = {
     screen: "tax-rate-signoff-rule",
     combos: ALL_COMBOS,
   },
+  // #2075: tax class/group/code names reading through name_translations, en and ar.
+  // The three tabs are the claim; one frame each per locale.
+  taxNameTranslationsCodes: {
+    screen: "tax-name-translations-codes",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-codes-tab.tsx"],
+  },
+  taxNameTranslationsGroups: {
+    screen: "tax-name-translations-groups",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-groups-tab.tsx"],
+  },
+  taxNameTranslationsClasses: {
+    screen: "tax-name-translations-classes",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-classes-tab.tsx"],
+  },
   // #1804: the organization and the app mode moved into the head of the sidebar. The expanded
   // desktop shell is the ordinary dashboard capture; these are the two states it cannot show, and
   // the pair has to stay reachable in both - the collapsed rail keeps an org avatar with the mode
@@ -586,6 +833,13 @@ export const EXTRA_CAPTURES = {
   sidebarMobileDrawer: {
     screen: "sidebar-mobile-drawer",
     combos: MOBILE_COMBOS,
+  },
+  // #1920: the organisation combobox open in the expanded sidebar. Closed, the overflow was
+  // the trigger wider than the sidebar; open, the popup also has to stay inside the viewport
+  // at sidebar width, in both languages.
+  sidebarOrgComboboxOpen: {
+    screen: "sidebar-org-combobox-open",
+    combos: DESKTOP_COMBOS,
   },
 } as const
 

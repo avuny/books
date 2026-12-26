@@ -74,12 +74,14 @@ export function JobOpeningList({
     pageSize: 20,
   })
   const [openingToEdit, setOpeningToEdit] = useState<JobOpeningDto | null>(null)
-  const [openingToDelete, setOpeningToDelete] = useState<JobOpeningDto | null>(null)
+  const [openingToDelete, setOpeningToDelete] = useState<JobOpeningDto | null>(
+    null
+  )
   const [actionError, setActionError] = useState<string | null>(null)
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -110,7 +112,7 @@ export function JobOpeningList({
   const describeOpening = useCallback(
     (opening: JobOpeningDto) =>
       getPositionName(opening.positionId) ?? opening.positionId,
-    [getPositionName],
+    [getPositionName]
   )
 
   /* row actions: view → lifecycle → edit → delete */
@@ -126,7 +128,7 @@ export function JobOpeningList({
       ]
       const allowed = allowedOpeningActions(opening.status)
       const lifecycle = async (
-        mutate: (vars: { orgId: string; openingId: string }) => Promise<unknown>,
+        mutate: (vars: { orgId: string; openingId: string }) => Promise<unknown>
       ) => {
         setActionError(null)
         try {
@@ -191,7 +193,7 @@ export function JobOpeningList({
       holdMutation.mutateAsync,
       fillMutation.mutateAsync,
       closeMutation.mutateAsync,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -204,19 +206,18 @@ export function JobOpeningList({
       remaining: t("table.remaining"),
       created: t("table.created"),
       actions: t("table.actions"),
-      actionsFor: (name) =>
-        t("table.actionsFor").replace("{name}", name),
+      actionsFor: (name) => t("table.actionsFor").replace("{name}", name),
       getStatusLabel: getOpeningStatusLabel,
       formatDate,
       getPositionName,
       unknownPosition: t("table.unknownPosition"),
     }),
-    [t, getOpeningStatusLabel, formatDate, getPositionName],
+    [t, getOpeningStatusLabel, formatDate, getPositionName]
   )
 
   const columns = useMemo(
     () => createJobOpeningColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<JobOpeningDto>({
@@ -294,9 +295,7 @@ export function JobOpeningList({
           />
         }
         actions={
-          abilities.canCreateOpening ? (
-            <JobOpeningButton orgId={orgId} />
-          ) : null
+          abilities.canCreateOpening ? <JobOpeningButton orgId={orgId} /> : null
         }
       />
 
@@ -380,7 +379,7 @@ export function JobOpeningList({
           openingToDelete
             ? t("jobOpening.delete.description").replace(
                 "{name}",
-                describeOpening(openingToDelete),
+                describeOpening(openingToDelete)
               )
             : ""
         }

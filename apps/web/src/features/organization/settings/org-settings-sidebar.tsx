@@ -9,10 +9,7 @@ import {
   ToggleRightIcon,
 } from "lucide-react"
 
-import {
-  AppSidebar,
-  SidebarBrand,
-} from "@workspace/ui/blocks/app-sidebar"
+import { AppSidebar, SidebarBrand } from "@workspace/ui/blocks/app-sidebar"
 import type {
   Direction,
   NavLinkComponent,

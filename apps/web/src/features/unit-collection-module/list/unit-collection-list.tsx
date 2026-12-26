@@ -56,11 +56,12 @@ export function UnitCollectionList({
     []
   )
 
-  const { collections, total, isLoading, isError, error, refetch } = useUnitCollectionList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    search,
-  })
+  const { collections, total, isLoading, isError, error, refetch } =
+    useUnitCollectionList(orgId, {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      search,
+    })
   const abilities = useUnitAbilities(orgId)
   const deleteMutation = useDeleteUnitCollectionMutation(orgId)
 

@@ -85,6 +85,12 @@ export interface AssembleWorkspaceInput {
   moduleStates: Partial<Record<ProductModuleKey, ModuleState>>
   /** Feature state from the same snapshot, which requiredFeatures are checked against. */
   featureStates?: Record<string, FeatureState>
+  /**
+   * The organization's access state from the same snapshot (`full` or `restricted`). While it is
+   * `restricted`, #1973 keeps a module that was live in `winding_down` so its data stays readable,
+   * and a readable module must stay reachable (#1986).
+   */
+  accessState?: string
   /** Readiness is per platform: a destination not ready on mobile must not resolve there. */
   platform?: "web" | "mobile"
   lang: "en" | "ar"
@@ -121,6 +127,30 @@ const moduleEntitled = (
   modules: readonly ProductModuleKey[],
   states: Partial<Record<ProductModuleKey, ModuleState>>
 ) => modules.every((key) => states[key] === "enabled")
+
+/**
+ * Whether a destination's modules let the member open it (#1986, with #1973).
+ *
+ * `enabled` is the ordinary case. A `winding_down` module is one that was live and is still
+ * readable: #1973 keeps it that way while an organization is `restricted`, and `windDownDone`
+ * ends the wind-down. Readable has to mean reachable, because the alternative is worse than a
+ * signpost - a module that is neither `enabled` nor `locked` gets no signpost from `lockedState`,
+ * so `destinationVisible` drops its destinations, the mode is left with no sections, and
+ * `resolveModeWorkspace` drops the mode. That is how a lapsed organization lost the Sales mode
+ * while `/customers` still rendered by URL, and with it the sidebar's only way to the list.
+ *
+ * Only during a restriction: outside one, a module the customer switched off keeps its existing
+ * behaviour and does not reappear in navigation.
+ */
+const moduleOpens = (
+  modules: readonly ProductModuleKey[],
+  states: Partial<Record<ProductModuleKey, ModuleState>>,
+  restricted: boolean
+) =>
+  modules.every(
+    (key) =>
+      states[key] === "enabled" || (restricted && states[key] === "winding_down")
+  )
 
 const featuresEntitled = (
   features: readonly string[] | undefined,
@@ -216,7 +246,14 @@ export function assembleAssignedApplications(
                   entry !== undefined &&
                   featuresEntitled(entry.requiredFeatures, input.featureStates ?? {})
                 const entitled =
-                  catalogReady && featuresOk && moduleEntitled(products, input.moduleStates)
+                  catalogReady &&
+                  featuresOk &&
+                  (moduleEntitled(products, input.moduleStates) ||
+                    moduleOpens(
+                      products,
+                      input.moduleStates,
+                      input.accessState === "restricted"
+                    ))
                 const locked =
                   catalogReady && featuresOk && !entitled
                     ? lockedState(products, input.moduleStates)
@@ -316,23 +353,34 @@ export function assembleAssignedApplications(
 }
 
 /**
- * Global destinations are code-owned core product (overview, settings, ...), not composed by any
- * application version: readiness is per platform and the permission check in the resolver is the
- * only member gate, mirroring the navigation resolver.
+ * Global destinations are code-owned (overview, settings, ...), not composed by any
+ * application version: readiness is per platform, the permission check in the resolver is
+ * the member gate, and entitlement mirrors the navigation resolver (#625 criterion 2).
+ * Most globals are core product and always entitled; a global owned by a product module
+ * (`global.tax` -> `tax`) is entitled only when the snapshot enables that module, so a
+ * tax-off organization is never offered the Tax destination. An unentitled global carries
+ * no locked signpost and the resolver drops it.
  */
 export function assembleGlobalDestinations(input: {
   lang: "en" | "ar"
   platform?: "web" | "mobile"
+  /** Module state from the entitlement snapshot; a missing key is treated as not entitled. */
+  moduleStates: Partial<Record<ProductModuleKey, ModuleState>>
 }) {
   return GLOBAL_DESTINATIONS.filter((global) => global.ready[input.platform ?? "web"]).map(
-    (global) => ({
-      key: global.id,
-      label: input.lang === "ar" ? global.label.ar : global.label.en,
-      icon: global.icon,
-      route: global.route,
-      permissionKeys: [...global.permissionKeys],
-      catalogReady: true,
-      entitled: true,
-    })
+    (global) => {
+      const product = productOfModuleKey.get(global.module)
+      return {
+        key: global.id,
+        label: input.lang === "ar" ? global.label.ar : global.label.en,
+        icon: global.icon,
+        route: global.route,
+        permissionKeys: [...global.permissionKeys],
+        catalogReady: true,
+        entitled:
+          product === "core" ||
+          (product !== undefined && input.moduleStates[product] === "enabled"),
+      }
+    }
   )
 }

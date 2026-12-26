@@ -1195,17 +1195,22 @@ test.describe("hr onboarding (real browser, real API, real database)", () => {
       page.getByText(t("checklistInstance.empty.title")).first()
     ).toBeVisible()
 
-    // Create is attempted as the owner; the server rejects it. The
-    // template field is an async combobox, not a text input: the
-    // template created above is picked by name (leave precedent — the
+    // Create is attempted as the owner; the server rejects it. Both
+    // the template and employee fields are async comboboxes, not text
+    // inputs (#1340): each is picked by name (leave precedent — the
     // popup renders in a Base UI portal on document.body, outside the
-    // dialog, so the option is scoped to the page); the employee field
-    // takes the raw id.
+    // dialog, so the options are scoped to the page).
     await page.getByRole("button", { name: t("actions.create") }).click()
     const dialog = page.getByRole("dialog")
     await dialog.getByLabel(t("fields.template.label")).click()
     await page.getByRole("option", { name: template.nameEn }).first().click()
-    await dialog.getByLabel(t("fields.employee.label")).fill(employee.id)
+    await dialog.getByLabel(t("fields.employee.label")).click()
+    await page
+      .getByRole("option", {
+        name: `${employee.firstNameEn} ${employee.lastNameEn}`,
+      })
+      .first()
+      .click()
     await dialog
       .getByRole("button", { name: t("checklistInstance.create.submitLabel") })
       .click()

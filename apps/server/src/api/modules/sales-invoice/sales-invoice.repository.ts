@@ -14,6 +14,7 @@ import {
   customerPaymentAllocations,
   customerPayments,
   salesCreditNotes,
+  salesInvoiceCounters,
   units,
   type DB,
   type Tx,
@@ -51,6 +52,19 @@ async function creditedByInvoice(exec: DB | Tx, orgId: string, invoiceIds: reado
     .where(and(eq(salesCreditNotes.orgId, orgId), inArray(salesCreditNotes.salesInvoiceId, [...invoiceIds]), eq(salesCreditNotes.status, "POSTED")))
     .groupBy(salesCreditNotes.salesInvoiceId)
   return new Map(rows.map((r) => [r.id, Number(r.credited)]))
+}
+
+/**
+ * #1060: the statement credit select reads `number` from both the credit note and the
+ * joined invoice. Every column carries an explicit output name so the generated SQL has
+ * one unambiguous label per column, per the joined-select rule in AGENTS.md.
+ */
+export const statementCreditSelect = {
+  number: sql<string>`${salesCreditNotes.number}`.as("credit_note_number"),
+  date: salesCreditNotes.creditDate,
+  reference: sql<string | null>`${salesInvoices.number}`.as("invoice_number"),
+  amount: sql<string>`${salesCreditNotes.totalAmount}::text`,
+  currency: salesCreditNotes.currency,
 }
 
 export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRepository {
@@ -160,12 +174,20 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
       return db.transaction(fn)
     },
 
-    async maxNumberSuffix(orgId, tx) {
+    /**
+     * Takes the next number from the organization's counter (#2145). One statement, so two posting
+     * transactions cannot read the same value: the upsert advances the row and returns the new number.
+     */
+    async nextNumber(orgId, tx) {
       const [r] = await ex(tx)
-        .select({ max: sql<string | null>`max(substring(${salesInvoices.number} from 5)::bigint)` })
-        .from(salesInvoices)
-        .where(eq(salesInvoices.orgId, orgId))
-      return Number(r?.max ?? 0)
+        .insert(salesInvoiceCounters)
+        .values({ orgId, lastNumber: 1 })
+        .onConflictDoUpdate({
+          target: salesInvoiceCounters.orgId,
+          set: { lastNumber: sql`${salesInvoiceCounters.lastNumber} + 1` },
+        })
+        .returning({ lastNumber: salesInvoiceCounters.lastNumber })
+      return Number(r?.lastNumber ?? 1)
     },
 
     async insertAggregate(orgId, values, lines, tx) {
@@ -263,7 +285,9 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
       return db
         .select({
           id: salesInvoices.id,
-          number: salesInvoices.number,
+          // POSTED is written in the same statement as the number (#2145) and this query is POSTED-only,
+          // so the coalesce states the invariant for the type rather than inventing a fallback value.
+          number: sql<string>`coalesce(${salesInvoices.number}, '')`,
           partyId: salesInvoices.partyId,
           partyName: parties.displayName,
           currency: salesInvoices.currency,
@@ -287,7 +311,8 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
         .limit(1)
       if (!party) return null
       const invoices = await db
-        .select({ number: salesInvoices.number, date: salesInvoices.invoiceDate, amount: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`, currency: salesInvoices.currency })
+        // POSTED-only, and POSTED carries the number (#2145): the same invariant as postedInvoicesWithPaid.
+        .select({ number: sql<string>`coalesce(${salesInvoices.number}, '')`, date: salesInvoices.invoiceDate, amount: sql<string>`(${salesInvoices.totalAmount} - ${salesInvoices.withheldAmount})::text`, currency: salesInvoices.currency })
         .from(salesInvoices)
         .where(and(eq(salesInvoices.orgId, orgId), eq(salesInvoices.partyId, partyId), eq(salesInvoices.status, "POSTED")))
       const pays = await db
@@ -295,7 +320,7 @@ export function createSalesInvoiceRepository({ db }: { db: DB }): SalesInvoiceRe
         .from(customerPayments)
         .where(and(eq(customerPayments.orgId, orgId), eq(customerPayments.partyId, partyId), eq(customerPayments.status, "POSTED")))
       const credits = await db
-        .select({ number: salesCreditNotes.number, date: salesCreditNotes.creditDate, reference: salesInvoices.number, amount: sql<string>`${salesCreditNotes.totalAmount}::text`, currency: salesCreditNotes.currency })
+        .select(statementCreditSelect)
         .from(salesCreditNotes)
         .leftJoin(salesInvoices, and(eq(salesInvoices.orgId, salesCreditNotes.orgId), eq(salesInvoices.id, salesCreditNotes.salesInvoiceId)))
         .where(and(eq(salesCreditNotes.orgId, orgId), eq(salesCreditNotes.partyId, partyId), eq(salesCreditNotes.status, "POSTED")))

@@ -13,6 +13,7 @@ const raw = {
     id: "u1",
     orgId: null,
     name: "Kilogram",
+    nameAr: "كيلوغرام",
     symbol: "kg",
     type: "weight" as const,
     isActive: true,

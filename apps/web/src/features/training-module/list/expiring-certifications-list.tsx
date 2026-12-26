@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react"
 import type { PaginationState } from "@tanstack/react-table"
 import { Eye } from "lucide-react"
@@ -66,15 +65,11 @@ export function ExpiringCertificationsList({
       pickName(certification.nameEn, certification.nameAr) ??
       certification.courseCode ??
       t("table.unknownCourse"),
-    [pickName, t],
+    [pickName, t]
   )
 
   useEffect(() => {
-    if (
-      !isLoading &&
-      certifications.length === 0 &&
-      pagination.pageIndex > 0
-    ) {
+    if (!isLoading && certifications.length === 0 && pagination.pageIndex > 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPagination((c) => ({ ...c, pageIndex: c.pageIndex - 1 }))
     }
@@ -89,7 +84,7 @@ export function ExpiringCertificationsList({
         onSelect: () => onViewCertification(certification.id),
       },
     ],
-    [t, onViewCertification],
+    [t, onViewCertification]
   )
 
   const columnsCopy: CertificationColumnsCopy = useMemo(
@@ -108,12 +103,12 @@ export function ExpiringCertificationsList({
       formatDate,
       unknownEmployee: t("table.unknownEmployee"),
     }),
-    [t, getValidityLabel, getCertificationName, formatDate],
+    [t, getValidityLabel, getCertificationName, formatDate]
   )
 
   const columns = useMemo(
     () => createCertificationColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<CertificationListItemDto>({
@@ -171,7 +166,6 @@ export function ExpiringCertificationsList({
             </p>
           </div>
         }
-
       />
 
       <DataTablePagination
@@ -194,7 +188,6 @@ export function ExpiringCertificationsList({
             t("pagination.goTo").replace("{page}", String(page)),
         }}
       />
-
     </div>
   )
 }

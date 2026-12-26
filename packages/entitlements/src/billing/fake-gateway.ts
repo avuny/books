@@ -37,6 +37,9 @@ interface FakeBody {
   type: "payment_succeeded" | "payment_failed"
   paymentRef: string
   occurredAt: string
+  /** What the pretend gateway collected. A real one reports this, and settlement now requires it. */
+  amountMinor?: number
+  currency?: string
 }
 
 /**
@@ -74,7 +77,14 @@ export const fakeGatewayFactory: GatewayFactory = ({ secrets }) => {
       }
       const ev: ProviderEvent =
         b.type === "payment_succeeded"
-          ? { type: "payment_succeeded", ...base }
+          ? {
+              type: "payment_succeeded",
+              ...base,
+              ...(b.amountMinor === undefined
+                ? {}
+                : { amountMinor: b.amountMinor }),
+              ...(b.currency === undefined ? {} : { currency: b.currency }),
+            }
           : { type: "payment_failed", ...base }
       return [ev]
     },

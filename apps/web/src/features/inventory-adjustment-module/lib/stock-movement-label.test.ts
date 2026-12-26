@@ -9,12 +9,17 @@ import { formatStockMovementLabel } from "./stock-movement-label"
  * rendered in the reader's locale.
  */
 describe("formatStockMovementLabel (#1198)", () => {
-  const en = (type: string) => (type === "adjustment" ? "Inventory Adjustment" : "Purchase")
+  const en = (type: string) =>
+    type === "adjustment" ? "Inventory Adjustment" : "Purchase"
   const ar = (type: string) => (type === "adjustment" ? "تسوية جردية" : "شراء")
 
   it("names a movement by its source document, type and posted date", () => {
     const label = formatStockMovementLabel(
-      { type: "purchase", postedAt: "2026-11-21T09:30:00.000Z", sourceRef: "GRN-000042" },
+      {
+        type: "purchase",
+        postedAt: "2026-11-21T09:30:00.000Z",
+        sourceRef: "GRN-000042",
+      },
       en
     )
     const parts = label!.split(" \u00b7 ")
@@ -28,7 +33,11 @@ describe("formatStockMovementLabel (#1198)", () => {
 
   it("drops the source document when the movement has none", () => {
     const label = formatStockMovementLabel(
-      { type: "adjustment", postedAt: "2026-11-21T09:30:00.000Z", sourceRef: null },
+      {
+        type: "adjustment",
+        postedAt: "2026-11-21T09:30:00.000Z",
+        sourceRef: null,
+      },
       en
     )
     const parts = label!.split(" \u00b7 ")
@@ -39,7 +48,11 @@ describe("formatStockMovementLabel (#1198)", () => {
 
   it("follows the reader's language", () => {
     const label = formatStockMovementLabel(
-      { type: "adjustment", postedAt: "2026-11-21T09:30:00.000Z", sourceRef: null },
+      {
+        type: "adjustment",
+        postedAt: "2026-11-21T09:30:00.000Z",
+        sourceRef: null,
+      },
       ar
     )
     expect(label!.split(" \u00b7 ")[0]).toBe("تسوية جردية")
@@ -47,7 +60,11 @@ describe("formatStockMovementLabel (#1198)", () => {
 
   it("renders the posted date in the reader's locale (#1262)", () => {
     const label = formatStockMovementLabel(
-      { type: "adjustment", postedAt: "2026-11-21T09:30:00.000Z", sourceRef: null },
+      {
+        type: "adjustment",
+        postedAt: "2026-11-21T09:30:00.000Z",
+        sourceRef: null,
+      },
       ar,
       "ar"
     )

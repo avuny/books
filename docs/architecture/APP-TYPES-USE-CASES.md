@@ -93,8 +93,13 @@ rule that a backfill never overwrites an admin assignment.
 | **What the customer sees** | Open question, see section 4. What is decided: an organisation carries exactly one type, and the applications it may be given are the applications of that type. |
 | **What must not happen** | Changing the type silently drops the organisation's current application and leaves it with no modes; or the old type's modes stay reachable through a bookmark after the change. |
 
-Enforced by: nothing yet. `organizations.app_type_id` is nullable and unpopulated in #1772's slice;
-the transition rules are the open question in section 4.
+Enforced by: nothing yet for the transition itself. `organizations.app_type_id` is nullable:
+creation, the General Business assignment seed and the backfill populate it from the assigned
+application's type (only ever filling a null, never overwriting an admin classification), so a
+null means "not classified yet" - either no admin has classified the organisation, or the
+assigned application itself is unclassified, in which case creation and the seed log
+`organization.default_application_untyped` rather than copying the null silently (#1965).
+The transition rules are the open question in section 4.
 
 ### 2.6 The boundary case: a mode surfacing a module the plan does not grant
 

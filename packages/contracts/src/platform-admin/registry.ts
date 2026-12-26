@@ -57,6 +57,10 @@ export const PLATFORM_MODULES = {
   // organisation's type is `update:platform-app-type` - it administers the
   // type, it does not change the organisation's plan or entitlements.
   "platform-app-type": ["read", "create", "update"],
+  // Tax rates read-only (#1266, slice S1). No write action exists on purpose: the
+  // tenant API owns every tax write and `signoff:tax-code` stays a tenant permission.
+  // A rate row carries no status; the sign-off lives on the code.
+  "platform-tax": ["read"],
 } as const
 
 export type PlatformResource = keyof typeof PLATFORM_MODULES

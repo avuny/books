@@ -57,7 +57,9 @@ describe("ensureLiveSession (#1572)", () => {
   })
 
   it("does nothing when the token is still inside its exp", async () => {
-    tokenStorage.setAccessToken(jwt({ exp: Math.floor(Date.now() / 1000) + 600 }))
+    tokenStorage.setAccessToken(
+      jwt({ exp: Math.floor(Date.now() / 1000) + 600 })
+    )
     await expect(ensureLiveSession()).resolves.toBe(true)
     expect(refreshAccessToken).not.toHaveBeenCalled()
     expect(announceSessionExpired).not.toHaveBeenCalled()

@@ -101,9 +101,26 @@ describe("attendance dates", () => {
 
   it("summarizes a month, skipping open records", () => {
     const summary = summarizeMonth([
-      record({ status: "CLOSED", workedMinutes: 450, overtimeMinutes: 30, lateMinutes: 10 }),
-      record({ id: "r2", status: "CORRECTED", workedMinutes: 400, overtimeMinutes: 0, lateMinutes: 0 }),
-      record({ id: "r3", status: "OPEN", workedMinutes: null, overtimeMinutes: null, lateMinutes: null }),
+      record({
+        status: "CLOSED",
+        workedMinutes: 450,
+        overtimeMinutes: 30,
+        lateMinutes: 10,
+      }),
+      record({
+        id: "r2",
+        status: "CORRECTED",
+        workedMinutes: 400,
+        overtimeMinutes: 0,
+        lateMinutes: 0,
+      }),
+      record({
+        id: "r3",
+        status: "OPEN",
+        workedMinutes: null,
+        overtimeMinutes: null,
+        lateMinutes: null,
+      }),
     ])
     expect(summary).toEqual({
       daysPresent: 2,

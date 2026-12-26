@@ -4,15 +4,17 @@ import { createOpenAPIRouter } from "@avuny/hono"
 import { globalErrorResponses } from "@avuny/utils"
 import { PosSaleErrorCode as Code, PosSaleSchema, RoleErrorCode } from "@avuny/contracts"
 import type { MiddlewareHandler } from "hono"
-import type { PermissionKey } from "@avuny/contracts"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import type { PosSaleService } from "../pos-sale.service.js"
 
 export interface PosSaleRouteDeps {
   service: PosSaleService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 /**
@@ -101,6 +103,10 @@ export const advancePosSaleRoute = ({
         return c.json(body(Code.POS_SALE_STEP_FAILED, out.code, out.sale), 503) as never
       case "INVALID":
         return c.json(body(out.code, out.code), out.code === Code.POS_SALE_NOT_FOUND ? 404 : 422) as never
+      case "FORBIDDEN":
+        // Refused by the grant preflight before the step ran (#1858); the message names the missing
+        // grants in the shape the register already reads (#1888).
+        return c.json(body(out.code, compensatedMessage(out.code, out.detail)), 403) as never
       default:
         return c.json(body(Code.POS_SALE_COMPENSATED, compensatedMessage(out.code, out.detail), out.sale), 422) as never
     }

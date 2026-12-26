@@ -43,10 +43,7 @@ import type {
   ShiftAssignmentDto,
   ShiftDto,
 } from "../types.js"
-import {
-  createShiftColumns,
-  type ShiftColumnsCopy,
-} from "./shift-columns.js"
+import { createShiftColumns, type ShiftColumnsCopy } from "./shift-columns.js"
 import { ShiftMobileCard } from "./shift-mobile-card.js"
 import {
   createShiftAssignmentColumns,
@@ -91,23 +88,21 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
   const resetAssignmentPage = useCallback(
     () => setAssignmentPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
-  const { shifts, total, isLoading, isError, error, refetch } = useShiftListQuery(
-    orgId,
-    {
+  const { shifts, total, isLoading, isError, error, refetch } =
+    useShiftListQuery(orgId, {
       page: pagination.pageIndex + 1,
       pageSize: pagination.pageSize,
       scope,
       search,
-    },
-  )
+    })
   const assignmentsQuery = useShiftAssignmentListQuery(orgId, {
     page: assignmentPagination.pageIndex + 1,
     pageSize: assignmentPagination.pageSize,
@@ -156,7 +151,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   /* row actions: view → edit → delete (destructive, separated) */
@@ -191,7 +186,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
       }
       return actions
     },
-    [t, onViewShift, abilities.canUpdate, abilities.canDelete],
+    [t, onViewShift, abilities.canUpdate, abilities.canDelete]
   )
 
   const getAssignmentActions = useCallback(
@@ -217,7 +212,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
       }
       return actions
     },
-    [t, assignmentAbilities.canUpdate, assignmentAbilities.canDelete],
+    [t, assignmentAbilities.canUpdate, assignmentAbilities.canDelete]
   )
 
   /* columns + tables */
@@ -236,12 +231,16 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
       getStatusLabel,
       formatDate,
     }),
-    [t, getStatusLabel, formatDate],
+    [t, getStatusLabel, formatDate]
   )
 
   const shiftColumns = useMemo(
-    () => createShiftColumns({ copy: shiftColumnsCopy, getActions: getShiftActions }),
-    [shiftColumnsCopy, getShiftActions],
+    () =>
+      createShiftColumns({
+        copy: shiftColumnsCopy,
+        getActions: getShiftActions,
+      }),
+    [shiftColumnsCopy, getShiftActions]
   )
 
   const shiftTable = useDataTable<ShiftDto>({
@@ -270,7 +269,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
       unknownShift: t("shiftAssignment.table.unknownShift"),
       formatDate,
     }),
-    [t, getEmployeeName, getShiftName, formatDate],
+    [t, getEmployeeName, getShiftName, formatDate]
   )
 
   const assignmentColumns = useMemo(
@@ -279,7 +278,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
         copy: assignmentColumnsCopy,
         getActions: getAssignmentActions,
       }),
-    [assignmentColumnsCopy, getAssignmentActions],
+    [assignmentColumnsCopy, getAssignmentActions]
   )
 
   const assignmentTable = useDataTable<ShiftAssignmentDto>({
@@ -304,7 +303,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
       pageOf: (page, pageCount) => t("pagination.pageOf", { page, pageCount }),
       pageLabel: (page) => t("pagination.goTo", { page }),
     }),
-    [t],
+    [t]
   )
 
   /* delete */
@@ -473,8 +472,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
             }}
             title={t("shiftAssignment.delete.title")}
             description={
-              assignmentDeleteError ??
-              t("shiftAssignment.delete.description")
+              assignmentDeleteError ?? t("shiftAssignment.delete.description")
             }
             confirmLabel={t("actions.delete")}
             cancelLabel={t("actions.cancel")}
@@ -514,9 +512,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
                 clearLabel={t("shift.list.search.clear")}
               />
             }
-            actions={
-              abilities.canCreate ? <ShiftButton orgId={orgId} /> : null
-            }
+            actions={abilities.canCreate ? <ShiftButton orgId={orgId} /> : null}
           />
 
           <DataTable
@@ -599,9 +595,7 @@ export function ShiftList({ orgId, onViewShift }: ShiftListProps) {
             description={
               deleteError ??
               t("shift.delete.description", {
-                name: shiftToDelete
-                  ? getShiftDisplayName(shiftToDelete)
-                  : "",
+                name: shiftToDelete ? getShiftDisplayName(shiftToDelete) : "",
               })
             }
             confirmLabel={t("actions.delete")}

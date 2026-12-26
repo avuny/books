@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, isNull, gt, gte, or, lte, sql } from "drizzle-orm"
 import {
+  mergeTranslationPatch,
   taxClasses,
   taxCodes,
   taxGroupMembers,
@@ -60,9 +61,17 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
       }
     },
     async updateCode(orgId, id, patch, tx) {
+      // A supplied map merges in one statement (#2075), so two writers touching
+      // different locales both land; read-modify-write is the review rejection.
+      const { nameTranslations, ...rest } = patch
       const [row] = await ex(tx)
         .update(taxCodes)
-        .set(patch)
+        .set({
+          ...rest,
+          ...(nameTranslations && Object.keys(nameTranslations).length > 0
+            ? { nameTranslations: mergeTranslationPatch(taxCodes.nameTranslations, nameTranslations) }
+            : {}),
+        })
         .where(and(eq(taxCodes.orgId, orgId), eq(taxCodes.id, id)))
         .returning()
       return row ?? null
@@ -353,9 +362,15 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
       return ex(tx).select().from(taxGroups).where(eq(taxGroups.orgId, orgId)).orderBy(asc(taxGroups.code))
     },
     async updateGroup(orgId, id, patch, tx) {
+      const { nameTranslations, ...rest } = patch
       const [row] = await ex(tx)
         .update(taxGroups)
-        .set(patch)
+        .set({
+          ...rest,
+          ...(nameTranslations && Object.keys(nameTranslations).length > 0
+            ? { nameTranslations: mergeTranslationPatch(taxGroups.nameTranslations, nameTranslations) }
+            : {}),
+        })
         .where(and(eq(taxGroups.orgId, orgId), eq(taxGroups.id, id)))
         .returning()
       return row ?? null
@@ -388,9 +403,15 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
       return ex(tx).select().from(taxClasses).where(eq(taxClasses.orgId, orgId)).orderBy(asc(taxClasses.kind), asc(taxClasses.code))
     },
     async updateClass(orgId, id, patch, tx) {
+      const { nameTranslations, ...rest } = patch
       const [row] = await ex(tx)
         .update(taxClasses)
-        .set(patch)
+        .set({
+          ...rest,
+          ...(nameTranslations && Object.keys(nameTranslations).length > 0
+            ? { nameTranslations: mergeTranslationPatch(taxClasses.nameTranslations, nameTranslations) }
+            : {}),
+        })
         .where(and(eq(taxClasses.orgId, orgId), eq(taxClasses.id, id)))
         .returning()
       return row ?? null

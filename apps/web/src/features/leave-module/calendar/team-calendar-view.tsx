@@ -154,7 +154,7 @@ export function TeamCalendarView({
                     </ul>
                   )}
                 </div>
-              ),
+              )
             )}
           </div>
         </div>

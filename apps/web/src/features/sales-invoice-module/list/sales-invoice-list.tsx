@@ -1,3 +1,4 @@
+import { DocumentMobileCard } from "@/components/document-mobile-card"
 import { useCallback, useMemo, useState } from "react"
 import type { ColumnDef, PaginationState } from "@tanstack/react-table"
 import { useTranslation } from "react-i18next"
@@ -15,10 +16,7 @@ import {
 import { formatMinorAmount } from "../../purchase-order-module/lib/format-money"
 import { useSalesInvoices } from "../sales-invoice-api"
 import type { InvoiceScope, SalesInvoiceDto } from "../types"
-import {
-  filterInvoices,
-  invoiceTotalsByCurrency,
-} from "./invoice-list-filter"
+import { filterInvoices, invoiceTotalsByCurrency } from "./invoice-list-filter"
 
 type Props = {
   orgId: string
@@ -52,10 +50,7 @@ export function SalesInvoiceList({
     () => filterInvoices(invoices, scope, search),
     [invoices, scope, search]
   )
-  const footerTotals = useMemo(
-    () => invoiceTotalsByCurrency(rows),
-    [rows]
-  )
+  const footerTotals = useMemo(() => invoiceTotalsByCurrency(rows), [rows])
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
@@ -156,9 +151,7 @@ export function SalesInvoiceList({
       <div className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">{t("ui.title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("ui.description")}
-          </p>
+          <p className="text-sm text-muted-foreground">{t("ui.description")}</p>
         </div>
         {headerAction}
       </div>
@@ -208,6 +201,53 @@ export function SalesInvoiceList({
             variant="banner"
           />
         }
+        renderMobileCard={(row) => (
+          // #2173: eight columns at 390px put `status` and `payment` off the right edge
+          // with no affordance saying so. The card carries every column the table does.
+          <DocumentMobileCard
+            title={row.original.number}
+            subtitle={row.original.customerName ?? ""}
+            badge={
+              <span className="text-xs text-muted-foreground">
+                {t(`labels.status.${row.original.status}`)}
+              </span>
+            }
+            fields={[
+              {
+                label: t("ui.order"),
+                value: row.original.salesOrderNumber ?? "",
+              },
+              { label: t("ui.dueDate"), value: row.original.dueDate },
+              {
+                label: t("ui.total"),
+                value: formatMinorAmount(
+                  row.original.total,
+                  row.original.currency,
+                  i18n.language
+                ),
+                wide: true,
+              },
+              {
+                label: t("ui.outstanding"),
+                value:
+                  row.original.status === "POSTED"
+                    ? formatMinorAmount(
+                        row.original.outstandingAmount,
+                        row.original.currency,
+                        i18n.language
+                      )
+                    : "",
+              },
+              {
+                label: t("ui.payment"),
+                value: row.original.paymentStatus
+                  ? t(`labels.paymentStatus.${row.original.paymentStatus}`)
+                  : "",
+              },
+            ]}
+            onClick={() => onViewInvoice(row.original.id)}
+          />
+        )}
         onRowClick={(row) => onViewInvoice(row.id)}
         emptyState={
           <div className="px-6 py-16 text-center text-sm text-muted-foreground">
@@ -225,11 +265,7 @@ export function SalesInvoiceList({
                   ? "—"
                   : footerTotals
                       .map(({ currency, totalMinor }) =>
-                        formatMinorAmount(
-                          totalMinor,
-                          currency,
-                          i18n.language
-                        )
+                        formatMinorAmount(totalMinor, currency, i18n.language)
                       )
                       .join(" · ")}
               </span>

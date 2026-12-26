@@ -10,7 +10,7 @@ The hard rule: **a user never receives data their role does not allow.** This is
 ## Read in this order
 1. [SPEC.md](./SPEC.md): design direction, widgets, metric definitions, permission model, API, UI, i18n and RTL, themes, acceptance criteria.
 2. [IMPLEMENTATION-PLAN.md](./IMPLEMENTATION-PLAN.md): phases 0 to 5, each self contained.
-3. [TEST-PLAN.md](./TEST-PLAN.md) and [PROGRESS.md](./PROGRESS.md).
+3. [TEST-PLAN.md](./TEST-PLAN.md), [PROGRESS.md](./PROGRESS.md) and [RUNBOOK.md](./RUNBOOK.md) (phase 5 performance measurement and triage).
 
 Also read before coding: `AGENTS.md`, `.agents/rules/*` (especially 20, 30, 50, 60), `docs/FRONTEND.md`, `apps/server/src/api/modules/accounting/SPEC.md` (reports), `docs/modules/vendor-bill-payment/SPEC.md`, `docs/modules/sales-invoice-payment/SPEC.md`.
 

@@ -32,7 +32,7 @@ describe("derivePerformanceAbilities", () => {
         "update:hr-review-cycle",
         "close:hr-review",
         "read_all:hr-review",
-      ]),
+      ])
     )
     expect(abilities.canListGoals).toBe(true)
     expect(abilities.canCreateGoal).toBe(false)
@@ -53,7 +53,7 @@ describe("derivePerformanceAbilities", () => {
 
   it("derives nested-row abilities from the parent keys", () => {
     const abilities = derivePerformanceAbilities(
-      snapshot(["list:hr-review-cycle", "update:hr-review", "list:hr-review"]),
+      snapshot(["list:hr-review-cycle", "update:hr-review", "list:hr-review"])
     )
     expect(abilities.canListReviewTemplates).toBe(true)
     expect(abilities.canCreateReviewTemplate).toBe(false)

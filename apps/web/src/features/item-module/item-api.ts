@@ -28,7 +28,10 @@ export function normalizeItem(
   // `taxClass` is optional here on purpose: the response type is generated from the OpenAPI
   // document, and the page must not fail to compile while that document and the client are a
   // regeneration apart. A response without the field renders as "not set", which is the truth.
-  data: Omit<ItemDto, "description" | "reorderPoint" | "sku" | "barcode" | "taxClass"> & {
+  data: Omit<
+    ItemDto,
+    "description" | "reorderPoint" | "sku" | "barcode" | "taxClass"
+  > & {
     description?: string | null
     reorderPoint?: string | null
     sku?: string | null
@@ -61,13 +64,23 @@ export type ItemListParams = {
   pageSize: number
   status: ItemStatus
   search: string
+  /** #992: only active, tracked items whose on hand is below their own reorder point. */
+  belowReorderPoint?: boolean
   warehouseId?: string
   locationId?: string
 }
 
 export function useItemList(
   orgId: string,
-  { page, pageSize, status, search, warehouseId, locationId }: ItemListParams
+  {
+    page,
+    pageSize,
+    status,
+    search,
+    belowReorderPoint,
+    warehouseId,
+    locationId,
+  }: ItemListParams
 ) {
   const query = useListItems(
     orgId,
@@ -76,6 +89,7 @@ export function useItemList(
       pageSize,
       isActive: statusToIsActive(status),
       search: search || undefined,
+      belowReorderPoint: belowReorderPoint ? "true" : undefined,
       warehouseId: warehouseId || undefined,
       locationId: locationId || undefined,
     },

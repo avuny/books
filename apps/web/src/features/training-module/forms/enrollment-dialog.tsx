@@ -1,4 +1,3 @@
-
 import { useTranslation } from "react-i18next"
 
 import {
@@ -51,9 +50,18 @@ export function EnrollmentDialog({
         </DialogHeader>
 
         {enrollmentId ? (
-          <UpdateEnrollment key={enrollmentId} orgId={orgId} enrollmentId={enrollmentId} onSuccess={handleSuccess} />
+          <UpdateEnrollment
+            key={enrollmentId}
+            orgId={orgId}
+            enrollmentId={enrollmentId}
+            onSuccess={handleSuccess}
+          />
         ) : (
-          <CreateEnrollment orgId={orgId} onSuccess={handleSuccess} initialSessionId={initialSessionId} />
+          <CreateEnrollment
+            orgId={orgId}
+            onSuccess={handleSuccess}
+            initialSessionId={initialSessionId}
+          />
         )}
       </DialogContent>
     </Dialog>

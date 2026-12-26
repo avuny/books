@@ -50,7 +50,7 @@ export function createShiftColumns({
       header: copy.code,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.code}
         </span>
       ),
@@ -60,7 +60,7 @@ export function createShiftColumns({
       header: copy.startTime,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.startTime}
         </span>
       ),
@@ -70,7 +70,7 @@ export function createShiftColumns({
       header: copy.endTime,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.endTime}
         </span>
       ),
@@ -80,7 +80,7 @@ export function createShiftColumns({
       header: copy.breakMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.breakMinutes}
         </span>
       ),
@@ -90,7 +90,7 @@ export function createShiftColumns({
       header: copy.graceMinutes,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.graceMinutes}
         </span>
       ),
@@ -111,7 +111,7 @@ export function createShiftColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

@@ -1,4 +1,3 @@
-
 import type { ColumnDef } from "@tanstack/react-table"
 
 import {
@@ -70,7 +69,7 @@ export function createEnrollmentColumns({
       header: copy.starts,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.sessionStartsAt
             ? copy.formatDateTime(row.original.sessionStartsAt)
             : "—"}
@@ -107,7 +106,7 @@ export function createEnrollmentColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),

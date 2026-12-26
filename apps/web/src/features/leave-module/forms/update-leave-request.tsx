@@ -80,20 +80,21 @@ export function UpdateLeaveRequest({
   const balances = useLeaveBalancesQuery(
     orgId,
     { employeeId: request?.employeeId ?? null },
-    { enabled: Boolean(request) },
+    { enabled: Boolean(request) }
   )
   const balanceForType = useMemo(
     () =>
       params
-        ? (balances.balances.find((b) => b.leaveTypeId === params.leaveTypeId) ??
-          null)
+        ? (balances.balances.find(
+            (b) => b.leaveTypeId === params.leaveTypeId
+          ) ?? null)
         : null,
-    [balances.balances, params],
+    [balances.balances, params]
   )
 
   const formatDays = useCallback(
     (halfUnits: number) => formatLeaveDays(halfUnits, i18n.language),
-    [i18n.language],
+    [i18n.language]
   )
 
   const dayCountDisplay = useMemo(() => {
@@ -106,23 +107,29 @@ export function UpdateLeaveRequest({
       status: "ready" as const,
       text: t("form.dayCount").replace(
         "{days}",
-        formatDays(dayCount.daysHalfUnits),
+        formatDays(dayCount.daysHalfUnits)
       ),
     }
   }, [params, dayCount, t, formatDays])
 
   const balanceDisplay = useMemo(() => {
     if (!params)
-      return { status: "unknown" as const, text: t("form.availableBalanceUnknown") }
+      return {
+        status: "unknown" as const,
+        text: t("form.availableBalanceUnknown"),
+      }
     if (balances.isLoading)
       return { status: "loading" as const, text: t("form.dayCountLoading") }
     if (!balanceForType)
-      return { status: "unknown" as const, text: t("form.availableBalanceUnknown") }
+      return {
+        status: "unknown" as const,
+        text: t("form.availableBalanceUnknown"),
+      }
     return {
       status: "ready" as const,
       text: t("form.availableBalance").replace(
         "{days}",
-        formatDays(balanceForType.balanceHalfUnits),
+        formatDays(balanceForType.balanceHalfUnits)
       ),
     }
   }, [params, balances.isLoading, balanceForType, t, formatDays])

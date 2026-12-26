@@ -2,7 +2,7 @@ import { z } from "@avuny/zod"
 
 import { MODE_IDS } from "../modes/constants.js"
 import { BA_GENERAL_BUSINESS_KEY } from "../platform-admin/business-applications.js"
-import { SYSTEM_PLANS } from "./system-plans.js"
+import { NEW_ORG_PLAN_CODE, SYSTEM_PLANS } from "./system-plans.js"
 
 /**
  * The defaults a new organization starts on (#1088), stored as one `platform_settings` row under
@@ -48,11 +48,16 @@ export type NewOrgDefaults = z.infer<typeof NewOrgDefaultsSchema>
 
 /**
  * Today's behaviour, read from the declarations the rest of the code already uses rather than
- * copied: the plan the catalog flags `isDefaultForNewOrgs` and that plan's trial length. Nothing
- * changes until an admin saves a row, which is what makes the settings safe to land before the
- * creation path that consumes them.
+ * copied: the plan a new organization lands on (`NEW_ORG_PLAN_CODE`, Pro since #1919) and that
+ * plan's own trial length. Nothing changes until an admin saves a row, which is what makes the
+ * settings safe to land before the creation path that consumes them.
+ *
+ * It used to read `isDefaultForNewOrgs` instead. That flag marks the plan a lapsed or over-limit
+ * organization falls back to - Free - so a new tenant started on Free, and with a configured trial
+ * length it started a trial of Free: sales off, no Sales mode, no first sale (#1919). The fallback
+ * plan and the starting plan are different questions and now have different answers.
  */
-const starterPlan = SYSTEM_PLANS.find((p) => p.isDefaultForNewOrgs)
+const starterPlan = SYSTEM_PLANS.find((p) => p.code === NEW_ORG_PLAN_CODE)
 
 export const DEFAULT_NEW_ORG_DEFAULTS: NewOrgDefaults = {
   defaultPlanCode: starterPlan?.code ?? null,

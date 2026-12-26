@@ -5,7 +5,12 @@ import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 
 import { canAddStock, stockLevel, trimDecimal } from "./cart"
-import { lookupSaleOption, searchSaleOptions, type SaleOption, type SaleUnit } from "./pos-sale-api"
+import {
+  lookupSaleOption,
+  searchSaleOptions,
+  type SaleOption,
+  type SaleUnit,
+} from "./pos-sale-api"
 
 type Props = {
   orgId: string
@@ -23,8 +28,12 @@ type Props = {
 
 const DEBOUNCE_MS = 200
 
-type BarcodeDetectorLike = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> }
-type BarcodeDetectorCtor = new (opts?: { formats?: string[] }) => BarcodeDetectorLike
+type BarcodeDetectorLike = {
+  detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]>
+}
+type BarcodeDetectorCtor = new (opts?: {
+  formats?: string[]
+}) => BarcodeDetectorLike
 
 function baseUnitOf(item: SaleOption): SaleUnit {
   return (
@@ -34,6 +43,7 @@ function baseUnitOf(item: SaleOption): SaleUnit {
       symbol: item.baseUnit.symbol,
       factor: "1",
       isBase: true,
+      source: "base",
       sellingPrice: null,
     }
   )
@@ -44,8 +54,16 @@ function baseUnitOf(item: SaleOption): SaleUnit {
  * presses Enter). Enter on an exact barcode or SKU adds the item with no extra tap. An item with several units asks
  * which unit before it is added.
  */
-export function OmniField({ orgId, warehouseId, locationId, locationLabel, disabled, onPick, focusSignal }: Props) {
-  const { t } = useTranslation("pos-sale")
+export function OmniField({
+  orgId,
+  warehouseId,
+  locationId,
+  locationLabel,
+  disabled,
+  onPick,
+  focusSignal,
+}: Props) {
+  const { t } = useTranslation(["pos-sale", "item"])
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState("")
@@ -135,7 +153,12 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
         return
       }
       // No exact code: decide from a fresh search, never from a dropdown that may be stale.
-      const found = await searchSaleOptions(orgId, code, warehouseId, locationId)
+      const found = await searchSaleOptions(
+        orgId,
+        code,
+        warehouseId,
+        locationId
+      )
       if (found.length === 1) {
         choose(found[0]!)
         return
@@ -153,7 +176,8 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
       if (options.length) setActive((i) => (i + 1) % options.length)
     } else if (e.key === "ArrowUp") {
       e.preventDefault()
-      if (options.length) setActive((i) => (i <= 0 ? options.length - 1 : i - 1))
+      if (options.length)
+        setActive((i) => (i <= 0 ? options.length - 1 : i - 1))
     } else if (e.key === "Escape") {
       if (unitFor) setUnitFor(null)
       else reset()
@@ -166,13 +190,18 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
     }
   }
 
-  const canScan = typeof window !== "undefined" && "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia)
+  const canScan =
+    typeof window !== "undefined" &&
+    "BarcodeDetector" in window &&
+    Boolean(navigator.mediaDevices?.getUserMedia)
   const open = !unitFor && (options.length > 0 || notFound)
   const activeId = active >= 0 ? `${listId}-opt-${active}` : undefined
 
   return (
     <div className="relative flex flex-col gap-1.5" data-testid="pos-omni">
-      <label htmlFor={`${listId}-input`} className="text-sm font-medium">{t("ui.omniLabel")}</label>
+      <label htmlFor={`${listId}-input`} className="text-sm font-medium">
+        {t("ui.omniLabel")}
+      </label>
       <div className="flex gap-2">
         <Input
           id={`${listId}-input`}
@@ -192,32 +221,78 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
           onKeyDown={onKeyDown}
         />
         {canScan ? (
-          <Button type="button" variant="outline" onClick={() => setScanning(true)} disabled={disabled}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setScanning(true)}
+            disabled={disabled}
+          >
             {t("ui.scan")}
           </Button>
         ) : null}
       </div>
 
-      {locationLabel ? <p className="text-xs text-muted-foreground">{t("ui.stockAt", { location: locationLabel })}</p> : null}
-      {refused ? <p className="text-sm text-destructive" role="alert" data-testid="pos-omni-refused">{refused}</p> : null}
+      {locationLabel ? (
+        <p className="text-xs text-muted-foreground">
+          {t("ui.stockAt", { location: locationLabel })}
+        </p>
+      ) : null}
+      {refused ? (
+        <p
+          className="text-sm text-destructive"
+          role="alert"
+          data-testid="pos-omni-refused"
+        >
+          {refused}
+        </p>
+      ) : null}
 
       {unitFor ? (
-        <div className="absolute inset-x-0 top-full z-20 mt-1 rounded-md border bg-popover p-2 shadow-md" role="group" aria-label={t("ui.chooseUnit", { name: unitFor.name })}>
-          <div className="px-2 pb-1 text-sm font-medium">{t("ui.chooseUnit", { name: unitFor.name })}</div>
+        <div
+          className="absolute inset-x-0 top-full z-20 mt-1 rounded-md border bg-popover p-2 shadow-md"
+          role="group"
+          aria-label={t("ui.chooseUnit", { name: unitFor.name })}
+        >
+          <div className="px-2 pb-1 text-sm font-medium">
+            {t("ui.chooseUnit", { name: unitFor.name })}
+          </div>
           <div className="flex flex-wrap gap-2 p-1">
             {unitFor.units.map((u, i) => (
-              <Button key={u.unitId} type="button" variant="outline" autoFocus={i === 0} onClick={() => chooseUnit(unitFor, u)}>
+              <Button
+                key={u.unitId}
+                type="button"
+                variant="outline"
+                autoFocus={i === 0}
+                onClick={() => chooseUnit(unitFor, u)}
+              >
                 {u.name}
                 {u.isBase ? "" : ` (x${trimDecimal(u.factor)})`}
+                {u.source === "global"
+                  ? ` · ${t("item:form.unitViaGlobalRule")}`
+                  : ""}
               </Button>
             ))}
-            <Button type="button" variant="ghost" onClick={() => { setUnitFor(null); focus() }}>{t("ui.cancel")}</Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setUnitFor(null)
+                focus()
+              }}
+            >
+              {t("ui.cancel")}
+            </Button>
           </div>
         </div>
       ) : null}
 
       {open ? (
-        <ul id={listId} role="listbox" aria-label={t("ui.omniLabel")} className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-md border bg-popover shadow-md">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={t("ui.omniLabel")}
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-auto rounded-md border bg-popover shadow-md"
+        >
           {options.map((o, i) => {
             const level = stockLevel(o.stockOnHand, o.isInventoryTracked)
             return (
@@ -235,16 +310,27 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{o.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground" dir="ltr">{o.sku ?? o.barcode ?? ""}</span>
+                  <span
+                    className="block truncate text-xs text-muted-foreground"
+                    dir="ltr"
+                  >
+                    {o.sku ?? o.barcode ?? ""}
+                  </span>
                 </span>
                 <span className="shrink-0 text-end">
-                  <span className="block" dir="ltr">{o.sellingPrice ? trimDecimal(o.sellingPrice) : t("ui.noPriceShort")}</span>
+                  <span className="block" dir="ltr">
+                    {o.sellingPrice
+                      ? trimDecimal(o.sellingPrice)
+                      : t("ui.noPriceShort")}
+                  </span>
                   {o.isInventoryTracked && o.stockOnHand !== null ? (
                     <span
                       className={`block text-xs ${level === "out" ? "text-destructive" : level === "low" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}
                       dir="ltr"
                     >
-                      {level === "out" ? t("ui.outOfStock") : t("ui.inStock", { qty: trimDecimal(o.stockOnHand) })}
+                      {level === "out"
+                        ? t("ui.outOfStock")
+                        : t("ui.inStock", { qty: trimDecimal(o.stockOnHand) })}
                     </span>
                   ) : null}
                 </span>
@@ -252,9 +338,19 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
             )
           })}
           {notFound ? (
-            <li role="presentation" className="flex items-center justify-between gap-3 px-3 py-3 text-sm" data-testid="pos-omni-notfound">
+            <li
+              role="presentation"
+              className="flex items-center justify-between gap-3 px-3 py-3 text-sm"
+              data-testid="pos-omni-notfound"
+            >
               <span role="status">{t("ui.itemNotFound")}</span>
-              <Link to="/organization/$orgId/items" params={{ orgId }} className="text-primary underline underline-offset-2">{t("ui.createItem")}</Link>
+              <Link
+                to="/organization/$orgId/items"
+                params={{ orgId }}
+                className="text-primary underline underline-offset-2"
+              >
+                {t("ui.createItem")}
+              </Link>
             </li>
           ) : null}
         </ul>
@@ -262,8 +358,15 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
 
       {scanning ? (
         <ScanOverlay
-          onClose={() => { setScanning(false); focus() }}
-          onCode={(code) => { setScanning(false); onQueryChange(code); void submitCode(code) }}
+          onClose={() => {
+            setScanning(false)
+            focus()
+          }}
+          onCode={(code) => {
+            setScanning(false)
+            onQueryChange(code)
+            void submitCode(code)
+          }}
         />
       ) : null}
     </div>
@@ -271,7 +374,13 @@ export function OmniField({ orgId, warehouseId, locationId, locationLabel, disab
 }
 
 /** Camera scan using the browser BarcodeDetector. Only offered where the browser has it; typing a code always works. */
-function ScanOverlay({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
+function ScanOverlay({
+  onCode,
+  onClose,
+}: {
+  onCode: (code: string) => void
+  onClose: () => void
+}) {
   const { t } = useTranslation("pos-sale")
   const videoRef = useRef<HTMLVideoElement>(null)
   const [manual, setManual] = useState("")
@@ -285,12 +394,26 @@ function ScanOverlay({ onCode, onClose }: { onCode: (code: string) => void; onCl
     let stop = false
     let stream: MediaStream | null = null
     let timer: ReturnType<typeof setTimeout> | undefined
-    const Ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector
+    const Ctor = (
+      window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
+    ).BarcodeDetector
     async function run() {
       try {
         if (!Ctor) throw new Error("unsupported")
-        const detector = new Ctor({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"] })
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+        const detector = new Ctor({
+          formats: [
+            "ean_13",
+            "ean_8",
+            "upc_a",
+            "upc_e",
+            "code_128",
+            "code_39",
+            "qr_code",
+          ],
+        })
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+        })
         const video = videoRef.current
         if (!video) return
         video.srcObject = stream
@@ -323,12 +446,24 @@ function ScanOverlay({ onCode, onClose }: { onCode: (code: string) => void; onCl
   }, [])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={t("ui.scan")}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("ui.scan")}
+    >
       <div className="flex w-full max-w-md flex-col gap-3 rounded-lg bg-background p-4 shadow-lg">
         {failed ? (
-          <p className="text-sm text-muted-foreground" role="status">{t("ui.scanUnavailable")}</p>
+          <p className="text-sm text-muted-foreground" role="status">
+            {t("ui.scanUnavailable")}
+          </p>
         ) : (
-          <video ref={videoRef} className="aspect-video w-full rounded-md bg-black object-cover" muted playsInline />
+          <video
+            ref={videoRef}
+            className="aspect-video w-full rounded-md bg-black object-cover"
+            muted
+            playsInline
+          />
         )}
         <form
           className="flex gap-2"
@@ -337,10 +472,20 @@ function ScanOverlay({ onCode, onClose }: { onCode: (code: string) => void; onCl
             if (manual.trim()) onCode(manual.trim())
           }}
         >
-          <Input value={manual} onChange={(e) => setManual(e.target.value)} placeholder={t("ui.manualCode")} aria-label={t("ui.manualCode")} dir="ltr" />
-          <Button type="submit" disabled={!manual.trim()}>{t("ui.useCode")}</Button>
+          <Input
+            value={manual}
+            onChange={(e) => setManual(e.target.value)}
+            placeholder={t("ui.manualCode")}
+            aria-label={t("ui.manualCode")}
+            dir="ltr"
+          />
+          <Button type="submit" disabled={!manual.trim()}>
+            {t("ui.useCode")}
+          </Button>
         </form>
-        <Button type="button" variant="outline" onClick={onClose}>{t("ui.cancel")}</Button>
+        <Button type="button" variant="outline" onClick={onClose}>
+          {t("ui.cancel")}
+        </Button>
       </div>
     </div>
   )

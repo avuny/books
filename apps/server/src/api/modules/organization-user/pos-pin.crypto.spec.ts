@@ -10,14 +10,14 @@ describe("createWebCryptoPosPinHasher", () => {
     expect(() => createWebCryptoPosPinHasher("too-short")).toThrow()
   })
 
-  it("hashes with PBKDF2-SHA256 (600k iterations, 16-byte random salt) and verifies in constant time", async () => {
+  it("hashes with PBKDF2-SHA256 (100k iterations, the Workers cap, 16-byte random salt) and verifies in constant time", async () => {
     const hasher = createWebCryptoPosPinHasher(TEST_PEPPER)
     const first = await hasher.hash("1234")
     const second = await hasher.hash("1234")
 
     expect(first.salt).toHaveLength(POS_PIN_SALT_BYTES * 2)
     expect(first.hash).toHaveLength(POS_PIN_HASH_BYTES * 2)
-    expect(first.iterations).toBe(600_000)
+    expect(first.iterations).toBe(100_000)
     expect(first.salt).not.toBe(second.salt)
     expect(first.hash).not.toBe(second.hash)
 
@@ -45,13 +45,13 @@ describe("createWebCryptoPosPinHasher", () => {
   })
 
   it("verifies using the stored iteration count even when default iterations change", async () => {
-    const legacyHasher = createWebCryptoPosPinHasher(TEST_PEPPER, 100_000)
+    const legacyHasher = createWebCryptoPosPinHasher(TEST_PEPPER, 50_000)
     const legacyCred = await legacyHasher.hash("5678")
-    expect(legacyCred.iterations).toBe(100_000)
+    expect(legacyCred.iterations).toBe(50_000)
 
-    const upgradedHasher = createWebCryptoPosPinHasher(TEST_PEPPER, 600_000)
+    const currentHasher = createWebCryptoPosPinHasher(TEST_PEPPER)
     expect(
-      await upgradedHasher.verify(
+      await currentHasher.verify(
         "5678",
         legacyCred.hash,
         legacyCred.salt,
@@ -59,7 +59,19 @@ describe("createWebCryptoPosPinHasher", () => {
       )
     ).toBe(true)
     expect(
-      await upgradedHasher.verify("5678", legacyCred.hash, legacyCred.salt, 600_000)
+      await currentHasher.verify("5678", legacyCred.hash, legacyCred.salt, 100_000)
     ).toBe(false)
+  })
+
+  it("rejects iteration counts above the Workers cap instead of throwing (#2143)", async () => {
+    // Enrolling above the cap is a programming error, caught at construction.
+    expect(() => createWebCryptoPosPinHasher(TEST_PEPPER, 600_000)).toThrow()
+
+    // A credential stored above the cap (enrolled before the cap was known)
+    // can never verify on the Worker: verify returns false, it does not throw
+    // the runtime's NotSupportedError into the request path.
+    const hasher = createWebCryptoPosPinHasher(TEST_PEPPER)
+    const cred = await hasher.hash("1234")
+    expect(await hasher.verify("1234", cred.hash, cred.salt, 600_000)).toBe(false)
   })
 })

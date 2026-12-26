@@ -71,7 +71,7 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -84,7 +84,7 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
       search,
       ownerId: ownerId || undefined,
       source: source || undefined,
-    },
+    }
   )
   const abilities = useLeadAbilities(orgId)
   const { getStatusLabel, getSourceLabel } = useLeadLabels()
@@ -110,7 +110,7 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const hasActiveFilters = ownerId !== "" || source !== ""
@@ -151,7 +151,7 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
       }
       return actions
     },
-    [t, onViewLead, abilities.canUpdate, abilities.canDelete],
+    [t, onViewLead, abilities.canUpdate, abilities.canDelete]
   )
 
   /* columns + table */
@@ -172,12 +172,12 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
       unknownOwner: t("table.unknownOwner"),
       formatDate,
     }),
-    [t, getStatusLabel, getSourceLabel, getOwnerName, formatDate],
+    [t, getStatusLabel, getSourceLabel, getOwnerName, formatDate]
   )
 
   const columns = useMemo(
     () => createLeadColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<LeadListItemDto>({
@@ -213,9 +213,7 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
         <h1 className="text-xl font-semibold text-foreground">
           {t("list.title")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("list.description")}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("list.description")}</p>
       </div>
 
       <DataTableViewTabs
@@ -299,7 +297,12 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
         </Select>
 
         {hasActiveFilters ? (
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+          >
             {t("list.filters.clear")}
           </Button>
         ) : null}
@@ -399,8 +402,7 @@ export function LeadList({ orgId, onViewLead }: LeadListProps) {
         description={
           deleteError ??
           t("delete.description", {
-            name:
-              leadToDelete?.companyName ?? leadToDelete?.contactName ?? "",
+            name: leadToDelete?.companyName ?? leadToDelete?.contactName ?? "",
           })
         }
         confirmLabel={t("actions.delete")}

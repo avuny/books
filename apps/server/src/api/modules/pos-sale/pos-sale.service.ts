@@ -14,9 +14,11 @@ import {
   type DB,
 } from "@avuny/db"
 import {
+  RoleErrorCode,
   computeLineAmounts,
   sumLineAmounts,
   type CreatePosSale,
+  type EffectivePermissions,
   type PosSale,
   type PosSaleList,
   type PosSaleReceipt,
@@ -32,6 +34,7 @@ import {
 import { resolvePosTax } from "./pos-sale.tax.js"
 import { posSaleTaxStatus } from "./pos-sale.tax-status.js"
 import { createPosSalePorts, type PosSaleServices } from "./pos-sale.ports.js"
+import { missingPosSalePermissions } from "./pos-sale.preflight.js"
 import { createPosSaleStore } from "./pos-sale.repository.js"
 import {
   ensureCardClearingAccount,
@@ -200,10 +203,16 @@ export type PosSaleOutcome =
   | { kind: "CANCELLED"; sale: PosSale }
   | { kind: "CONFLICT" }
   | { kind: "INVALID"; code: string }
+  /** The cashier is missing a selling-path grant; refused before anything was written (#1858). */
+  | { kind: "FORBIDDEN"; code: string; detail: string }
 
 export interface PosSaleServiceDeps {
   db: DB
   services: PosSaleServices
+  /** One resolution of what the cashier may do in this organization, for the grant preflight (#1858). */
+  permissions: {
+    resolve(orgId: string, userId: string): Promise<EffectivePermissions>
+  }
   orgSettings: {
     get(orgId: string): Promise<{ timezone: string | null; currency: string | null } | null>
   }
@@ -212,8 +221,32 @@ export interface PosSaleServiceDeps {
 export function createPosSaleService({
   db,
   services,
+  permissions,
   orgSettings,
 }: PosSaleServiceDeps) {
+  /**
+   * Refuse a sale whose cashier is missing a selling-path grant, naming every missing grant (#1858).
+   *
+   * Each document step runs as the cashier, so a missing grant used to surface part-way through, after
+   * an earlier step had written a document whose cleanup needs a delete grant the same role may not
+   * hold — the unreferenced DRAFT order this issue evidences. Checked before anything is written, a
+   * permission-denied sale leaves no residue, and the refusal names the grants an admin has to add.
+   */
+  const preflight = async (
+    actorId: string,
+    orgId: string
+  ): Promise<PosSaleOutcome | null> => {
+    const missing = missingPosSalePermissions(
+      await permissions.resolve(orgId, actorId)
+    )
+    if (missing.length === 0) return null
+    return {
+      kind: "FORBIDDEN",
+      code: RoleErrorCode.ROLE_PERMISSION_DENIED,
+      detail: `You do not have permission to perform this action (missing ${missing.join(", ")})`,
+    }
+  }
+
   const loadDto = async (orgId: string, key: string): Promise<PosSale> => {
     const [r] = await db
       .select()
@@ -476,6 +509,10 @@ export function createPosSaleService({
       orgId: string,
       body: CreatePosSale
     ): Promise<PosSaleOutcome> {
+      // Grants first (#1858): a cashier missing one is refused before the walk-in customer, the card
+      // clearing account or the sale row is written, so the refusal leaves nothing behind.
+      const refused = await preflight(actorId, orgId)
+      if (refused) return refused
       const locationIds = [...new Set(body.lines.map((l) => l.locationId))]
       // One round trip for every stock location on the sale, not one per location (#1549).
       const locationRows = await db
@@ -580,6 +617,20 @@ export function createPosSaleService({
       if (!row) return { kind: "INVALID", code: "POS_SALE_NOT_FOUND" }
       const resolved = row.resolvedRequest
       if (!resolved) return { kind: "INVALID", code: "POS_SALE_NOT_FOUND" }
+      // The same grant preflight as create (#1858), while the sale is still in flight: grants can be
+      // revoked between create and the step that needs them, and a sale recorded before the preflight
+      // existed reaches its first document here. A finished sale is left to the engine, which returns
+      // it as it stands.
+      if (
+        (row.status === "PROCESSING" || row.status === "FAILED") &&
+        (!row.salesOrderId ||
+          !row.salesDeliveryId ||
+          !row.salesInvoiceId ||
+          !row.customerPaymentId)
+      ) {
+        const refused = await preflight(actorId, orgId)
+        if (refused) return refused
+      }
       const run = await runOneStep(
         actorId,
         orgId,

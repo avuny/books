@@ -29,7 +29,11 @@ export type UpdatePositionProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function UpdatePosition({ orgId, positionId, onSuccess }: UpdatePositionProps) {
+export function UpdatePosition({
+  orgId,
+  positionId,
+  onSuccess,
+}: UpdatePositionProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { position, isLoading, error } = usePosition(orgId, positionId)
   const updateMutation = useUpdatePositionMutation(orgId)

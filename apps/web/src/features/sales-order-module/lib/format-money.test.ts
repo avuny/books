@@ -8,7 +8,9 @@ describe("formatMinorAmount", () => {
     expect(formatMinorAmount("0", "USD", "en")).toBe("0.00 USD")
   })
   it("groups thousands without float rounding", () => {
-    expect(formatMinorAmount("123456789012345", "USD", "en")).toBe("1,234,567,890,123.45 USD")
+    expect(formatMinorAmount("123456789012345", "USD", "en")).toBe(
+      "1,234,567,890,123.45 USD"
+    )
   })
   it("handles zero-decimal currencies", () => {
     expect(formatMinorAmount("500", "JPY", "en")).toBe("500 JPY")

@@ -4,6 +4,7 @@ import {
   type ModeWorkspaceResponse,
   type PermissionKey,
 } from "@avuny/contracts"
+import { APP_MODULE_CATALOG } from "@avuny/contracts/app-catalog"
 import { recomputeEntitlements } from "@avuny/entitlements"
 import {
   businessApplicationModes,
@@ -22,6 +23,7 @@ import {
 } from "@avuny/db"
 
 import { db } from "../../db.js"
+import { MODULE_ROUTE_GROUPS, isModuleEnabled } from "../../module-gate.js"
 import {
   createTestApp,
   createUser,
@@ -557,5 +559,159 @@ describe("workspace routes (integration)", { timeout: 120_000 }, () => {
     expect(JSON.stringify(body)).not.toContain("reception")
     expect(JSON.stringify(body)).not.toContain("clinic.appointments")
     expect(JSON.stringify(body)).not.toContain("general.units")
+  })
+
+  // #625 criterion 2, P9 negative matrix: inclusion, entitlement, readiness
+  // and permission are four separate gates (SPEC §8); each case below holds
+  // three open and closes one.
+  it("entitled and permitted but not included in the assigned version stays absent (#625)", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.sales", true, "workspace int test")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    // Only items is composed into the assigned published version.
+    const seeded = await seedApplication("General Business", ["general.items"])
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:sales-order" },
+    ])
+    const body = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const destinations = body.availableModes[0]!.sections.flatMap((section) => section.destinations)
+    expect(destinations.map((destination) => destination.key)).toEqual(["general.items"])
+    expect(JSON.stringify(body)).not.toContain("general.sales-orders")
+  })
+
+  it("a composed destination and widget unready on mobile are absent there, present on web (#625)", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.sales", true, "workspace int test")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const seeded = await seedApplication(
+      "General Business",
+      ["general.items"],
+      ["dashboard.receivables"]
+    )
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:sales-invoice" },
+      { key: "read_financial:accounting" },
+    ])
+    // Control: both resolve on web, where the catalog marks them ready.
+    const web = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(
+      web.availableModes[0]!.sections.flatMap((section) =>
+        section.destinations.map((destination) => destination.key)
+      )
+    ).toEqual(["general.items"])
+    expect(web.widgets.map((widget) => widget.key)).toEqual(["dashboard.receivables"])
+
+    // Same composition, same member, platform=mobile: neither is mobile-ready,
+    // so the mode has nothing to offer and neither key leaks anywhere.
+    const mobile = expectOk(
+      await member.api.get<ModeWorkspaceResponse>(`${base(org.id)}?platform=mobile`),
+      200
+    )
+    expect(mobile.availableModes).toEqual([])
+    expect(mobile.widgets).toEqual([])
+    expect(mobile.globals).toEqual([])
+    expect(JSON.stringify(mobile)).not.toContain("general.items")
+    expect(JSON.stringify(mobile)).not.toContain("dashboard.receivables")
+  })
+
+  it("the tax global follows tax entitlement, core globals do not (#625)", async () => {
+    const org = await entitledOrg()
+    await setModuleOverride(org.id, "module.tax", false, "workspace int test: tax off")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const seeded = await seedApplication("General Business", ["general.items"])
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      { key: "read:item" },
+      { key: "read:organization" },
+      { key: "read:tax-code" },
+    ])
+    const taxOff = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(taxOff.globals.map((global) => global.key)).toContain("global.overview")
+    expect(taxOff.globals.map((global) => global.key)).not.toContain("global.tax")
+
+    // The entitlement snapshot is the only switch: enabling tax offers it.
+    await setModuleOverride(org.id, "module.tax", true, "workspace int test: tax on")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_test" })
+    const taxOn = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    expect(taxOn.globals.map((global) => global.key)).toContain("global.tax")
+  })
+  it("gives one answer when an organization sits in a mode whose module is off (#1080 criterion 4)", async () => {
+    // Criterion 4: the app-mode gate and the module gate cannot disagree. Both are read here on
+    // the same organization in the same state, and the assertion is not "both refuse" but "both
+    // name the same module", because two refusals that name different reasons are the defect the
+    // second reproduction on #1080 reported.
+    //
+    // Read the two answers through the same door the routes use, not over HTTP: this suite runs
+    // with `API_MODULE_GATE=off`, so an HTTP probe would be answered by the role gate. The one
+    // suite that turns the gate on (`accounting/journal-entries.module-off.int.test.ts`) has to
+    // preset it before the app imports, which is a whole-file decision this shared file cannot make.
+    const org = await entitledOrg() // inventory on; sales is not
+    const salesEntry = APP_MODULE_CATALOG.find((entry) => entry.modules.includes("customer"))
+    expect(salesEntry, "the catalog derives a module for the customers destination").toBeDefined()
+
+    const seeded = await seedApplication("Sales", [salesEntry!.key])
+    await assign(org.id, seeded, true)
+    const member = await memberWithRole(org.id, [
+      { key: "access:mode", resourceId: seeded.modeId },
+      ...salesEntry!.permissionKeys.map((key) => ({ key: key as PermissionKey })),
+    ])
+
+    // The app-mode answer, and it has two valid shapes: the customers destination is either absent
+    // while sales is off, or offered as a signpost with `locked` naming the module. What it may
+    // never be is offered as usable. The control below proves the absence was the module and not a
+    // seeding mistake, because the destination has to appear once sales is on.
+    const workspace = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const customersIn = (modes: ModeWorkspaceResponse["availableModes"]) =>
+      modes
+        .find((entry) => entry.modeId === seeded.modeId)
+        ?.sections.flatMap((section) => section.destinations)
+        .find((destination) => destination.key === salesEntry!.key)
+
+    const customersWhileOff = customersIn(workspace.availableModes)
+    if (customersWhileOff) {
+      expect(
+        customersWhileOff.locked,
+        `${customersWhileOff.route} is offered as usable while sales is off`
+      ).toBeDefined()
+      expect(customersWhileOff.locked!.module).toBe("sales")
+    }
+
+    // The module-gate answer, read through the gate's own predicate: the same call the route group
+    // makes on every request when the gate is on. It is read here rather than over HTTP because
+    // route integration tests run with `API_MODULE_GATE=off` (test-support/env.ts), so a probe of
+    // `/posSale/...` would be answered by the role gate and would say nothing about the module gate.
+    // The claim is the one criterion 4 makes: both answers come from the same module state.
+    expect(await isModuleEnabled(org.id, "sales")).toBe(false)
+    // Two-sided, so this cannot pass on an organization that refuses everything for an unrelated
+    // reason: the module this organization does carry reads as enabled through the same predicate.
+    expect(await isModuleEnabled(org.id, "inventory")).toBe(true)
+    // And the key the member is shown is a key the route gate knows: the sales suite's route group
+    // is gated on exactly the module the app-mode answer names.
+    expect(MODULE_ROUTE_GROUPS.posSale).toContain("sales")
+
+    // Control: switch the module on and the two answers move together. Asserted as "offered and
+    // usable exactly when the module is on", so a disagreement fails it in either direction.
+    await setModuleOverride(org.id, "module.sales", true, "workspace int test #1080")
+    await recomputeEntitlements(db, org.id, { cause: "workspace_1080_sales_on" })
+
+    const after = expectOk(await member.api.get<ModeWorkspaceResponse>(base(org.id)), 200)
+    const salesOn = await isModuleEnabled(org.id, "sales")
+    expect(salesOn, "the override really enabled sales, so the control is live").toBe(true)
+    const customersWhileOn = customersIn(after.availableModes)
+    expect(
+      customersWhileOn,
+      "the customers destination is offered once its module is on"
+    ).toBeDefined()
+    expect(
+      customersWhileOn!.locked,
+      `${customersWhileOn!.route} is still locked while its module is on`
+    ).toBeUndefined()
   })
 })

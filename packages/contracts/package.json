@@ -185,6 +185,11 @@
       "import": "./dist/onboarding/index.js",
       "default": "./dist/onboarding/index.js"
     },
+    "./operational-branch": {
+      "types": "./dist/operational-branch/index.d.ts",
+      "import": "./dist/operational-branch/index.js",
+      "default": "./dist/operational-branch/index.js"
+    },
     "./opportunity": {
       "types": "./dist/opportunity/index.d.ts",
       "import": "./dist/opportunity/index.js",
@@ -344,6 +349,11 @@
       "types": "./dist/training/index.d.ts",
       "import": "./dist/training/index.js",
       "default": "./dist/training/index.js"
+    },
+    "./translations": {
+      "types": "./dist/translations/index.d.ts",
+      "import": "./dist/translations/index.js",
+      "default": "./dist/translations/index.js"
     },
     "./unit": {
       "types": "./dist/unit/index.d.ts",

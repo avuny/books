@@ -2,10 +2,7 @@ import { useState } from "react"
 
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
-import {
-  useInterview,
-  useUpdateInterviewMutation,
-} from "../recruitment-api.js"
+import { useInterview, useUpdateInterviewMutation } from "../recruitment-api.js"
 import type { InterviewDto } from "../types.js"
 import { InterviewForm } from "./interview-form.js"
 import {

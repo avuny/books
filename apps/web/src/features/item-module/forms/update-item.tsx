@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import { parseApiError } from "@workspace/ui/lib/api-error"
@@ -30,6 +31,7 @@ type UpdateItemProps = {
 // Composition only: loads the item, wires strings + API behavior into the pure form.
 export function UpdateItem({ orgId, itemId, onSuccess }: UpdateItemProps) {
   const [serverError, setServerError] = useState<string | null>(null)
+  const { i18n } = useTranslation()
 
   const { item, isLoading, error } = useItem(orgId, itemId)
   const { collection } = useUnitCollection(orgId, item?.unitCollectionId ?? "")
@@ -48,7 +50,7 @@ export function UpdateItem({ orgId, itemId, onSuccess }: UpdateItemProps) {
     : undefined
   const { pickers, dialogs } = useItemPickers(orgId, {
     category: item ? { id: item.categoryId, name: item.categoryName } : null,
-    taxClass: currentTaxClass ? formatTaxClassOption(currentTaxClass) : null,
+    taxClass: currentTaxClass ? formatTaxClassOption(currentTaxClass, i18n.language) : null,
     unitCollection: collection
       ? { id: collection.id, name: collection.name }
       : item?.unitCollectionId
@@ -98,7 +100,12 @@ export function UpdateItem({ orgId, itemId, onSuccess }: UpdateItemProps) {
     <>
       <UpdateItemForm
         copy={copy}
-        trackingNotice={<AdvancedInventoryOffNotice orgId={orgId} copy={copy.advancedInventoryOff} />}
+        trackingNotice={
+          <AdvancedInventoryOffNotice
+            orgId={orgId}
+            copy={copy.advancedInventoryOff}
+          />
+        }
         pickers={pickers}
         valuationOptions={valuationOptions}
         shelfLifeUnitOptions={shelfLifeUnitOptions}

@@ -1,13 +1,12 @@
-
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { CertificationsPage } from "@/features/training-module"
 
-export const Route = createFileRoute(
-  "/organization/$orgId/hr/certifications/",
-)({
-  component: CertificationsPageRoute,
-})
+export const Route = createFileRoute("/organization/$orgId/hr/certifications/")(
+  {
+    component: CertificationsPageRoute,
+  }
+)
 
 function CertificationsPageRoute() {
   const { orgId } = Route.useParams()

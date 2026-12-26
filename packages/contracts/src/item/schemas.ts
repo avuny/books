@@ -424,6 +424,13 @@ export const ItemUnitSchema = z.object({
   source: ItemUnitSourceSchema,
   derivedFrom: z.object({ fromUnitId: id, toUnitId: id }).nullable(),
   inverse: z.boolean(),
+  /**
+   * Default selling price per 1 of this unit, a decimal string in major units, editable on the
+   * line (#568). A global entry carries base price x factor, computed by the lookup; the base
+   * entry carries the item's base price and a collection entry its stored per-unit price, each
+   * null when none is set. Null on a global entry means the item has no base price to scale.
+   */
+  sellingPrice: z.string().nullable(),
 })
 export type ItemUnit = z.infer<typeof ItemUnitSchema>
 
@@ -436,7 +443,12 @@ export type ItemUnitsResponse = z.infer<typeof ItemUnitsResponseSchema>
 
 /* ---------- sale item options and exact code lookup (POS omni field) ---------- */
 
-/** One unit an item can be sold in: the base unit (factor 1) and the other units of its collection. */
+/**
+ * One unit an item can be sold in: the base unit (factor 1), then the other units of its
+ * collection — or, for a single-unit item, the units a global conversion connects to the base
+ * unit (#570). `source` carries the provenance so the till can mark a global entry
+ * "via global rule", the same vocabulary as the #568 item-units lookup.
+ */
 export const ItemSaleUnitSchema = z.object({
   unitId: id,
   name: z.string(),
@@ -444,7 +456,13 @@ export const ItemSaleUnitSchema = z.object({
   /** How many base units one of this unit equals, a decimal string. */
   factor: z.string(),
   isBase: z.boolean(),
-  /** Selling price per 1 of this unit when the item has one set for it. For the base unit it carries the item price's fallback to a stored base row (bug #995), else null; see the item. */
+  source: ItemUnitSourceSchema,
+  /**
+   * Selling price per 1 of this unit. A collection entry carries its stored per-unit price; a
+   * global entry carries base price x factor, computed by the lookup (#570); the cart price
+   * itself is read-only at the till (price lockdown #801). For the base unit it carries the item price's fallback to a stored base row
+   * (bug #995), else null; see the item.
+   */
   sellingPrice: z.string().nullable(),
 })
 export type ItemSaleUnit = z.infer<typeof ItemSaleUnitSchema>
@@ -461,7 +479,7 @@ export const ItemSaleOptionSchema = z.object({
   /** On hand minus reserved in the chosen warehouse (all physical warehouses when none is chosen). Null when the item is not inventory tracked. */
   stockOnHand: z.string().nullable(),
   isInventoryTracked: z.boolean(),
-  /** Base unit first, then the other units of the collection. */
+  /** Base unit first, then the collection units — or the global units of a single-unit item. */
   units: z.array(ItemSaleUnitSchema),
 })
 export type ItemSaleOption = z.infer<typeof ItemSaleOptionSchema>
@@ -504,6 +522,15 @@ export const ItemListItemDtoSchema = z.object({
   isExpiryTracked: z.boolean(),
   isActive: z.boolean(),
   availableQuantity: z.string().nullable().optional(),
+  /** The item's own organization wide reorder point, decimal string, or null when it has none. */
+  reorderPoint: z.string().nullable().optional(),
+  /**
+   * On hand is below the item's own reorder point (#992). Decided on the server from the same
+   * comparison the dashboard counts with, so the list filter and the dashboard counter cannot
+   * disagree the way they did in #991: active and inventory tracked only, on hand summed over the
+   * real warehouses, and strictly below the reorder point.
+   */
+  isBelowReorderPoint: z.boolean(),
   createdAt: timestamp,
   updatedAt: timestamp,
 })
@@ -524,6 +551,8 @@ export const ItemOffsetListQuerySchema = z.object({
   /** With categoryId: also match items in its sub-categories. Defaults to true. */
   includeSubcategories: queryBoolean.optional().transform((v) => v ?? true),
   isActive: queryBoolean.optional(),
+  /** Only the active, tracked items whose on hand is below their own reorder point (#992). */
+  belowReorderPoint: queryBoolean.optional(),
   warehouseId: id.optional(),
   locationId: id.optional(),
 })

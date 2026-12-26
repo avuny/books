@@ -67,13 +67,7 @@ export interface ExpenseLoanDetailsViewProps {
 
 const TABS: readonly ExpenseLoanTab[] = ["overview", "schedule"]
 
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -83,9 +77,7 @@ function Field({
 }
 
 function TextValue({ value }: { value: string | null | undefined }) {
-  return (
-    <dd className="font-medium text-foreground">{value ?? "—"}</dd>
-  )
+  return <dd className="font-medium text-foreground">{value ?? "—"}</dd>
 }
 
 function InstallmentRow({
@@ -101,8 +93,7 @@ function InstallmentRow({
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-4 py-3">
       <div className="min-w-0">
         <p className="text-sm font-medium text-foreground">
-          #{installment.sequence} ·{" "}
-          {copy.formatDate(installment.dueDate)}
+          #{installment.sequence} · {copy.formatDate(installment.dueDate)}
         </p>
         <p className="text-xs text-muted-foreground tabular-nums">
           {installment.paidAt

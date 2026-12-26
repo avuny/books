@@ -78,6 +78,7 @@ export function OrganizationDetailsView({
             copy={copy.combobox}
             onSelect={onSelectOrganization}
             onCreate={onNavigateToCreate}
+            className="w-full sm:w-64"
           />
         </div>
       </div>

@@ -78,6 +78,9 @@ describe("route to module map (#1080, #1251)", () => {
   it("guards every routed screen or names it core", () => {
     // A new screen with no module must fail here, not render unguarded (#1251).
     const core = new Set([
+      // Catch-all (#1866): a path no route declares renders the no-mode page,
+      // which reads only the workspace mode list — no module screen to guard.
+      "$",
       "details",
       "invitations",
       // Read-only journals (#1151): journals post while accounting is off, so this screen

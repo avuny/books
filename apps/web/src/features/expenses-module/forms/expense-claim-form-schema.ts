@@ -14,7 +14,6 @@ import { z } from "zod"
 import { currencyDigits, fromMinorUnits, toMinorUnits } from "../lib/index.js"
 import type { ExpensesFormValidationStrings } from "./expenses-form-validation.js"
 
-
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -55,102 +54,106 @@ export function blankExpenseClaimLine(): ExpenseClaimLineFormValues {
  * against the contract schema, so the server never sees a blank line.
  */
 export const createExpenseClaimFormSchema = (
-  validation: ExpensesFormValidationStrings,
+  validation: ExpensesFormValidationStrings
 ) =>
   z
-  .object({
-    employeeId: z.string(),
-    currency: z.string(),
-    lines: z
-      .array(expenseClaimLineFormSchema)
-      .max(EXPENSE_CLAIM_LINES_MAX, validation.linesTooMany),
-    note: z.string().optional(),
-  })
-  .superRefine((values, ctx) => {
-    if (!UUID_PATTERN.test(values.employeeId)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.employeeRequired,
-        path: ["employeeId"],
-      })
-    }
-    if (!CURRENCY_PATTERN.test(values.currency)) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.currencyCode,
-        path: ["currency"],
-      })
-    }
-    const digits = currencyDigits(values.currency)
-    let nonBlank = 0
-    values.lines.forEach((line, index) => {
-      const blank =
-        !line.categoryId &&
-        !line.expenseDate &&
-        !line.description &&
-        !line.amount
-      if (blank) return
-      nonBlank += 1
-      if (!UUID_PATTERN.test(line.categoryId)) {
+    .object({
+      employeeId: z.string(),
+      currency: z.string(),
+      lines: z
+        .array(expenseClaimLineFormSchema)
+        .max(EXPENSE_CLAIM_LINES_MAX, validation.linesTooMany),
+      note: z.string().optional(),
+    })
+    .superRefine((values, ctx) => {
+      if (!UUID_PATTERN.test(values.employeeId)) {
         ctx.addIssue({
           code: "custom",
-          message: validation.categoryRequired,
-          path: ["lines", index, "categoryId"],
+          message: validation.employeeRequired,
+          path: ["employeeId"],
         })
       }
-      if (!isValidDate(line.expenseDate)) {
+      if (!CURRENCY_PATTERN.test(values.currency)) {
         ctx.addIssue({
           code: "custom",
-          message: validation.dateRequired,
-          path: ["lines", index, "expenseDate"],
+          message: validation.currencyCode,
+          path: ["currency"],
+        })
+      }
+      const digits = currencyDigits(values.currency)
+      let nonBlank = 0
+      values.lines.forEach((line, index) => {
+        const blank =
+          !line.categoryId &&
+          !line.expenseDate &&
+          !line.description &&
+          !line.amount
+        if (blank) return
+        nonBlank += 1
+        if (!UUID_PATTERN.test(line.categoryId)) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.categoryRequired,
+            path: ["lines", index, "categoryId"],
+          })
+        }
+        if (!isValidDate(line.expenseDate)) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.dateRequired,
+            path: ["lines", index, "expenseDate"],
+          })
+        }
+        if (
+          line.description.trim().length < EXPENSE_DESCRIPTION_MIN_LENGTH ||
+          line.description.trim().length > EXPENSE_DESCRIPTION_MAX_LENGTH
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.descriptionLength,
+            path: ["lines", index, "description"],
+          })
+        }
+        if (!DECIMAL_PATTERN.test(line.amount.trim())) {
+          ctx.addIssue({
+            code: "custom",
+            message: validation.amountNumber,
+            path: ["lines", index, "amount"],
+          })
+        } else {
+          const fraction = line.amount.trim().split(".")[1] ?? ""
+          const minor = toMinorUnits(line.amount.trim(), digits)
+          if (
+            fraction.length > digits ||
+            minor === null ||
+            BigInt(minor) <= 0n
+          ) {
+            ctx.addIssue({
+              code: "custom",
+              message: validation.amountPositive,
+              path: ["lines", index, "amount"],
+            })
+          }
+        }
+      })
+      if (nonBlank === 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: validation.lineRequired,
+          path: ["lines"],
         })
       }
       if (
-        line.description.trim().length < EXPENSE_DESCRIPTION_MIN_LENGTH ||
-        line.description.trim().length > EXPENSE_DESCRIPTION_MAX_LENGTH
+        values.note !== undefined &&
+        values.note.trim().length > EXPENSE_NOTE_MAX_LENGTH
       ) {
         ctx.addIssue({
           code: "custom",
-          message: validation.descriptionLength,
-          path: ["lines", index, "description"],
+          message: validation.noteTooLong,
+          path: ["note"],
         })
-      }
-      if (!DECIMAL_PATTERN.test(line.amount.trim())) {
-        ctx.addIssue({
-          code: "custom",
-          message: validation.amountNumber,
-          path: ["lines", index, "amount"],
-        })
-      } else {
-        const fraction = line.amount.trim().split(".")[1] ?? ""
-        const minor = toMinorUnits(line.amount.trim(), digits)
-        if (fraction.length > digits || minor === null || BigInt(minor) <= 0n) {
-          ctx.addIssue({
-            code: "custom",
-            message: validation.amountPositive,
-            path: ["lines", index, "amount"],
-          })
-        }
       }
     })
-    if (nonBlank === 0) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.lineRequired,
-        path: ["lines"],
-      })
-    }
-    if (
-      values.note !== undefined &&
-      values.note.trim().length > EXPENSE_NOTE_MAX_LENGTH
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: validation.noteTooLong,
-        path: ["note"],
-      })
-    }
-  })
 
 export type ExpenseClaimFormValues = z.infer<
   ReturnType<typeof createExpenseClaimFormSchema>
@@ -168,7 +171,7 @@ export function getCreateExpenseClaimDefaults(): ExpenseClaimFormValues {
 }
 
 export function getUpdateExpenseClaimDefaults(
-  claim: ExpenseClaimDto,
+  claim: ExpenseClaimDto
 ): ExpenseClaimFormValues {
   const digits = currencyDigits(claim.currency)
   return {
@@ -202,15 +205,15 @@ export type UpdateExpenseClaimPayloadResult =
  */
 export function buildExpenseClaimPayload(
   values: ExpenseClaimFormValues,
-  update: false,
+  update: false
 ): CreateExpenseClaimPayloadResult
 export function buildExpenseClaimPayload(
   values: ExpenseClaimFormValues,
-  update: true,
+  update: true
 ): UpdateExpenseClaimPayloadResult
 export function buildExpenseClaimPayload(
   values: ExpenseClaimFormValues,
-  update: boolean,
+  update: boolean
 ): BuildExpenseClaimPayloadResult {
   const digits = currencyDigits(values.currency)
   const lines = []

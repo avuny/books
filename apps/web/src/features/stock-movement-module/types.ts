@@ -4,7 +4,11 @@ import type {
   StockMovementType,
 } from "@avuny/contracts"
 
-export type { StockMovementLineHistoryItem, StockMovementLineHistoryQuery, StockMovementType }
+export type {
+  StockMovementLineHistoryItem,
+  StockMovementLineHistoryQuery,
+  StockMovementType,
+}
 
 export interface DisplayUnitOption {
   id: string

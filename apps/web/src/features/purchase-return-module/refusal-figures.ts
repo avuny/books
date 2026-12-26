@@ -12,11 +12,19 @@ export type RefusalFigures =
   | { kind: "both"; billed: string; unbilled: string }
   | { kind: "unbilledOnly"; unbilled: string }
 
-export function refusalFigures(refusal: PurchaseReturnRefusal, code?: string): RefusalFigures {
+export function refusalFigures(
+  refusal: PurchaseReturnRefusal,
+  code?: string
+): RefusalFigures {
   const billed = refusal.billedRemainingBaseQty
   const unbilled = refusal.unbilledRemainingBaseQty
-  if (code === "PURCHASE_RETURN_LINE_PARTLY_BILLED") return { kind: "both", billed, unbilled }
+  if (code === "PURCHASE_RETURN_LINE_PARTLY_BILLED")
+    return { kind: "both", billed, unbilled }
   // Asked to return against billed goods while nothing billed is posted: the number that helps is the unbilled one.
-  if (refusal.against === "BILLED" && Number(billed) === 0) return { kind: "unbilledOnly", unbilled }
-  return { kind: "against", remaining: refusal.against === "BILLED" ? billed : unbilled }
+  if (refusal.against === "BILLED" && Number(billed) === 0)
+    return { kind: "unbilledOnly", unbilled }
+  return {
+    kind: "against",
+    remaining: refusal.against === "BILLED" ? billed : unbilled,
+  }
 }

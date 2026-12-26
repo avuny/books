@@ -30,9 +30,9 @@ export const MODE_ID_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/
  * a stored grant is not dropped before it is migrated (SPEC 4.2 rule 4).
  *
  * This is the code-owned catalog, and it is the right answer only where the code's own catalog is the
- * only catalog available: the system-role seed, whose definitions are code, and the fallback in the
- * role service when an organization's catalog could not be read. Everything that serves a user reads
- * the organization's catalog instead (#1192).
+ * only catalog available: the system-role seed, whose definitions are code. It is never a fallback
+ * for an organization's catalog that could not be read — that path fails closed (#625 slice 4).
+ * Everything that serves a user reads the organization's catalog instead (#1192).
  */
 export const REGISTERED_MODE_IDS: readonly string[] = [
   ...MODE_IDS,

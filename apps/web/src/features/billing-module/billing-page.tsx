@@ -1,4 +1,6 @@
 import { useState } from "react"
+
+import { endedCopyKey } from "./billing-ended"
 import { useTranslation } from "react-i18next"
 
 import { Badge } from "@workspace/ui/components/badge"
@@ -23,13 +25,15 @@ import {
   type BillingInvoiceView,
   type BuyerInterval,
 } from "./billing-api"
+import { isCurrentPaidPlan } from "./billing-current-plan"
 import { ReceiptDialog } from "./receipt-dialog"
 
-const money = (minor: number, currency: string) =>
-  `${(minor / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
+const money = (minor: number, currency: string, language: string) =>
+  `${(minor / 100).toLocaleString(`${language.split("-")[0]}-u-nu-latn`, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`
 
 export function BillingPage({ orgId }: { orgId: string }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
+  const language = i18n.resolvedLanguage ?? i18n.language
   const data = useBillingData(orgId)
   const actions = useBillingActions(orgId)
   const [interval, setInterval] = useState<BuyerInterval>("monthly")
@@ -47,9 +51,20 @@ export function BillingPage({ orgId }: { orgId: string }) {
   const currencies = [
     ...new Set(plans.flatMap((p) => p.prices.map((x) => x.currency))),
   ]
-  const currency = currencyPick || currencies[0] || ""
-  const redirect = overview.providers.filter((p) => p.kind === "redirect")
-  const transfer = overview.providers.find((p) => p.kind === "manual_transfer")
+  // The billing currency is chosen from the priced currencies a provider
+  // accepts, never forced to the organisation's own currency (#1546): an
+  // organisation whose currency has no plan prices upgrades paying in
+  // another currency. Default to the first priced currency that is payable.
+  const accepts = (p: (typeof overview.providers)[number], c: string) =>
+    p.currencies.length === 0 || p.currencies.includes(c)
+  const currency =
+    currencyPick ||
+    currencies.find((c) => overview.providers.some((p) => accepts(p, c))) ||
+    currencies[0] ||
+    ""
+  const payable = overview.providers.filter((p) => accepts(p, currency))
+  const redirect = payable.filter((p) => p.kind === "redirect")
+  const transfer = payable.find((p) => p.kind === "manual_transfer")
   const paidFlag =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("paid") === "1"
@@ -67,6 +82,21 @@ export function BillingPage({ orgId }: { orgId: string }) {
 
   const openInvoices = overview.invoices.filter((i) => i.status === "open")
 
+  /**
+   * #1958: since #1922 the overview returns the newest **dead** subscription so the notice can name
+   * it, and this page treated any non-null subscription as live - a current plan, a "paid until"
+   * date in the past, and a Cancel action on something already ended. The ended test is the same one
+   * `planNotice` uses, so the page and the shell banner cannot disagree about what "ended" means.
+   */
+  const sub = overview.subscription
+  const endedSentence = sub
+    ? endedCopyKey({
+        status: sub.status,
+        trialLapsedAt: sub.trialLapsedAt ?? null,
+      })
+    : null
+  const ended = endedSentence !== null
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <h1 className="text-xl font-semibold">{t("billing.title")}</h1>
@@ -75,74 +105,86 @@ export function BillingPage({ orgId }: { orgId: string }) {
 
       <Card>
         <CardHeader>
-          <CardDescription>{t("billing.currentPlan")}</CardDescription>
+          <CardDescription>
+            {ended ? t("billing.planStatus") : t("billing.currentPlan")}
+          </CardDescription>
           <CardTitle>
             {overview.subscription?.planName ?? t("billing.noPlan")}
           </CardTitle>
         </CardHeader>
-        {overview.subscription?.currentPeriodEnd && (
+        {endedSentence ? (
+          // The sentence the shell shows, on the screen the owner opens to renew: no past "paid
+          // until" date and no Cancel on a subscription that has already ended.
           <CardContent className="text-sm text-muted-foreground">
-            {t(
-              overview.subscription.cancelAtPeriodEnd
-                ? "billing.endsOn"
-                : "billing.renews",
-              {
-                date: new Date(
-                  overview.subscription.currentPeriodEnd
-                ).toLocaleDateString(),
-              }
-            )}
+            {t(endedSentence)}
           </CardContent>
-        )}
-        {overview.subscription?.currentPeriodEnd &&
-          overview.subscription.status !== "created" && (
-            <CardContent className="flex flex-wrap items-center gap-2">
-              {overview.subscription.cancelAtPeriodEnd ? (
-                <Button
-                  variant="outline"
-                  disabled={actions.pending}
-                  onClick={() => void actions.resumePlan()}
-                >
-                  {t("billing.resume")}
-                </Button>
-              ) : confirmCancel ? (
-                <>
-                  <span className="text-sm">
-                    {t("billing.cancelConfirm", {
-                      date: overview.subscription.currentPeriodEnd
-                        ? new Date(
-                            overview.subscription.currentPeriodEnd
-                          ).toLocaleDateString()
-                        : "",
-                    })}
-                  </span>
-                  <Button
-                    variant="destructive"
-                    disabled={actions.pending}
-                    onClick={() => {
-                      setConfirmCancel(false)
-                      void actions.cancelPlan()
-                    }}
-                  >
-                    {t("billing.cancelConfirmYes")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setConfirmCancel(false)}
-                  >
-                    {t("billing.cancelConfirmNo")}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="outline"
-                  onClick={() => setConfirmCancel(true)}
-                >
-                  {t("billing.cancel")}
-                </Button>
+        ) : (
+          <>
+            {overview.subscription?.currentPeriodEnd && (
+              <CardContent className="text-sm text-muted-foreground">
+                {t(
+                  overview.subscription.cancelAtPeriodEnd
+                    ? "billing.endsOn"
+                    : "billing.renews",
+                  {
+                    date: new Date(
+                      overview.subscription.currentPeriodEnd
+                    ).toLocaleDateString(language),
+                  }
+                )}
+              </CardContent>
+            )}
+            {overview.subscription?.currentPeriodEnd &&
+              overview.subscription.status !== "created" && (
+                <CardContent className="flex flex-wrap items-center gap-2">
+                  {overview.subscription.cancelAtPeriodEnd ? (
+                    <Button
+                      variant="outline"
+                      disabled={actions.pending}
+                      onClick={() => void actions.resumePlan()}
+                    >
+                      {t("billing.resume")}
+                    </Button>
+                  ) : confirmCancel ? (
+                    <>
+                      <span className="text-sm">
+                        {t("billing.cancelConfirm", {
+                          date: overview.subscription.currentPeriodEnd
+                            ? new Date(
+                                overview.subscription.currentPeriodEnd
+                              ).toLocaleDateString(language)
+                            : "",
+                        })}
+                      </span>
+                      <Button
+                        variant="destructive"
+                        disabled={actions.pending}
+                        onClick={() => {
+                          setConfirmCancel(false)
+                          void actions.cancelPlan()
+                        }}
+                      >
+                        {t("billing.cancelConfirmYes")}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        onClick={() => setConfirmCancel(false)}
+                      >
+                        {t("billing.cancelConfirmNo")}
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      onClick={() => setConfirmCancel(true)}
+                    >
+                      {t("billing.cancel")}
+                    </Button>
+                  )}
+                </CardContent>
               )}
-            </CardContent>
-          )}
+          </>
+        )}
       </Card>
 
       <div className="flex flex-wrap items-end gap-4">
@@ -160,7 +202,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
             </NativeSelectOption>
           </NativeSelect>
         </label>
-        {currencies.length > 1 && (
+        {currencies.length > 0 && (
           <label className="flex flex-col gap-1 text-sm">
             {t("billing.currency")}
             <NativeSelect
@@ -177,7 +219,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
         )}
       </div>
 
-      {overview.providers.length === 0 && (
+      {payable.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {t("billing.noMethods")}
         </p>
@@ -188,13 +230,24 @@ export function BillingPage({ orgId }: { orgId: string }) {
           const price = plan.prices.find(
             (x) => x.currency === currency && x.interval === interval
           )
+          // The plan the organisation is already paying for is marked
+          // current and offers no buy buttons (#1924); every other card,
+          // including a lapsed plan's own card, keeps both pay paths.
+          const current = isCurrentPaidPlan(overview.subscription, plan.id)
           return (
             <Card key={plan.id}>
               <CardHeader>
-                <CardTitle>{plan.name}</CardTitle>
+                <CardTitle className="flex flex-wrap items-center gap-2">
+                  {plan.name}
+                  {current && (
+                    <Badge variant="secondary">
+                      {t("billing.currentPlan")}
+                    </Badge>
+                  )}
+                </CardTitle>
                 <CardDescription>
                   {price
-                    ? `${money(price.amountMinor, price.currency)} ${
+                    ? `${money(price.amountMinor, price.currency, language)} ${
                         interval === "monthly"
                           ? t("billing.perMonth")
                           : t("billing.perYear")
@@ -202,7 +255,7 @@ export function BillingPage({ orgId }: { orgId: string }) {
                     : t("billing.noPrice")}
                 </CardDescription>
               </CardHeader>
-              {price && overview.providers.length > 0 && (
+              {!current && price && payable.length > 0 && (
                 <CardContent className="flex flex-col gap-2">
                   {redirect.map((p) => (
                     <Button
@@ -295,7 +348,8 @@ export function BillingPage({ orgId }: { orgId: string }) {
                   }}
                 >
                   <div className="font-medium">
-                    {inv.number} · {money(inv.totalMinor, inv.currency)}
+                    {inv.number} ·{" "}
+                    {money(inv.totalMinor, inv.currency, language)}
                   </div>
                   {inv.transferStatus === "rejected" && (
                     <p className="text-destructive">
@@ -359,7 +413,8 @@ function InvoiceRow({
   inv: BillingInvoiceView
   orgId: string
 }) {
-  const { t } = useTranslation("organization")
+  const { t, i18n } = useTranslation("organization")
+  const language = i18n.resolvedLanguage ?? i18n.language
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <span>
@@ -370,7 +425,7 @@ function InvoiceRow({
           <Badge variant="outline">{t("billing.transferPending")}</Badge>
         )}
         <Badge variant="secondary">{t(`billing.statuses.${inv.status}`)}</Badge>
-        <span>{money(inv.totalMinor, inv.currency)}</span>
+        <span>{money(inv.totalMinor, inv.currency, language)}</span>
         {inv.status === "paid" && (
           <ReceiptDialog orgId={orgId} invoiceId={inv.id} />
         )}

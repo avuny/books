@@ -86,7 +86,12 @@ export function usePurchaseOrder(orgId: string, id: string) {
     () => (query.data?.data ? (query.data.data as PurchaseOrderDto) : null),
     [query.data]
   )
-  return { order, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
+  return {
+    order,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
 }
 
 export function usePurchaseOrderAbilities(orgId: string) {
@@ -131,7 +136,8 @@ export function usePurchaseOrderAbilities(orgId: string) {
       canPostReceipt: hasPermission(s, "post:purchase-receipt"),
       canReverseReceipt: hasPermission(s, "reverse:purchase-receipt"),
       canManagePaymentTerms:
-        hasPermission(s, "create:payment-term") && hasPermission(s, "update:payment-term"),
+        hasPermission(s, "create:payment-term") &&
+        hasPermission(s, "update:payment-term"),
     }
   }, [snapshot])
 }
@@ -142,9 +148,13 @@ function useInvalidatePurchaseOrders(orgId: string) {
   const queryClient = useQueryClient()
   return (id?: string) =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListPurchaseOrdersQueryKey(orgId) }),
+      queryClient.invalidateQueries({
+        queryKey: getListPurchaseOrdersQueryKey(orgId),
+      }),
       id
-        ? queryClient.invalidateQueries({ queryKey: getGetPurchaseOrderQueryKey(orgId, id) })
+        ? queryClient.invalidateQueries({
+            queryKey: getGetPurchaseOrderQueryKey(orgId, id),
+          })
         : Promise.resolve(),
     ])
 }
@@ -156,25 +166,31 @@ export function useDeletePurchaseOrderMutation(orgId: string) {
 
 export function useConfirmPurchaseOrderMutation(orgId: string) {
   const invalidate = useInvalidatePurchaseOrders(orgId)
-  return useConfirmPurchaseOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useConfirmPurchaseOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 export function useClosePurchaseOrderMutation(orgId: string) {
   const invalidate = useInvalidatePurchaseOrders(orgId)
-  return useClosePurchaseOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useClosePurchaseOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 export function useCancelPurchaseOrderMutation(orgId: string) {
   const invalidate = useInvalidatePurchaseOrders(orgId)
-  return useCancelPurchaseOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useCancelPurchaseOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 /* ------------------------------ form helpers ------------------------------ */
 
 import {
   getItem,
+  getItemUnits,
   getListItemOptionsQueryKey,
-  getUnitCollection,
   listItemOptions,
   getListPurchaseReceiptsQueryKey,
   getListPurchaseShipmentsQueryKey,
@@ -199,6 +215,7 @@ import {
   usePreviewPurchaseOrderNumber,
 } from "@/api"
 import { useCursorOptions } from "../lib/options/use-cursor-options"
+import { buildItemUnitOptions } from "../item-module/lib/item-unit-options"
 
 export function useCreatePurchaseOrderMutation(orgId: string) {
   const invalidate = useInvalidatePurchaseOrders(orgId)
@@ -207,14 +224,23 @@ export function useCreatePurchaseOrderMutation(orgId: string) {
 
 export function usePurchaseOrderDefaults(orgId: string) {
   const query = usePreviewPurchaseOrderNumber(orgId)
-  return { today: query.data?.data?.today, currency: query.data?.data?.currency, number: query.data?.data?.number }
+  return {
+    today: query.data?.data?.today,
+    currency: query.data?.data?.currency,
+    number: query.data?.data?.number,
+  }
 }
 
 export function usePaymentTermOptions(orgId: string) {
   const query = useListPaymentTerms(orgId)
   return useMemo(
     () =>
-      ((query.data?.data as { items?: { id: string; name: string }[] } | undefined)?.items ?? []).map((p) => ({
+      (
+        (
+          query.data?.data as
+            { items?: { id: string; name: string }[] } | undefined
+        )?.items ?? []
+      ).map((p) => ({
         value: p.id,
         label: p.name,
       })),
@@ -226,10 +252,12 @@ export function useWarehouseOptions(orgId: string) {
   const query = useListWarehouseOptions(orgId, { limit: 50 })
   const options = useMemo(
     () =>
-      (query.data?.data?.items ?? []).map((w: { id: string; name: string }) => ({
-        value: w.id,
-        label: w.name,
-      })),
+      (query.data?.data?.items ?? []).map(
+        (w: { id: string; name: string }) => ({
+          value: w.id,
+          label: w.name,
+        })
+      ),
     [query.data]
   )
   return { options, isLoading: query.isLoading }
@@ -238,15 +266,21 @@ export function useWarehouseOptions(orgId: string) {
 export function useStockLocationOptions(orgId: string, warehouseId?: string) {
   const query = useListWarehouseLocationOptions(
     orgId,
-    { warehouseId: warehouseId || undefined, stockableOnly: "true" as never, limit: 50 },
+    {
+      warehouseId: warehouseId || undefined,
+      stockableOnly: "true" as never,
+      limit: 50,
+    },
     { query: { enabled: Boolean(warehouseId) } }
   )
   return useMemo(
     () =>
-      (query.data?.data?.items ?? []).map((l: { id: string; name?: string; code?: string }) => ({
-        value: l.id,
-        label: (l.name ?? l.code ?? l.id) as string,
-      })),
+      (query.data?.data?.items ?? []).map(
+        (l: { id: string; name?: string; code?: string }) => ({
+          value: l.id,
+          label: (l.name ?? l.code ?? l.id) as string,
+        })
+      ),
     [query.data]
   )
 }
@@ -254,12 +288,20 @@ export function useStockLocationOptions(orgId: string, warehouseId?: string) {
 /** Async picker source for stockable locations of one warehouse (search and paging like the item picker). */
 export function useLocationSource(orgId: string, warehouseId?: string) {
   return useCursorOptions({
-    queryKey: getListWarehouseLocationOptionsQueryKey(orgId, { warehouseId: warehouseId || undefined }),
+    queryKey: getListWarehouseLocationOptionsQueryKey(orgId, {
+      warehouseId: warehouseId || undefined,
+    }),
     fetchPage: async ({ cursor, search, limit, signal }) =>
       (
         await listWarehouseLocationOptions(
           orgId,
-          { warehouseId: warehouseId || undefined, stockableOnly: "true" as never, cursor, search, limit },
+          {
+            warehouseId: warehouseId || undefined,
+            stockableOnly: "true" as never,
+            cursor,
+            search,
+            limit,
+          },
           { signal }
         )
       ).data,
@@ -271,7 +313,8 @@ export function useItemSource(orgId: string) {
   return useCursorOptions({
     queryKey: getListItemOptionsQueryKey(orgId),
     fetchPage: async ({ cursor, search, limit, signal }) =>
-      (await listItemOptions(orgId, { cursor, search, limit }, { signal })).data,
+      (await listItemOptions(orgId, { cursor, search, limit }, { signal }))
+        .data,
     enabled: Boolean(orgId),
   })
 }
@@ -281,42 +324,56 @@ function trimDecimal(v: string): string {
   return v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v
 }
 
-/** Units an item can be ordered in: its unit collection, plus the base unit. */
+/**
+ * Units an item can be ordered in, from the #568 lookup: base, then collection units or
+ * globally convertible units marked with the caller's localized label (#570). The lookup
+ * carries selling prices only, so a global unit's cost default is base cost x its factor,
+ * derived by `pickUnitPrice` from `factorByUnit` — editable on the line.
+ */
 export async function fetchItemUnits(
   orgId: string,
-  itemId: string
-): Promise<{ baseUnitId: string; units: { value: string; label: string }[]; costPrice: string | null; unitCostPrices: Record<string, string> }> {
+  itemId: string,
+  viaGlobalRuleLabel = ""
+): Promise<{
+  baseUnitId: string
+  units: { value: string; label: string }[]
+  costPrice: string | null
+  unitCostPrices: Record<string, string>
+  factorByUnit: Record<string, string>
+}> {
   try {
-    const item = (await getItem(orgId, itemId)).data
-    const base = {
-      value: item.baseUnit.id,
-      label: `${item.baseUnit.name} (${item.baseUnit.symbol})`,
-    }
-    const costPrice = item.costPrice ? trimDecimal(item.costPrice) : null
+    const [item, lookup] = await Promise.all([
+      getItem(orgId, itemId).then((r) => r.data),
+      getItemUnits(orgId, itemId).then((r) => r.data),
+    ])
+    const shaped = buildItemUnitOptions(lookup.units, viaGlobalRuleLabel)
     const unitCostPrices: Record<string, string> = {}
     for (const up of item.unitPrices ?? []) {
       if (up.costPrice) unitCostPrices[up.unit.id] = trimDecimal(up.costPrice)
     }
-    if (!item.unitCollectionId) return { baseUnitId: item.baseUnit.id, units: [base], costPrice, unitCostPrices }
-    const collection = (await getUnitCollection(orgId, item.unitCollectionId)).data
-    const units = (collection.units ?? []).map((u: { id: string; name: string; symbol: string }) => ({
-      value: u.id,
-      label: `${u.name} (${u.symbol})`,
-    }))
     return {
-      baseUnitId: item.baseUnit.id,
-      costPrice,
+      baseUnitId: shaped.baseUnitId,
+      units: shaped.options,
+      costPrice: item.costPrice ? trimDecimal(item.costPrice) : null,
       unitCostPrices,
-      units: units.some((u: { value: string }) => u.value === item.baseUnit.id) ? units : [base, ...units],
+      factorByUnit: shaped.factorByUnit,
     }
   } catch {
-    return { baseUnitId: "", units: [], costPrice: null, unitCostPrices: {} }
+    return {
+      baseUnitId: "",
+      units: [],
+      costPrice: null,
+      unitCostPrices: {},
+      factorByUnit: {},
+    }
   }
 }
 
 export function useUpdatePurchaseOrderMutation(orgId: string) {
   const invalidate = useInvalidatePurchaseOrders(orgId)
-  return useUpdatePurchaseOrder({ mutation: { onSuccess: (_r, v) => invalidate(v.id) } })
+  return useUpdatePurchaseOrder({
+    mutation: { onSuccess: (_r, v) => invalidate(v.id) },
+  })
 }
 
 /* -------------------------------- shipments ------------------------------- */
@@ -326,7 +383,9 @@ export type ShipmentDto = import("@avuny/contracts").PurchaseShipmentDto
 export function usePurchaseShipments(orgId: string, orderId: string) {
   const query = useListPurchaseShipments(orgId, orderId)
   const shipments = useMemo(
-    () => ((query.data?.data as { items?: ShipmentDto[] } | undefined)?.items ?? []) as ShipmentDto[],
+    () =>
+      ((query.data?.data as { items?: ShipmentDto[] } | undefined)?.items ??
+        []) as ShipmentDto[],
     [query.data]
   )
   return { shipments, isLoading: query.isLoading }
@@ -337,24 +396,32 @@ function useInvalidateShipments(orgId: string, orderId: string) {
   const invalidateOrders = useInvalidatePurchaseOrders(orgId)
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListPurchaseShipmentsQueryKey(orgId, orderId) }),
+      queryClient.invalidateQueries({
+        queryKey: getListPurchaseShipmentsQueryKey(orgId, orderId),
+      }),
       invalidateOrders(orderId),
     ])
 }
 
 export function useCreateShipmentMutation(orgId: string, orderId: string) {
   const invalidate = useInvalidateShipments(orgId, orderId)
-  return useCreatePurchaseShipment({ mutation: { onSuccess: () => invalidate() } })
+  return useCreatePurchaseShipment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 export function usePostShipmentMutation(orgId: string, orderId: string) {
   const invalidate = useInvalidateShipments(orgId, orderId)
-  return usePostPurchaseShipment({ mutation: { onSuccess: () => invalidate() } })
+  return usePostPurchaseShipment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 export function useReverseShipmentMutation(orgId: string, orderId: string) {
   const invalidate = useInvalidateShipments(orgId, orderId)
-  return useReversePurchaseShipment({ mutation: { onSuccess: () => invalidate() } })
+  return useReversePurchaseShipment({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /* -------------------------------- receipts -------------------------------- */
@@ -364,7 +431,9 @@ export type ReceiptDto = import("@avuny/contracts").PurchaseReceiptDto
 export function usePurchaseReceipts(orgId: string, orderId: string) {
   const query = useListPurchaseReceipts(orgId, orderId)
   const receipts = useMemo(
-    () => ((query.data?.data as { items?: ReceiptDto[] } | undefined)?.items ?? []) as ReceiptDto[],
+    () =>
+      ((query.data?.data as { items?: ReceiptDto[] } | undefined)?.items ??
+        []) as ReceiptDto[],
     [query.data]
   )
   return { receipts, isLoading: query.isLoading }
@@ -375,14 +444,18 @@ function useInvalidateReceipts(orgId: string, orderId: string) {
   const invalidateOrders = useInvalidatePurchaseOrders(orgId)
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: getListPurchaseReceiptsQueryKey(orgId, orderId) }),
+      queryClient.invalidateQueries({
+        queryKey: getListPurchaseReceiptsQueryKey(orgId, orderId),
+      }),
       invalidateOrders(orderId),
     ])
 }
 
 export function useCreateReceiptMutation(orgId: string, orderId: string) {
   const invalidate = useInvalidateReceipts(orgId, orderId)
-  return useCreatePurchaseReceipt({ mutation: { onSuccess: () => invalidate() } })
+  return useCreatePurchaseReceipt({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 export function usePostReceiptMutation(orgId: string, orderId: string) {
@@ -392,7 +465,9 @@ export function usePostReceiptMutation(orgId: string, orderId: string) {
 
 export function useReverseReceiptMutation(orgId: string, orderId: string) {
   const invalidate = useInvalidateReceipts(orgId, orderId)
-  return useReversePurchaseReceipt({ mutation: { onSuccess: () => invalidate() } })
+  return useReversePurchaseReceipt({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /* ------------------------------ payment terms ----------------------------- */
@@ -402,7 +477,9 @@ export type PaymentTermRow = import("@avuny/contracts").PaymentTermDto
 export function usePaymentTermsAdmin(orgId: string) {
   const query = useListPaymentTerms(orgId, { includeInactive: "true" } as never)
   const terms = useMemo(
-    () => ((query.data?.data as { items?: PaymentTermRow[] } | undefined)?.items ?? []) as PaymentTermRow[],
+    () =>
+      ((query.data?.data as { items?: PaymentTermRow[] } | undefined)?.items ??
+        []) as PaymentTermRow[],
     [query.data]
   )
   return { terms, isLoading: query.isLoading }
@@ -410,7 +487,10 @@ export function usePaymentTermsAdmin(orgId: string) {
 
 export function usePaymentTermMutations(orgId: string) {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: getListPaymentTermsQueryKey(orgId) })
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: getListPaymentTermsQueryKey(orgId),
+    })
   return {
     create: useCreatePaymentTerm({ mutation: { onSuccess: refresh } }),
     update: useUpdatePaymentTerm({ mutation: { onSuccess: refresh } }),

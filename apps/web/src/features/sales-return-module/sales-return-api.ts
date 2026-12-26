@@ -4,7 +4,11 @@
  */
 import { useMemo } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { hasPermission, type PermissionSnapshot, type PermissionStatement } from "@avuny/contracts"
+import {
+  hasPermission,
+  type PermissionSnapshot,
+  type PermissionStatement,
+} from "@avuny/contracts"
 
 import {
   getListSalesReturnsQueryKey,
@@ -19,7 +23,12 @@ import type { SalesReturnDto } from "./types"
 
 const NO_RETURNS: SalesReturnDto[] = []
 
-function normalizeStatement(s: { effect?: string; resource: string; action: string; resourceId?: string }): PermissionStatement {
+function normalizeStatement(s: {
+  effect?: string
+  resource: string
+  action: string
+  resourceId?: string
+}): PermissionStatement {
   return {
     effect: s.effect === "deny" ? "deny" : "allow",
     resource: s.resource as PermissionStatement["resource"],
@@ -30,16 +39,35 @@ function normalizeStatement(s: { effect?: string; resource: string; action: stri
 
 export function useSalesReturns(orgId: string) {
   const query = useListSalesReturns(orgId)
-  const returns = useMemo(() => (query.data?.data?.items ?? NO_RETURNS) as SalesReturnDto[], [query.data])
-  return { returns, total: query.data?.data?.total ?? 0, isLoading: query.isLoading, error: query.error }
+  const returns = useMemo(
+    () => (query.data?.data?.items ?? NO_RETURNS) as SalesReturnDto[],
+    [query.data]
+  )
+  return {
+    returns,
+    total: query.data?.data?.total ?? 0,
+    isLoading: query.isLoading,
+    error: query.error,
+    // #1295/#1282: a list that shows rows from a successful load and then fails to refetch has
+    // to offer the retry that clears the warning, so the screen hands this to DataTable.
+    refetch: query.refetch,
+  }
 }
 
 export function useSalesReturnAbilities(orgId: string) {
   const query = useGetMyPermissions(orgId)
   const snapshot = query.data?.data
   return useMemo(() => {
-    if (!snapshot) return { canPostReturn: false, canReverseReturn: false, canDeleteReturn: false }
-    const s: PermissionSnapshot = { isOwner: snapshot.isOwner, statements: (snapshot.statements ?? []).map(normalizeStatement) }
+    if (!snapshot)
+      return {
+        canPostReturn: false,
+        canReverseReturn: false,
+        canDeleteReturn: false,
+      }
+    const s: PermissionSnapshot = {
+      isOwner: snapshot.isOwner,
+      statements: (snapshot.statements ?? []).map(normalizeStatement),
+    }
     return {
       canPostReturn: hasPermission(s, "post:sales-return"),
       canReverseReturn: hasPermission(s, "reverse:sales-return"),

@@ -227,6 +227,13 @@ export const organizationInvitations = pgTable(
     orgId: orgRef(),
     identifier: text("identifier").notNull(), // email (extensible to phone/username later)
     roleId: uuid("role_id").references(() => roles.id, { onDelete: "set null" }), // which role the invited user gets
+    // Fingerprint of the role's permission statements at the moment this invitation was created (#706).
+    // It exists so acceptance can tell whether the role still means what it meant when it was granted:
+    // the inviter's authority is judged at creation and honored at acceptance, but a role whose statements
+    // changed in between is withheld and recorded instead of applied. Written once, at creation; never
+    // rewritten by a resend or anything else. NULL means the row predates the column, and NULL is treated as
+    // "no verdict available" - the role is applied, because absence of data is not a positive mismatch.
+    roleFingerprint: text("role_fingerprint"),
     inviteeUserId: uuid("invitee_user_id").references(() => users.id, {
       onDelete: "restrict",
     }),

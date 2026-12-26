@@ -13,21 +13,28 @@ function emptyToNull(val?: string | null): string | null {
   return trimmed.length > 0 ? trimmed : null
 }
 
-function areEmailsEqual(a: PartyDto["emails"], b: PartyFormValues["emails"]): boolean {
+function areEmailsEqual(
+  a: PartyDto["emails"],
+  b: PartyFormValues["emails"]
+): boolean {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) {
     const orig = a[i]
     const cur = b[i]
     if (!orig || !cur) return false
     if (orig.id !== cur.contactId) return false
-    if (orig.email.trim().toLowerCase() !== cur.email.trim().toLowerCase()) return false
+    if (orig.email.trim().toLowerCase() !== cur.email.trim().toLowerCase())
+      return false
     if ((orig.label ?? null) !== emptyToNull(cur.label)) return false
     if (orig.isPrimary !== cur.isPrimary) return false
   }
   return true
 }
 
-function arePhonesEqual(a: PartyDto["phones"], b: PartyFormValues["phones"]): boolean {
+function arePhonesEqual(
+  a: PartyDto["phones"],
+  b: PartyFormValues["phones"]
+): boolean {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) {
     const orig = a[i]
@@ -41,7 +48,10 @@ function arePhonesEqual(a: PartyDto["phones"], b: PartyFormValues["phones"]): bo
   return true
 }
 
-function areAddressesEqual(a: PartyDto["addresses"], b: PartyFormValues["addresses"]): boolean {
+function areAddressesEqual(
+  a: PartyDto["addresses"],
+  b: PartyFormValues["addresses"]
+): boolean {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) {
     const orig = a[i]
@@ -50,11 +60,15 @@ function areAddressesEqual(a: PartyDto["addresses"], b: PartyFormValues["address
     if (orig.id !== cur.contactId) return false
     if ((orig.label ?? null) !== emptyToNull(cur.label)) return false
     if (orig.addressLine1.trim() !== cur.addressLine1.trim()) return false
-    if ((orig.addressLine2 ?? null) !== emptyToNull(cur.addressLine2)) return false
+    if ((orig.addressLine2 ?? null) !== emptyToNull(cur.addressLine2))
+      return false
     if ((orig.city ?? null) !== emptyToNull(cur.city)) return false
     if ((orig.state ?? null) !== emptyToNull(cur.state)) return false
     if ((orig.postalCode ?? null) !== emptyToNull(cur.postalCode)) return false
-    if ((orig.countryCode ?? null) !== emptyToNull(cur.countryCode)?.toUpperCase()) return false
+    if (
+      (orig.countryCode ?? null) !== emptyToNull(cur.countryCode)?.toUpperCase()
+    )
+      return false
     if (orig.isPrimary !== cur.isPrimary) return false
   }
   return true

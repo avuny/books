@@ -1,9 +1,9 @@
 import type { MiddlewareHandler } from "hono"
-import type { PermissionKey } from "@avuny/contracts"
 import type { SalesDeliveryService } from "../sales-delivery.service.js"
+import type { RequirePermission } from "../../role/role.middleware.js"
 
 export interface RouteDeps {
   service: SalesDeliveryService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }

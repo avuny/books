@@ -13,9 +13,7 @@ describe("publishGateState", () => {
   it("refuses to confirm a draft the rules reject, and carries the issues", () => {
     const state = publishGateState({
       ...clean,
-      issues: [
-        { rule: "LR1", path: "pages.home.slug.ar", message: "missing" },
-      ],
+      issues: [{ rule: "LR1", path: "pages.home.slug.ar", message: "missing" }],
     })
     expect(state.kind).toBe("issues")
     if (state.kind === "issues") expect(state.issues).toHaveLength(1)
@@ -34,7 +32,10 @@ describe("publishGateState", () => {
   it("says publishing would change nothing when the hash already matches live", () => {
     // The capture showed the confirmation reading "the live hash moves from X to X", which is true
     // and useless: the operator needs to know the publish is a no-op before they click it.
-    const state = publishGateState({ ...clean, liveContentHash: "a".repeat(64) })
+    const state = publishGateState({
+      ...clean,
+      liveContentHash: "a".repeat(64),
+    })
     expect(state.kind).toBe("confirm")
     if (state.kind === "confirm") expect(state.unchanged).toBe(true)
   })

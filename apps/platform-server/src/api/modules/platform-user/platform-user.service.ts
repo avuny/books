@@ -46,6 +46,25 @@ import type { RequestContext } from "../platform-auth/platform-auth.service.js"
 type R<T> = Result<T, Code>
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null)
 
+/**
+ * #1060: the membership select joins organizations, and both tables carry an
+ * `id` column, so the generated SQL carried the same output label twice.
+ * Every joined column carries an explicit alias; exported so the integration
+ * test can assert the generated SQL from this object, not a copy.
+ */
+export const membershipSelect = {
+  id: sql<string>`${organizationUsers.id}`.as("organization_user_id"),
+  type: organizationUsers.type,
+  isActive: organizationUsers.isActive,
+  organizationId: sql<string>`${organizations.id}`.as("organization_id"),
+  organizationCode: sql<string>`${organizations.code}`.as(
+    "organization_code"
+  ),
+  organizationName: sql<string>`${organizations.name}`.as(
+    "organization_name"
+  ),
+}
+
 async function primaryEmails(db: DB, ids: string[]) {
   const map = new Map<string, string>()
   if (ids.length === 0) return map
@@ -171,14 +190,7 @@ export async function getUser(
     .from(userIdentifiers)
     .where(eq(userIdentifiers.userId, userId))
   const members = await db
-    .select({
-      id: organizationUsers.id,
-      type: organizationUsers.type,
-      isActive: organizationUsers.isActive,
-      organizationId: organizations.id,
-      organizationCode: organizations.code,
-      organizationName: organizations.name,
-    })
+    .select(membershipSelect)
     .from(organizationUsers)
     .innerJoin(organizations, eq(organizations.id, organizationUsers.orgId))
     .where(eq(organizationUsers.userId, userId))

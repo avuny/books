@@ -42,7 +42,9 @@ export function BranchDialog({
         {/* The form's own heading is visible; this one names the dialog for screen readers. */}
         <DialogHeader className="sr-only">
           <DialogTitle>{t(`branch.${mode}.title`)}</DialogTitle>
-          <DialogDescription>{t(`branch.${mode}.description`)}</DialogDescription>
+          <DialogDescription>
+            {t(`branch.${mode}.description`)}
+          </DialogDescription>
         </DialogHeader>
 
         {branchId ? (

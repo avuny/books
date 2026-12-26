@@ -6,12 +6,12 @@ import type { HalfDayOption } from "./leave-request-form-schema.js"
 import type { LeaveRequestFormCopy } from "./leave-request-form-types.js"
 
 export function useLeaveRequestFormCopy(
-  mode: "create" | "update",
+  mode: "create" | "update"
 ): LeaveRequestFormCopy {
   const { t } = useTranslation("leave")
 
   const halfDayOptions = (
-    field: "startHalfDay" | "endHalfDay",
+    field: "startHalfDay" | "endHalfDay"
   ): { value: HalfDayOption; label: string }[] => [
     { value: "full", label: t(`fields.${field}.options.full`) },
     { value: "half", label: t(`fields.${field}.options.half`) },

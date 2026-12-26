@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { boolean, check, date, foreignKey, index, integer, pgTable, text, unique, uniqueIndex, uuid, bigint } from "drizzle-orm/pg-core"
+import { boolean, check, date, foreignKey, index, integer, jsonb, pgTable, text, unique, uniqueIndex, uuid, bigint } from "drizzle-orm/pg-core"
 import {
     TAX_BEHAVIORS,
     TAX_CLASS_KINDS,
@@ -38,12 +38,25 @@ export const taxGroups = pgTable(
         code: text("code").notNull(),
         nameEn: text("name_en").notNull(),
         nameAr: text("name_ar").notNull(),
+        // Scalable translations map (#2075). Holds non-base locales only; `name_en`
+        // stays the canonical base until the rename step. `name_ar` is the legacy
+        // column and is still written and read until the drop slice.
+        nameTranslations: jsonb("name_translations")
+            .$type<Record<string, string>>()
+            .notNull()
+            .default({}),
         status: text("status").notNull().default("DRAFT"),
         ...timestamps(),
     },
     (t) => [
         unique("ux_tax_group_org_id").on(t.orgId, t.id),
         uniqueIndex("ux_tax_group_org_code").on(t.orgId, sql`lower(${t.code})`),
+        // Read path for a display name in a locale (#2075): the Arabic name if the
+        // map has one, otherwise the base name. Mirrors the HR pilot's index.
+        index("ix_tax_group_org_name_ar").on(
+            t.orgId,
+            sql`lower(coalesce(${t.nameTranslations}->>'ar', ${t.nameEn}))`
+        ),
         check("ck_tax_group_code_len", lengthBetween(t.code, 1, TAX_CODE_MAX_LENGTH)),
         check("ck_tax_group_name_en_len", lengthBetween(t.nameEn, 1, TAX_NAME_MAX_LENGTH)),
         check("ck_tax_group_name_ar_len", lengthBetween(t.nameAr, 1, TAX_NAME_MAX_LENGTH)),
@@ -97,12 +110,21 @@ export const taxClasses = pgTable(
         code: text("code").notNull(),
         nameEn: text("name_en").notNull(),
         nameAr: text("name_ar").notNull(),
+        // Scalable translations map (#2075). See tax_groups above.
+        nameTranslations: jsonb("name_translations")
+            .$type<Record<string, string>>()
+            .notNull()
+            .default({}),
         isActive: boolean("is_active").notNull().default(true),
         ...timestamps(),
     },
     (t) => [
         unique("ux_tax_class_org_id").on(t.orgId, t.id),
         uniqueIndex("ux_tax_class_org_kind_code").on(t.orgId, t.kind, sql`lower(${t.code})`),
+        index("ix_tax_class_org_name_ar").on(
+            t.orgId,
+            sql`lower(coalesce(${t.nameTranslations}->>'ar', ${t.nameEn}))`
+        ),
         check("ck_tax_class_kind", sql`${t.kind} IN (${list(TAX_CLASS_KINDS)})`),
         check("ck_tax_class_code_len", lengthBetween(t.code, 1, TAX_CODE_MAX_LENGTH)),
         check("ck_tax_class_name_en_len", lengthBetween(t.nameEn, 1, TAX_NAME_MAX_LENGTH)),

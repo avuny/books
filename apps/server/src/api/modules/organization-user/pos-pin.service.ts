@@ -2,6 +2,7 @@ import {
   ORG_USER_AUDIT_EVENTS,
   POS_PIN_ORG_THROTTLE_MAX_FAILURES,
   POS_PIN_ORG_THROTTLE_WINDOW_MINUTES,
+  POS_PIN_PBKDF2_ITERATIONS,
   type ChangePosPinInput,
   type EnrollPosPinInput,
   type PermissionKey,
@@ -150,6 +151,17 @@ export function createPosPinMethods({
       return fail({
         error: Err.ORGANIZATION_USER_POS_PIN_NOT_ENROLLED,
         msg: "No active POS PIN is enrolled for this membership",
+      })
+    }
+    if (cred.pinIterations > POS_PIN_PBKDF2_ITERATIONS) {
+      // Enrolled above the Workers deriveBits cap (#2143): this credential can
+      // never verify on the Worker, however correct the PIN is. Report it as
+      // its own state instead of counting a failed attempt or locking the
+      // member out; only an administrator reset and re-enrollment at the
+      // capped count fixes it (the stored-iteration migration path).
+      return fail({
+        error: Err.ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED,
+        msg: "This POS PIN was set with outdated security parameters and must be reset by an administrator",
       })
     }
     if ((cred.pinPepperVersion ?? 0) !== posPinPepperVersion) {

@@ -66,7 +66,9 @@ export function createDashboardActivity(db: DB): DashboardActivity {
       const rows = await db
         .select({
           id: salesInvoices.id,
-          number: salesInvoices.number,
+          // POSTED is written in the same statement as the number (#2145), and this query is POSTED-only,
+          // so the coalesce states the invariant for the type rather than inventing a fallback value.
+          number: sql<string>`coalesce(${salesInvoices.number}, '')`,
           date: salesInvoices.invoiceDate,
           amount: sql<string>`${salesInvoices.totalAmount}::text`,
           currency: salesInvoices.currency,

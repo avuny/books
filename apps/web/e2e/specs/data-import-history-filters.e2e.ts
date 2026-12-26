@@ -120,6 +120,8 @@ test.describe("import history filters (real browser, real API, real database)", 
     // A value that is not a status is dropped, and the list opens unfiltered.
     await page.goto(`${history}?status=NOPE`)
     await expect(status).toHaveValue("", { timeout: 15_000 })
-    await expect(page.getByText(t("import.history.emptyFiltered"))).toHaveCount(0)
+    await expect(page.getByText(t("import.history.emptyFiltered"))).toHaveCount(
+      0
+    )
   })
 })

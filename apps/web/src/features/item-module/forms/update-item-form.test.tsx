@@ -68,7 +68,9 @@ const pickers = (item: ItemDto): ItemPickers => ({
   taxClass: {
     copy: comboboxCopy,
     source: source(),
-    initialOption: item.taxClassId ? { id: item.taxClassId, name: "Standard" } : null,
+    initialOption: item.taxClassId
+      ? { id: item.taxClassId, name: "Standard" }
+      : null,
   },
   openingStockLocation: { copy: comboboxCopy, source: source() },
 })
@@ -86,6 +88,7 @@ const item = (mode: ItemDto["unitMode"]): ItemDto => ({
     id: uuid(2),
     orgId: null,
     name: "Kilogram",
+    nameAr: "كيلوغرام",
     symbol: "kg",
     type: "weight",
     isActive: true,

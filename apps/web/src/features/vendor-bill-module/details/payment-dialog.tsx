@@ -33,7 +33,13 @@ type Props = {
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props) {
+export function BillPaymentDialog({
+  orgId,
+  bill,
+  mode,
+  canPay,
+  onClose,
+}: Props) {
   const { t, i18n } = useTranslation("vendor-bill")
   const { t: tp } = useTranslation("vendor-payment")
   const digits = currencyDigits(bill.currency)
@@ -41,7 +47,9 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
   const createPayment = useCreatePaymentMutation(orgId, bill.id)
   const postPayment = usePostPaymentMutation(orgId, bill.id)
 
-  const [choice, setChoice] = useState<PayChoice>(mode === "pay" ? "partial" : "later")
+  const [choice, setChoice] = useState<PayChoice>(
+    mode === "pay" ? "partial" : "later"
+  )
   const [amount, setAmount] = useState("")
   const [method, setMethod] = useState<"cash" | "bank">("bank")
   const [date, setDate] = useState(today())
@@ -53,12 +61,24 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
 
   const limit = mode === "pay" ? bill.outstandingAmount : bill.total
   const showPayFields = choice !== "later"
-  const choices: PayChoice[] = mode === "pay" ? ["paid", "partial"] : canPay ? ["later", "paid", "partial"] : ["later"]
+  const choices: PayChoice[] =
+    mode === "pay"
+      ? ["paid", "partial"]
+      : canPay
+        ? ["later", "paid", "partial"]
+        : ["later"]
 
   const submit = async () => {
     setError(null)
     const plan = planPayment(choice, amount, limit, digits)
-    if (!plan.ok) return setError(t(mode === "pay" ? "ui.payDialog.amountInvalid" : "ui.postDialog.amountInvalid"))
+    if (!plan.ok)
+      return setError(
+        t(
+          mode === "pay"
+            ? "ui.payDialog.amountInvalid"
+            : "ui.postDialog.amountInvalid"
+        )
+      )
     setBusy(true)
     try {
       if (mode === "post") await postBill.mutateAsync({ orgId, id: bill.id })
@@ -70,7 +90,9 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
             paymentDate: date,
             method,
             referenceNumber: reference.trim() || null,
-            allocations: [{ vendorBillId: bill.id, amountMinor: plan.amountMinor }],
+            allocations: [
+              { vendorBillId: bill.id, amountMinor: plan.amountMinor },
+            ],
             idempotencyKey,
           },
         })
@@ -90,11 +112,19 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t(`ui.${key}.title`, { number: bill.number })}</DialogTitle>
+          <DialogTitle>
+            {t(`ui.${key}.title`, { number: bill.number })}
+          </DialogTitle>
           <DialogDescription>
             {error ??
               (mode === "pay"
-                ? t("ui.payDialog.description", { amount: formatMinorAmount(bill.outstandingAmount, bill.currency, i18n.language) })
+                ? t("ui.payDialog.description", {
+                    amount: formatMinorAmount(
+                      bill.outstandingAmount,
+                      bill.currency,
+                      i18n.language
+                    ),
+                  })
                 : t("ui.postDialog.description"))}
           </DialogDescription>
         </DialogHeader>
@@ -103,10 +133,20 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
             <div className="flex flex-col gap-2">
               {choices.map((c) => (
                 <label key={c} className="flex items-start gap-2 text-sm">
-                  <input type="radio" name="pay-choice" checked={choice === c} onChange={() => setChoice(c)} className="mt-1" />
+                  <input
+                    type="radio"
+                    name="pay-choice"
+                    checked={choice === c}
+                    onChange={() => setChoice(c)}
+                    className="mt-1"
+                  />
                   <span>
-                    <span className="font-medium">{t(`ui.postDialog.${c}`)}</span>
-                    <span className="block text-xs text-muted-foreground">{t(`ui.postDialog.${c}Hint`)}</span>
+                    <span className="font-medium">
+                      {t(`ui.postDialog.${c}`)}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {t(`ui.postDialog.${c}Hint`)}
+                    </span>
                   </span>
                 </label>
               ))}
@@ -115,14 +155,35 @@ export function BillPaymentDialog({ orgId, bill, mode, canPay, onClose }: Props)
           {showPayFields ? (
             <div className="flex flex-col gap-2">
               {choice === "partial" ? (
-                <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder={t(`ui.${key}.amount`)} aria-label={t(`ui.${key}.amount`)} />
+                <Input
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  inputMode="decimal"
+                  placeholder={t(`ui.${key}.amount`)}
+                  aria-label={t(`ui.${key}.amount`)}
+                />
               ) : null}
-              <select className="h-9 rounded-md border bg-background px-2 text-sm" value={method} onChange={(e) => setMethod(e.target.value as "cash" | "bank")} aria-label={t(`ui.${key}.method`)}>
+              <select
+                className="h-9 rounded-md border bg-background px-2 text-sm"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as "cash" | "bank")}
+                aria-label={t(`ui.${key}.method`)}
+              >
                 <option value="bank">{tp("labels.method.bank")}</option>
                 <option value="cash">{tp("labels.method.cash")}</option>
               </select>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t(`ui.${key}.date`)} />
-              <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t(`ui.${key}.reference`)} aria-label={t(`ui.${key}.reference`)} />
+              <Input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                aria-label={t(`ui.${key}.date`)}
+              />
+              <Input
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                placeholder={t(`ui.${key}.reference`)}
+                aria-label={t(`ui.${key}.reference`)}
+              />
             </div>
           ) : null}
         </div>

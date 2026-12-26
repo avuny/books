@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { boolean, check, pgTable, text, unique } from "drizzle-orm/pg-core"
+import { boolean, check, jsonb, pgTable, text, unique } from "drizzle-orm/pg-core"
 import { pk, timestamps } from "../_helpers.js"
 
 /**
@@ -23,6 +23,13 @@ export const appTypes = pgTable(
     key: text("key").notNull(),
     nameEn: text("name_en").notNull(),
     nameAr: text("name_ar").notNull(),
+    // Translation map (#2073 catalog sub-slice, dual-write): non-English locales
+    // only, never `en`. `name_en` stays the canonical English base and `name_ar`
+    // stays written alongside the map until the drop/rename slice.
+    nameTranslations: jsonb("name_translations")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
     /**
      * Inactive hides a type from the picker without deleting it. Rows are never deleted:
      * applications and organisations reference them.

@@ -85,8 +85,9 @@ export function LeaveRequestList({
     pageIndex: 0,
     pageSize: 20,
   })
-  const [requestToEdit, setRequestToEdit] =
-    useState<LeaveRequestDto | null>(null)
+  const [requestToEdit, setRequestToEdit] = useState<LeaveRequestDto | null>(
+    null
+  )
   const [requestToCancel, setRequestToCancel] =
     useState<LeaveRequestDto | null>(null)
   const [requestToSubmit, setRequestToSubmit] =
@@ -99,7 +100,7 @@ export function LeaveRequestList({
 
   const resetPage = useCallback(
     () => setPagination((c) => ({ ...c, pageIndex: 0 })),
-    [],
+    []
   )
 
   /* data */
@@ -138,12 +139,12 @@ export function LeaveRequestList({
         return iso
       }
     },
-    [i18n.language],
+    [i18n.language]
   )
 
   const formatDays = useCallback(
     (halfUnits: number) => formatLeaveDays(halfUnits, i18n.language),
-    [i18n.language],
+    [i18n.language]
   )
 
   const hasActiveFilters = employeeId !== "" || leaveTypeId !== ""
@@ -156,7 +157,7 @@ export function LeaveRequestList({
   const describeRequest = useCallback(
     (request: LeaveRequestDto) =>
       getEmployeeName(request.employeeId) ?? request.employeeId,
-    [getEmployeeName],
+    [getEmployeeName]
   )
 
   /* row actions: view → submit / edit → approve / reject → cancel (no delete: D-LVE-1) */
@@ -171,7 +172,10 @@ export function LeaveRequestList({
         },
       ]
       const allowed = allowedLeaveRequestActions(request.status)
-      if ((abilities.canCreateRequest || abilities.canUpdateRequest) && allowed.canSubmit) {
+      if (
+        (abilities.canCreateRequest || abilities.canUpdateRequest) &&
+        allowed.canSubmit
+      ) {
         actions.push({
           id: "submit",
           label: t("actions.submit"),
@@ -201,7 +205,10 @@ export function LeaveRequestList({
           onSelect: () => setRequestToReject(request),
         })
       }
-      if ((abilities.canCreateRequest || abilities.canUpdateRequest) && allowed.canCancel) {
+      if (
+        (abilities.canCreateRequest || abilities.canUpdateRequest) &&
+        allowed.canCancel
+      ) {
         actions.push({
           id: "cancel",
           label: t("actions.cancel"),
@@ -217,7 +224,7 @@ export function LeaveRequestList({
       abilities.canCreateRequest,
       abilities.canUpdateRequest,
       abilities.canApproveRequest,
-    ],
+    ]
   )
 
   /* columns + table */
@@ -231,8 +238,7 @@ export function LeaveRequestList({
       decidedBy: t("table.decidedBy"),
       created: t("table.created"),
       actions: t("table.actions"),
-      actionsFor: (name) =>
-        t("table.actionsFor").replace("{name}", name),
+      actionsFor: (name) => t("table.actionsFor").replace("{name}", name),
       getStatusLabel,
       formatDate,
       formatDays,
@@ -241,12 +247,19 @@ export function LeaveRequestList({
       unknownEmployee: t("table.unknownEmployee"),
       unknownType: t("table.unknownType"),
     }),
-    [t, getStatusLabel, formatDate, formatDays, getEmployeeName, getLeaveTypeName],
+    [
+      t,
+      getStatusLabel,
+      formatDate,
+      formatDays,
+      getEmployeeName,
+      getLeaveTypeName,
+    ]
   )
 
   const columns = useMemo(
     () => createLeaveRequestColumns({ copy: columnsCopy, getActions }),
-    [columnsCopy, getActions],
+    [columnsCopy, getActions]
   )
 
   const table = useDataTable<LeaveRequestDto>({
@@ -312,8 +325,7 @@ export function LeaveRequestList({
     }
   }
 
-  const confirmRequest =
-    requestToCancel ?? requestToApprove ?? requestToSubmit
+  const confirmRequest = requestToCancel ?? requestToApprove ?? requestToSubmit
   const confirmKind = requestToCancel
     ? "cancel"
     : requestToApprove
@@ -396,7 +408,12 @@ export function LeaveRequestList({
           className="w-[220px]"
         />
         {hasActiveFilters ? (
-          <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={clearFilters}
+          >
             {t("list.filters.clear")}
           </Button>
         ) : null}
@@ -456,7 +473,7 @@ export function LeaveRequestList({
             actions={getActions(row.original)}
             actionsTriggerLabel={t("table.actionsFor").replace(
               "{name}",
-              describeRequest(row.original),
+              describeRequest(row.original)
             )}
             onClick={() => onViewRequest(row.original.id)}
           />
@@ -524,16 +541,16 @@ export function LeaveRequestList({
           (confirmKind === "cancel"
             ? t("cancel.description").replace(
                 "{name}",
-                confirmRequest ? describeRequest(confirmRequest) : "",
+                confirmRequest ? describeRequest(confirmRequest) : ""
               )
             : confirmKind === "submit"
               ? t("submit.description").replace(
                   "{name}",
-                  confirmRequest ? describeRequest(confirmRequest) : "",
+                  confirmRequest ? describeRequest(confirmRequest) : ""
                 )
               : t("approve.description").replace(
                   "{name}",
-                  confirmRequest ? describeRequest(confirmRequest) : "",
+                  confirmRequest ? describeRequest(confirmRequest) : ""
                 ))
         }
         confirmLabel={

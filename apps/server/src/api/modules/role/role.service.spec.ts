@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { OrganizationUser, Role, Tx } from "@avuny/db"
-import { REGISTERED_MODE_IDS, type EffectivePermissions, type PermissionStatement } from "@avuny/contracts"
+import type { EffectivePermissions, PermissionStatement } from "@avuny/contracts"
 import { createRoleService } from "./role.service.js"
 import type { PermissionResolver } from "./role.permissions.js"
 import type { RoleRepository } from "./role.repository.js"
 import type { OrganizationModeCatalogSource } from "../shared/organization-mode-catalog.source.js"
+
+// The sentence the caller is shown (#2166 review): asserted here so a wrong one cannot ship through
+// a green suite that only checks the code.
+const ESCALATION_MSG =
+  "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself"
 
 vi.mock("../../db.js", () => ({ db: {} }))
 
@@ -58,6 +63,7 @@ function setup() {
     countAssignments: vi.fn(async () => 0),
     countOrgAssignments: vi.fn(async () => 0),
     findMember: vi.fn(),
+    findMembership: vi.fn(async (): Promise<OrganizationUser | null> => null),
     listMemberRoles: vi.fn(async () => [] as Role[]),
     applyMemberRoles: vi.fn(async () => {}),
   }
@@ -293,7 +299,7 @@ describe("roleService", () => {
       it("a manager cannot grant a role with permissions they do not hold", async () => {
         t.repository.listStatementsForRoles.mockResolvedValue(new Map([["admin", [allow("*", "*")]]]))
         const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-sara", { roleIds: ["admin"] })
-        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
         expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
       })
 
@@ -307,7 +313,185 @@ describe("roleService", () => {
         t.repository.findMember.mockResolvedValue(member({ id: "m-mgr", userId: "u-mgr" }))
         t.repository.listStatementsForRoles.mockResolvedValue(new Map([["reader", [allow("role", "read")]]]))
         const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-mgr", { roleIds: ["reader"] })
-        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+        expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
+      })
+    })
+  })
+
+  /*
+   * #2136: writing a role's statements is itself a grant, and that path had no guard. `grantsAll`
+   * was asked only when an existing role was handed to somebody, so a holder of `update:role` could
+   * rewrite a role into `*:*`, and an administrator could drop a DENY it was carrying by replacing
+   * the statements of a custom role it holds.
+   */
+  describe("minting statements through create/update (#2136)", () => {
+    const wildcard = allow("*", "*")
+    const denyOrganizationDelete: PermissionStatement = {
+      effect: "deny",
+      resource: "organization" as PermissionStatement["resource"],
+      action: "delete" as PermissionStatement["action"],
+      resourceId: "*",
+    }
+    const actorWith = (statements: PermissionStatement[]): EffectivePermissions => ({
+      kind: "member",
+      orgUserId: "m-actor",
+      statements,
+    })
+
+    it("create refuses a statement the actor does not hold", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "update")]))
+      const res = await t.service.create("u-actor", "org-1", {
+        name: "Sneaky",
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
+      expect(t.repository.insertRole).not.toHaveBeenCalled()
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("create still allows a statement the actor holds", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "read")]))
+      t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
+      const res = await t.service.create("u-actor", "org-1", {
+        name: "Reader",
+        permissions: [allow("role", "read")],
+      })
+      expect(res).toMatchObject({ success: true })
+    })
+
+    it("a narrow update:role holder cannot edit a held role to *:*", async () => {
+      const held = role({ id: "role-held" })
+      t.resolver.resolve.mockResolvedValue(
+        actorWith([allow("role", "update"), allow("role", "read")])
+      )
+      t.repository.findVisibleById.mockResolvedValue(held)
+      t.repository.listStatements.mockResolvedValue([allow("role", "read")])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([held])
+      const res = await t.service.update("u-actor", "org-1", "role-held", {
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("an administrator cannot shed its organization:delete deny through a role it holds", async () => {
+      const held = role({ id: "role-custom" })
+      t.resolver.resolve.mockResolvedValue(
+        actorWith([wildcard, denyOrganizationDelete])
+      )
+      t.repository.findVisibleById.mockResolvedValue(held)
+      t.repository.listStatements.mockResolvedValue([wildcard, denyOrganizationDelete])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([held])
+      // replaceStatements rewrites the whole set, so keeping only the allow IS the shed.
+      const res = await t.service.update("u-actor", "org-1", "role-custom", {
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("a non-holder with update:role cannot add a statement beyond its own grants", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "update")]))
+      t.repository.findVisibleById.mockResolvedValue(role({ id: "role-other" }))
+      t.repository.listStatements.mockResolvedValue([allow("role", "read")])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([])
+      const res = await t.service.update("u-actor", "org-1", "role-other", {
+        permissions: [allow("role", "read"), wildcard],
+      })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
+      expect(t.repository.replaceStatements).not.toHaveBeenCalled()
+    })
+
+    it("a non-holder may still edit a role within its own grants", async () => {
+      t.resolver.resolve.mockResolvedValue(actorWith([allow("role", "update")]))
+      t.repository.findVisibleById.mockResolvedValue(role({ id: "role-other" }))
+      t.repository.listStatements.mockResolvedValue([])
+      t.repository.findMembership.mockResolvedValue(member({ id: "m-actor", userId: "u-actor" }))
+      t.repository.listMemberRoles.mockResolvedValue([])
+      t.repository.updateRole.mockResolvedValue({ ok: true, row: role({ id: "role-other" }) })
+      const res = await t.service.update("u-actor", "org-1", "role-other", {
+        permissions: [allow("role", "update")],
+      })
+      expect(res).toMatchObject({ success: true })
+    })
+
+    it("the owner still edits any role", async () => {
+      t.repository.findVisibleById.mockResolvedValue(role())
+      t.repository.listStatements.mockResolvedValue([allow("role", "read")])
+      t.repository.updateRole.mockResolvedValue({ ok: true, row: role() })
+      const res = await t.service.update("u-owner", "org-1", "role-1", {
+        permissions: [wildcard],
+      })
+      expect(res).toMatchObject({ success: true })
+    })
+
+    describe("assignRole", () => {
+      it("refuses a member from another organization", async () => {
+        t.repository.findMember.mockResolvedValue(null)
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-stranger",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_MEMBER_NOT_FOUND" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("refuses a member that is not an active managed member", async () => {
+        t.repository.findMember.mockResolvedValue(
+          member({ id: "m-portal", type: "portal" })
+        )
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-portal",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_MEMBER_NOT_ASSIGNABLE" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("refuses the owner row", async () => {
+        t.repository.findMember.mockResolvedValue(member({ id: "m-owner", type: "owner" }))
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-owner",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_MEMBER_NOT_ASSIGNABLE" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("refuses a role this organization cannot see", async () => {
+        t.repository.findMember.mockResolvedValue(member())
+        t.repository.findVisibleById.mockResolvedValue(null)
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-sara",
+          roleId: "role-elsewhere",
+        })
+        expect(res).toMatchObject({ success: false, error: "ROLE_NOT_FOUND" })
+        expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
+      })
+
+      it("assigns a visible role to an active managed member", async () => {
+        t.repository.findMember.mockResolvedValue(member())
+        t.repository.findVisibleById.mockResolvedValue(role())
+        const res = await t.service.assignRole({
+          orgId: "org-1",
+          memberId: "m-sara",
+          roleId: "role-1",
+        })
+        expect(res).toMatchObject({ success: true })
+        expect(t.repository.applyMemberRoles).toHaveBeenCalledWith({
+          orgId: "org-1",
+          orgUserId: "m-sara",
+          add: ["role-1"],
+          remove: [],
+          assignedByUserId: null,
+        })
       })
     })
   })
@@ -388,7 +572,7 @@ describe("roleService", () => {
       expect(t.repository.insertRole).not.toHaveBeenCalled()
     })
 
-    it("falls back to this build's registry when the catalog read fails (#1192)", async () => {
+    it("fails closed when the catalog read fails: no registry grant is accepted (#625 slice 4)", async () => {
       t.repository.insertRole.mockResolvedValue({ ok: true, row: role() })
       const withBrokenCatalog = createRoleService({
         repository: t.repository as unknown as RoleRepository,
@@ -405,8 +589,11 @@ describe("roleService", () => {
         name: "Warehouse",
         permissions: [modeAllow("inventory")],
       })
-      expect(res).toMatchObject({ success: true })
-      expect(t.repository.insertRole).toHaveBeenCalled()
+      // "inventory" is a registry mode, but the organization's catalog could not be read, so the
+      // fixed list must not become grantable truth: the save is refused, nothing is written.
+      expect(res).toMatchObject({ success: false, error: "ROLE_INVALID_PERMISSION" })
+      expect(JSON.stringify(res)).toContain("unknown_mode")
+      expect(t.repository.insertRole).not.toHaveBeenCalled()
     })
 
     it("accepts a mode id that exists only in the organization's catalog (#1192)", async () => {
@@ -491,7 +678,7 @@ describe("roleService", () => {
       const res = await t.service.setMemberRoles("u-mgr", "org-1", "m-sara", {
         roleIds: ["sales-role"],
       })
-      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED" })
+      expect(res).toMatchObject({ success: false, error: "ROLE_ESCALATION_NOT_ALLOWED", msg: ESCALATION_MSG })
       expect(t.repository.applyMemberRoles).not.toHaveBeenCalled()
     })
 
@@ -581,7 +768,7 @@ describe("roleService", () => {
       expect(res).toMatchObject({ success: true, data: { modeSource: "catalog", modes: [] } })
     })
 
-    it("serves this build's registry marked as a fallback when the catalog read fails", async () => {
+    it("fails closed marked as a fallback when the catalog read fails: no modes offered (#625 slice 4)", async () => {
       const service = withCatalog({
         catalog: async () => {
           throw new Error("catalog read failed")
@@ -591,20 +778,12 @@ describe("roleService", () => {
       const res = await service.getModeCatalog("org-1")
       expect(res).toMatchObject({ success: true, data: { modeSource: "fallback" } })
       if (!res.success) throw new Error("expected ok")
-      // A failed read must never look like "this organization has no modes": that reading is what
-      // would strip grants on the next save.
-      expect(res.data.modes.length).toBeGreaterThan(0)
-      expect(res.data.modes.map((m) => m.id)).toContain("inventory")
-
-      // And the retired set is computed against that same registry rather than left empty, so a
-      // stored grant on a retired mode still renders instead of vanishing. With MODE_RETIRED_IDS
-      // empty at launch this pins the relationship (every registered id that is not offered is
-      // reported as retired, and none that is offered is) rather than a non-empty list, which is
-      // the strongest claim the current registry supports.
-      const offered = new Set(res.data.modes.map((m) => m.id))
-      expect(res.data.retiredModeIds).toEqual(
-        REGISTERED_MODE_IDS.filter((id) => !offered.has(id))
-      )
+      // A failed read offers nothing grantable — never this build's registry — while the
+      // "fallback" marker keeps it distinct from "this organization has no modes", which is
+      // what would strip grants on the next save. Stored statements are left untouched by the
+      // editor rendering this payload.
+      expect(res.data.modes).toEqual([])
+      expect(res.data.retiredModeIds).toEqual([])
     })
 
     it("returns the retired ids a stored grant may still name, apart from the offered modes", async () => {

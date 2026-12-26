@@ -14,8 +14,8 @@ import {
 import {
   createBatch,
   getItem,
+  getItemUnits,
   getListItemOptionsQueryKey,
-  getUnitCollection,
   listBatches,
   listItemOptions,
   getGetInventoryAdjustmentQueryKey,
@@ -35,6 +35,7 @@ import {
   useUpdateInventoryAdjustment,
 } from "@/api"
 import { useCursorOptions } from "../lib/options/use-cursor-options"
+import { buildItemUnitOptions } from "../item-module/lib/item-unit-options"
 
 import type {
   InventoryAdjustmentDto,
@@ -62,7 +63,9 @@ export function normalizeStatement(s: {
   }
 }
 
-export function normalizeInventoryAdjustment(data: any): InventoryAdjustmentDto {
+export function normalizeInventoryAdjustment(
+  data: any
+): InventoryAdjustmentDto {
   return {
     id: data.id,
     number: data.number,
@@ -155,7 +158,8 @@ export function useInventoryAdjustmentList(
   )
 
   const items = useMemo(() => {
-    return (query.data?.data?.items ?? NO_ADJUSTMENTS) as InventoryAdjustmentListItemDto[]
+    return (query.data?.data?.items ??
+      NO_ADJUSTMENTS) as InventoryAdjustmentListItemDto[]
   }, [query.data])
 
   return {
@@ -188,7 +192,8 @@ export function useInventoryAdjustment(orgId: string, id: string) {
 export function useInventoryAdjustmentReasons(orgId: string) {
   const query = useListInventoryAdjustmentReasons(orgId)
   const reasons = useMemo(() => {
-    return (query.data?.data?.items ?? NO_REASONS) as InventoryAdjustmentReasonDto[]
+    return (query.data?.data?.items ??
+      NO_REASONS) as InventoryAdjustmentReasonDto[]
   }, [query.data])
 
   return {
@@ -198,10 +203,21 @@ export function useInventoryAdjustmentReasons(orgId: string) {
   }
 }
 
-export function useStockSnapshot(orgId: string, queryParams: StockSnapshotQuery, enabled: boolean = true) {
+export function useStockSnapshot(
+  orgId: string,
+  queryParams: StockSnapshotQuery,
+  enabled: boolean = true
+) {
   const query = useGetInventoryAdjustmentSnapshot(orgId, queryParams, {
     query: {
-      enabled: enabled && Boolean(queryParams.warehouseId && queryParams.locationId && queryParams.itemId && queryParams.unitId),
+      enabled:
+        enabled &&
+        Boolean(
+          queryParams.warehouseId &&
+          queryParams.locationId &&
+          queryParams.itemId &&
+          queryParams.unitId
+        ),
     },
   })
 
@@ -255,7 +271,10 @@ export function useWarehouseOptions(orgId: string) {
   return { options, isLoading: query.isLoading }
 }
 
-export function useWarehouseLocationOptions(orgId: string, warehouseId?: string) {
+export function useWarehouseLocationOptions(
+  orgId: string,
+  warehouseId?: string
+) {
   const query = useListWarehouseLocationOptions(
     orgId,
     {
@@ -284,42 +303,33 @@ export function useItemOptions(orgId: string) {
   return useCursorOptions({
     queryKey: getListItemOptionsQueryKey(orgId),
     fetchPage: async ({ cursor, search, limit, signal }) =>
-      (await listItemOptions(orgId, { cursor, search, limit }, { signal })).data,
+      (await listItemOptions(orgId, { cursor, search, limit }, { signal }))
+        .data,
     enabled: Boolean(orgId),
   })
 }
 
 export async function fetchItemDetails(
   orgId: string,
-  itemId: string
+  itemId: string,
+  viaGlobalRuleLabel = ""
 ): Promise<{
   baseUnitId: string
   units: { value: string; label: string }[]
   isBatchTracked: boolean
 }> {
   try {
-    const itemRes = await getItem(orgId, itemId)
-    const item = itemRes.data
-    const isBatchTracked = Boolean(item.isBatchTracked)
-    const baseUnitOption = {
-      value: item.baseUnit.id,
-      label: `${item.baseUnit.name} (${item.baseUnit.symbol})`,
+    const [item, lookup] = await Promise.all([
+      getItem(orgId, itemId).then((r) => r.data),
+      getItemUnits(orgId, itemId).then((r) => r.data),
+    ])
+    // Units from the #568 lookup: base, then collection or global units marked (#570).
+    const shaped = buildItemUnitOptions(lookup.units, viaGlobalRuleLabel)
+    return {
+      baseUnitId: shaped.baseUnitId,
+      units: shaped.options,
+      isBatchTracked: Boolean(item.isBatchTracked),
     }
-
-    if (!item.unitCollectionId) {
-      return { baseUnitId: item.baseUnit.id, units: [baseUnitOption], isBatchTracked }
-    }
-
-    const collectionRes = await getUnitCollection(orgId, item.unitCollectionId)
-    const collectionUnits = (collectionRes.data.units ?? []).map((u: any) => ({
-      value: u.id as string,
-      label: `${u.name} (${u.symbol})`,
-    }))
-
-    const exists = collectionUnits.some((u: any) => u.value === item.baseUnit.id)
-    const allUnits = exists ? collectionUnits : [baseUnitOption, ...collectionUnits]
-
-    return { baseUnitId: item.baseUnit.id, units: allUnits, isBatchTracked }
   } catch {
     return { baseUnitId: "", units: [], isBatchTracked: false }
   }

@@ -73,7 +73,7 @@ export function createReviewColumns({
       header: copy.rating,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-sm tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {row.original.finalRating ?? "—"}
         </span>
       ),
@@ -83,7 +83,7 @@ export function createReviewColumns({
       header: copy.created,
       enableSorting: false,
       cell: ({ row }) => (
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="text-xs text-muted-foreground tabular-nums">
           {copy.formatDate(row.original.createdAt)}
         </span>
       ),
@@ -91,9 +91,7 @@ export function createReviewColumns({
     createActionsColumn<ReviewDto>({
       headerLabel: copy.actions,
       triggerLabel: (review) =>
-        copy.actionsFor(
-          review.employeeName ?? review.employeeId,
-        ),
+        copy.actionsFor(review.employeeName ?? review.employeeId),
       getActions,
     }),
   ]

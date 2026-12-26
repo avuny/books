@@ -64,7 +64,7 @@ async function apiPost<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     data,
@@ -73,7 +73,7 @@ async function apiPost<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -82,7 +82,7 @@ async function apiPost<T>(
 async function apiPostNoBody<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.post(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -90,7 +90,7 @@ async function apiPostNoBody<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `POST ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -99,7 +99,7 @@ async function apiPostNoBody<T>(
 async function apiGet<T>(
   request: APIRequestContext,
   path: string,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.get(`${API_URL}/api${path}`, {
     headers: { authorization: `Bearer ${token}` },
@@ -107,7 +107,7 @@ async function apiGet<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `GET ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -117,7 +117,7 @@ async function apiPatch<T>(
   request: APIRequestContext,
   path: string,
   data: unknown,
-  token: string,
+  token: string
 ): Promise<T> {
   const res = await request.patch(`${API_URL}/api${path}`, {
     data,
@@ -126,7 +126,7 @@ async function apiPatch<T>(
   const body = (await res.json()) as Envelope<T>
   if (!res.ok() || !body.success) {
     throw new Error(
-      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`,
+      `PATCH ${path} failed: ${res.status()} ${JSON.stringify(body)}`
     )
   }
   return body.data
@@ -221,7 +221,7 @@ export interface ExpenseEmployeeBalance {
 async function createEmployee(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<Employee> {
   return apiPost<Employee>(
     request,
@@ -233,14 +233,14 @@ async function createEmployee(
       lastNameAr: "اختبار",
       hireDate: "2026-01-05",
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function createExpenseCategory(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<ExpenseCategory> {
   const suffix = uniqueId().slice(0, 8).toUpperCase()
   return apiPost<ExpenseCategory>(
@@ -256,7 +256,7 @@ async function createExpenseCategory(
       requiresReceipt: true,
       approvalThresholdMinor: null,
     },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -268,13 +268,13 @@ async function activateExpenseCategory(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseCategoryId: string,
+  expenseCategoryId: string
 ): Promise<ExpenseCategory> {
   return apiPatch<ExpenseCategory>(
     request,
     `${EXPENSE_CATEGORIES_BASE(orgId)}/${expenseCategoryId}`,
     { status: "ACTIVE" },
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -292,13 +292,13 @@ async function createExpenseClaim(
       amountMinor: string
     }[]
     note?: string | null
-  },
+  }
 ): Promise<ExpenseClaim> {
   return apiPost<ExpenseClaim>(
     request,
     EXPENSE_CLAIMS_BASE(orgId),
     data,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -306,39 +306,37 @@ async function submitExpenseClaim(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseClaimId: string,
+  expenseClaimId: string
 ): Promise<ExpenseClaim> {
   return apiPostNoBody<ExpenseClaim>(
     request,
     `${EXPENSE_CLAIMS_BASE(orgId)}/${expenseClaimId}/submit`,
-    account.accessToken,
+    account.accessToken
   )
 }
-
-
 
 async function getExpenseClaim(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseClaimId: string,
+  expenseClaimId: string
 ): Promise<ExpenseClaim> {
   return apiGet<ExpenseClaim>(
     request,
     `${EXPENSE_CLAIMS_BASE(orgId)}/${expenseClaimId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
 async function listExpenseClaims(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<{ items: ExpenseClaim[]; total: number }> {
   return apiGet<{ items: ExpenseClaim[]; total: number }>(
     request,
     EXPENSE_CLAIMS_BASE(orgId),
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -346,29 +344,25 @@ async function submitExpenseAdvance(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseAdvanceId: string,
+  expenseAdvanceId: string
 ): Promise<ExpenseAdvance> {
   return apiPostNoBody<ExpenseAdvance>(
     request,
     `${EXPENSE_ADVANCES_BASE(orgId)}/${expenseAdvanceId}/submit`,
-    account.accessToken,
+    account.accessToken
   )
 }
-
-
-
-
 
 async function getExpenseAdvance(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseAdvanceId: string,
+  expenseAdvanceId: string
 ): Promise<ExpenseAdvance> {
   return apiGet<ExpenseAdvance>(
     request,
     `${EXPENSE_ADVANCES_BASE(orgId)}/${expenseAdvanceId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -376,27 +370,25 @@ async function submitExpenseLoan(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseLoanId: string,
+  expenseLoanId: string
 ): Promise<ExpenseLoan> {
   return apiPostNoBody<ExpenseLoan>(
     request,
     `${EXPENSE_LOANS_BASE(orgId)}/${expenseLoanId}/submit`,
-    account.accessToken,
+    account.accessToken
   )
 }
-
-
 
 async function getExpenseLoan(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  expenseLoanId: string,
+  expenseLoanId: string
 ): Promise<ExpenseLoan> {
   return apiGet<ExpenseLoan>(
     request,
     `${EXPENSE_LOANS_BASE(orgId)}/${expenseLoanId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -404,12 +396,12 @@ async function getExpenseEmployeeBalance(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  employeeId: string,
+  employeeId: string
 ): Promise<ExpenseEmployeeBalance> {
   return apiGet<ExpenseEmployeeBalance>(
     request,
     `${EXPENSE_BALANCES_BASE(orgId)}?employeeId=${employeeId}`,
-    account.accessToken,
+    account.accessToken
   )
 }
 
@@ -421,7 +413,7 @@ async function getExpenseEmployeeBalance(
 async function inviteRequester(
   request: APIRequestContext,
   account: Account,
-  orgId: string,
+  orgId: string
 ): Promise<Account> {
   const role = await apiPost<{ id: string }>(
     request,
@@ -455,7 +447,7 @@ async function inviteRequester(
         { resource: "hr_scope", action: "scope_all" },
       ],
     },
-    account.accessToken,
+    account.accessToken
   )
   const identifier = `e2e-exp-requester-${uniqueId()}@example.com`
   // Register BEFORE inviting: the invitation service's sign-up auto-link
@@ -472,7 +464,7 @@ async function inviteRequester(
     account,
     orgId,
     identifier,
-    role.id,
+    role.id
   )
   await acceptInvitation(request, member, invitation.id)
   return member
@@ -483,7 +475,7 @@ async function pageAs(page: Page, account: Account): Promise<Page> {
   const memberPage = await page.context().newPage()
   await memberPage.addInitScript(
     (token) => localStorage.setItem("accessToken", token),
-    account.accessToken,
+    account.accessToken
   )
   return memberPage
 }
@@ -527,7 +519,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // Claims list: empty state first (owner's page).
     await page.goto(`/organization/${org.id}/hr/expenses`)
     await expect(
-      page.getByRole("heading", { name: t("list.title") }),
+      page.getByRole("heading", { name: t("list.title") })
     ).toBeVisible()
     await expect(page.getByText(t("empty.title")).first()).toBeVisible()
     await snap(page, testInfo, "expenses-list-empty-en-light-desktop")
@@ -537,9 +529,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // goes first; the total is live from the typed amounts.
     const memberPage = await pageAs(page, requester)
     await memberPage.goto(`/organization/${org.id}/hr/expenses`)
-    await memberPage
-      .getByRole("button", { name: t("create.button") })
-      .click()
+    await memberPage.getByRole("button", { name: t("create.button") }).click()
     const dialog = memberPage.getByRole("dialog")
     // Employee is a picker (#1478), not a raw UUID input: open it and
     // choose the employee by name (option portaled to document.body).
@@ -561,21 +551,21 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // The form renders a second (disabled) line row, so the line
     // labels match twice — the first row is the editable one.
     await dialog.getByLabel(t("form.expenseDate")).first().fill("2026-12-01")
-    await dialog.getByLabel(t("form.description")).first().fill("Taxi to the airport")
+    await dialog
+      .getByLabel(t("form.description"))
+      .first()
+      .fill("Taxi to the airport")
     await dialog.getByLabel(t("form.amount")).first().fill("125.50")
     await expect(dialog.getByText(/125\.50/)).toBeVisible()
     await snap(memberPage, testInfo, "expense-claim-form-en-light-desktop")
-    await dialog
-      .getByRole("button", { name: t("create.submit") })
-      .click()
+    await dialog.getByRole("button", { name: t("create.submit") }).click()
     // The dialog only closes when the create mutation succeeds, so wait
     // for it before reading the list through the API.
     await expect(dialog).toBeHidden({ timeout: 15000 })
     await expect(memberPage.getByText("125.50 USD").first()).toBeVisible()
     await memberPage.close()
 
-    const created = (await listExpenseClaims(request, account, org.id))
-      .items[0]
+    const created = (await listExpenseClaims(request, account, org.id)).items[0]
     expect(created.totalAmountMinor).toBe("12550")
     expect(created.status).toBe("DRAFT")
     // The requester submits (the owner cannot: they did not create it,
@@ -586,7 +576,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // reimburses from the UI.
     await page.goto(`/organization/${org.id}/hr/expenses/${created.id}`)
     await expect(
-      page.getByRole("heading", { name: t("details.overviewTitle") }),
+      page.getByRole("heading", { name: t("details.overviewTitle") })
     ).toBeVisible()
     const approverField = page
       .getByText(t("details.decidedBy"), { exact: true })
@@ -609,9 +599,9 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
           apiGet<{ items: { fileName: string }[] }>(
             request,
             `/attachment/organizations/${org.id}/attachments?targetType=hr_expense_claim&targetId=${created.id}`,
-            account.accessToken,
+            account.accessToken
           ),
-        { timeout: 15000 },
+        { timeout: 15000 }
       )
       .toMatchObject({ items: [{ fileName: "receipt.txt" }] })
     await expect(page.getByText("receipt.txt")).toBeVisible()
@@ -627,23 +617,31 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("decide.approveSubmit") })
       .click()
     await expect(
-      page.getByText(t("labels.claimStatuses.APPROVED")).first(),
+      page.getByText(t("labels.claimStatuses.APPROVED")).first()
     ).toBeVisible()
     const approved = await getExpenseClaim(request, account, org.id, created.id)
     expect(approved.decidedBy).toBeTruthy()
     await expect(approverField).toHaveText(t("details.approverNameNotShown"))
     await snap(page, testInfo, "expense-claim-approved-en-light-desktop")
 
-    const arabicPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    const arabicPage = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+    })
     try {
       await arabicPage.addInitScript((token) => {
         localStorage.setItem("accessToken", token)
         localStorage.setItem("i18nextLng", "ar")
         localStorage.setItem("theme", "dark")
       }, account.accessToken)
-      await arabicPage.goto(new URL(`/organization/${org.id}/hr/expenses/${created.id}`, page.url()).href)
+      await arabicPage.goto(
+        new URL(`/organization/${org.id}/hr/expenses/${created.id}`, page.url())
+          .href
+      )
       await expect(
-        arabicPage.getByText(tAr("details.decidedBy"), { exact: true }).locator("..").locator("dd"),
+        arabicPage
+          .getByText(tAr("details.decidedBy"), { exact: true })
+          .locator("..")
+          .locator("dd")
       ).toHaveText(tAr("details.approverNameNotShown"))
       await snap(arabicPage, testInfo, "expense-claim-approved-ar-dark-mobile")
     } finally {
@@ -659,14 +657,14 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("reimburse.submit") })
       .click()
     await expect(
-      page.getByText(t("labels.claimStatuses.REIMBURSED")).first(),
+      page.getByText(t("labels.claimStatuses.REIMBURSED")).first()
     ).toBeVisible()
 
     // Side effects verified through the API, not the UI: the balance
     // shows nothing open for the employee anymore.
     await expect
       .poll(async () =>
-        getExpenseEmployeeBalance(request, account, org.id, employee.id),
+        getExpenseEmployeeBalance(request, account, org.id, employee.id)
       )
       .toMatchObject({
         openClaimsMinor: "0",
@@ -681,10 +679,10 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     }>(
       request,
       `/organization-users/organizations/${org.id}/members?page=1&pageSize=100`,
-      account.accessToken,
+      account.accessToken
     )
     const approverMember = members.items.find(
-      (member) => member.userId === approved.decidedBy,
+      (member) => member.userId === approved.decidedBy
     )
     expect(approverMember?.username).toBeTruthy()
     await page.goto(`/organization/${org.id}/hr/expenses`)
@@ -692,7 +690,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       name: new RegExp(employee.firstNameEn),
     })
     await expect(
-      decidedRow.getByText(approverMember!.username, { exact: true }),
+      decidedRow.getByText(approverMember!.username, { exact: true })
     ).toBeVisible()
     await expect(decidedRow.getByText(approved.decidedBy!)).toHaveCount(0)
     await snap(page, testInfo, "expense-claim-list-approver-en-light-desktop")
@@ -743,14 +741,12 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // (leave precedent, Web e2e job 144333094934).
     const refusal = t("errors.HR_EXPENSE_CLAIM_SELF_APPROVAL").replace(
       /\.$/,
-      "",
+      ""
     )
     await expect(decideDialog.getByRole("alert")).toContainText(refusal)
 
     await expect
-      .poll(async () =>
-        getExpenseClaim(request, account, org.id, mine.id),
-      )
+      .poll(async () => getExpenseClaim(request, account, org.id, mine.id))
       .toMatchObject({ status: "SUBMITTED" })
   })
 
@@ -794,7 +790,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     const created = await apiGet<{ items: ExpenseAdvance[]; total: number }>(
       request,
       EXPENSE_ADVANCES_BASE(org.id),
-      account.accessToken,
+      account.accessToken
     ).then((list) => list.items[0])
     expect(created.amountMinor).toBe("50000")
     expect(created.status).toBe("DRAFT")
@@ -804,7 +800,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // the rest — all from the UI.
     await page.goto(`/organization/${org.id}/hr/loans/advances/${created.id}`)
     await expect(
-      page.getByRole("heading", { name: t("details.overviewTitle") }),
+      page.getByRole("heading", { name: t("details.overviewTitle") })
     ).toBeVisible()
     await page.getByRole("button", { name: t("actions.approve") }).click()
     const decideDialog = page.getByRole("dialog", {
@@ -815,7 +811,9 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("decide.approveSubmit") })
       .click()
     await expect(
-      page.getByText(t("labels.advanceStatuses.APPROVED"), { exact: true }).first(),
+      page
+        .getByText(t("labels.advanceStatuses.APPROVED"), { exact: true })
+        .first()
     ).toBeVisible()
 
     await page.getByRole("button", { name: t("actions.give") }).click()
@@ -832,11 +830,11 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await expect
       .poll(
         async () => getExpenseAdvance(request, account, org.id, created.id),
-        { timeout: 15000 },
+        { timeout: 15000 }
       )
       .toMatchObject({ status: "GIVEN" })
     await expect(
-      page.getByText(t("labels.advanceStatuses.GIVEN"), { exact: true }).first(),
+      page.getByText(t("labels.advanceStatuses.GIVEN"), { exact: true }).first()
     ).toBeVisible()
     await snap(page, testInfo, "expense-advance-given-en-light-desktop")
 
@@ -847,10 +845,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await expect(settleDialog).toBeVisible()
     await settleDialog.getByLabel(t("advance.settle.amount")).fill("200.00")
     await settleDialog.getByLabel(t("form.category")).click()
-    await page
-      .getByRole("option", { name: category.nameEn })
-      .first()
-      .click()
+    await page.getByRole("option", { name: category.nameEn }).first().click()
     await settleDialog.getByLabel(t("form.expenseDate")).fill("2026-12-02")
     await settleDialog.getByLabel(t("form.description")).fill("Hotel")
     await settleDialog
@@ -858,9 +853,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .click()
     // A partial settle leaves the advance GIVEN with a 300.00 balance.
     await expect
-      .poll(async () =>
-        getExpenseAdvance(request, account, org.id, created.id),
-      )
+      .poll(async () => getExpenseAdvance(request, account, org.id, created.id))
       .toMatchObject({
         status: "GIVEN",
         settledAmountMinor: "20000",
@@ -876,9 +869,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("advance.recover.submit") })
       .click()
     await expect
-      .poll(async () =>
-        getExpenseAdvance(request, account, org.id, created.id),
-      )
+      .poll(async () => getExpenseAdvance(request, account, org.id, created.id))
       .toMatchObject({ status: "RECOVERED" })
   })
 
@@ -915,9 +906,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await dialog.getByLabel(t("form.purpose")).fill("Emergency loan")
     await dialog.getByLabel(t("loan.form.installmentCount")).fill("3")
     await dialog.getByLabel(t("loan.form.firstDueDate")).fill("2027-01-01")
-    await dialog
-      .getByRole("button", { name: t("loan.create.submit") })
-      .click()
+    await dialog.getByRole("button", { name: t("loan.create.submit") }).click()
     await expect(dialog).toBeHidden({ timeout: 15000 })
     await expect(memberPage.getByText("1,000.00 USD").first()).toBeVisible()
     await memberPage.close()
@@ -925,7 +914,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     const created = await apiGet<{ items: ExpenseLoan[]; total: number }>(
       request,
       EXPENSE_LOANS_BASE(org.id),
-      account.accessToken,
+      account.accessToken
     ).then((list) => list.items[0])
     expect(created.principalMinor).toBe("100000")
     expect(created.status).toBe("DRAFT")
@@ -934,7 +923,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     // Detail: the owner approves and disburses from the UI.
     await page.goto(`/organization/${org.id}/hr/loans/${created.id}`)
     await expect(
-      page.getByRole("heading", { name: t("details.overviewTitle") }),
+      page.getByRole("heading", { name: t("details.overviewTitle") })
     ).toBeVisible()
     await page.getByRole("button", { name: t("actions.approve") }).click()
     const decideDialog = page.getByRole("dialog", {
@@ -945,7 +934,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("decide.approveSubmit") })
       .click()
     await expect(
-      page.getByText(t("labels.loanStatuses.APPROVED"), { exact: true }).first(),
+      page.getByText(t("labels.loanStatuses.APPROVED"), { exact: true }).first()
     ).toBeVisible()
 
     await page.getByRole("button", { name: t("actions.disburse") }).click()
@@ -957,7 +946,9 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       .getByRole("button", { name: t("loan.disburse.submit") })
       .click()
     await expect(
-      page.getByText(t("labels.loanStatuses.DISBURSED"), { exact: true }).first(),
+      page
+        .getByText(t("labels.loanStatuses.DISBURSED"), { exact: true })
+        .first()
     ).toBeVisible()
     await snap(page, testInfo, "expense-loan-disbursed-en-light-desktop")
 
@@ -966,15 +957,12 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await expect
       .poll(async () => getExpenseLoan(request, account, org.id, created.id))
       .toMatchObject({ status: "DISBURSED" })
-    const disbursed = await getExpenseLoan(
-      request,
-      account,
-      org.id,
-      created.id,
-    )
-    expect(
-      disbursed.installments.map((i) => i.amountMinor),
-    ).toEqual(["33333", "33333", "33334"])
+    const disbursed = await getExpenseLoan(request, account, org.id, created.id)
+    expect(disbursed.installments.map((i) => i.amountMinor)).toEqual([
+      "33333",
+      "33333",
+      "33334",
+    ])
 
     // The schedule tab shows the derived installments.
     await page.getByRole("tab", { name: t("details.tabs.schedule") }).click()
@@ -1009,20 +997,20 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     await page.goto(`/organization/${org.id}/hr/expenses`)
     await page.getByRole("tab", { name: t("page.tabs.balances") }).click()
     await expect(
-      page.getByRole("heading", { name: t("balance.title") }),
+      page.getByRole("heading", { name: t("balance.title") })
     ).toBeVisible()
     await page.getByLabel(t("balance.employee")).fill(employee.id)
     await page.getByRole("button", { name: t("balance.show") }).click()
     await expect(page.getByText(t("balance.rows.openClaims"))).toBeVisible()
     await expect(page.getByText("125.50 USD").first()).toBeVisible()
     await expect(
-      page.getByText(t("balance.rows.unreimbursedApproved")),
+      page.getByText(t("balance.rows.unreimbursedApproved"))
     ).toBeVisible()
 
     // The statement agrees with the API for this employee.
     await expect
       .poll(async () =>
-        getExpenseEmployeeBalance(request, account, org.id, employee.id),
+        getExpenseEmployeeBalance(request, account, org.id, employee.id)
       )
       .toMatchObject({
         openClaimsMinor: "12550",
@@ -1098,21 +1086,18 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
           localStorage.setItem("i18nextLng", locale)
           localStorage.setItem("theme", theme)
         },
-        [account.accessToken, variant.locale, variant.theme],
+        [account.accessToken, variant.locale, variant.theme]
       )
       await variantPage.goto(`/organization/${org.id}/hr/expenses`)
       await expect(
         variantPage.getByRole("heading", {
-          name:
-            variant.locale === "ar"
-              ? tAr("list.title")
-              : t("list.title"),
-        }),
+          name: variant.locale === "ar" ? tAr("list.title") : t("list.title"),
+        })
       ).toBeVisible()
       if (variant.locale === "ar") {
         await expect
           .poll(async () =>
-            variantPage.evaluate(() => document.documentElement.dir),
+            variantPage.evaluate(() => document.documentElement.dir)
           )
           .toBe("rtl")
       }
@@ -1122,18 +1107,12 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       await variantPage
         .getByRole("button", {
           name:
-            variant.locale === "ar"
-              ? tAr("create.button")
-              : t("create.button"),
+            variant.locale === "ar" ? tAr("create.button") : t("create.button"),
         })
         .click()
       const dialog = variantPage.getByRole("dialog")
       await expect(dialog).toBeVisible()
-      await snap(
-        variantPage,
-        testInfo,
-        `expense-claim-form-${variant.name}`,
-      )
+      await snap(variantPage, testInfo, `expense-claim-form-${variant.name}`)
 
       // #1176: submitting the empty claim form fails validation and the
       // message renders in the variant's language (the expected string
@@ -1144,24 +1123,24 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
         .getByRole("button", { name: localeCopy("create.submit") })
         .click()
       await expect(
-        dialog.getByText(localeCopy("validation.employeeRequired")),
+        dialog.getByText(localeCopy("validation.employeeRequired"))
       ).toBeVisible()
       await snap(
         variantPage,
         testInfo,
-        `expense-claim-validation-${variant.name}`,
+        `expense-claim-validation-${variant.name}`
       )
       const axe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
       expect(
-        axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target })),
+        axe.violations.map((v) => ({ id: v.id, first: v.nodes[0]?.target }))
       ).toEqual([])
 
       // The detail page renders in the same variant without axe
       // violations.
       await variantPage.goto(
-        `/organization/${org.id}/hr/expenses/${pending.id}`,
+        `/organization/${org.id}/hr/expenses/${pending.id}`
       )
       await expect(
         variantPage.getByRole("heading", {
@@ -1169,13 +1148,9 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
             variant.locale === "ar"
               ? tAr("details.overviewTitle")
               : t("details.overviewTitle"),
-        }),
+        })
       ).toBeVisible()
-      await snap(
-        variantPage,
-        testInfo,
-        `expense-claim-detail-${variant.name}`,
-      )
+      await snap(variantPage, testInfo, `expense-claim-detail-${variant.name}`)
       const detailAxe = await new AxeBuilder({ page: variantPage })
         .withTags(["wcag2a", "wcag2aa"])
         .analyze()
@@ -1183,7 +1158,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
         detailAxe.violations.map((v) => ({
           id: v.id,
           first: v.nodes[0]?.target,
-        })),
+        }))
       ).toEqual([])
       await variantPage.close()
     }
@@ -1225,7 +1200,7 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
       account,
       org.id,
       inviteeIdentifier,
-      viewerRoleId,
+      viewerRoleId
     )
     await acceptInvitation(request, member, invitation.id)
 
@@ -1234,21 +1209,21 @@ test.describe("hr expenses (real browser, real API, real database)", () => {
     const memberPage = await pageAs(page, member)
     await memberPage.goto(`/organization/${org.id}/hr/expenses`)
     await expect(
-      memberPage.getByRole("heading", { name: t("list.title") }),
+      memberPage.getByRole("heading", { name: t("list.title") })
     ).toBeVisible()
     await expect(
-      memberPage.getByRole("button", { name: t("create.button") }),
+      memberPage.getByRole("button", { name: t("create.button") })
     ).toHaveCount(0)
 
     await memberPage.goto(`/organization/${org.id}/hr/expenses/${pending.id}`)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.approve") }),
+      memberPage.getByRole("button", { name: t("actions.approve") })
     ).toHaveCount(0)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.reject") }),
+      memberPage.getByRole("button", { name: t("actions.reject") })
     ).toHaveCount(0)
     await expect(
-      memberPage.getByRole("button", { name: t("actions.reimburse") }),
+      memberPage.getByRole("button", { name: t("actions.reimburse") })
     ).toHaveCount(0)
   })
 })

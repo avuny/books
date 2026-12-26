@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { LeaveRequestDetails } from "@/features/leave-module"
 
 export const Route = createFileRoute(
-  "/organization/$orgId/hr/leave/$leaveRequestId",
+  "/organization/$orgId/hr/leave/$leaveRequestId"
 )({
   component: LeaveRequestDetailsPage,
 })

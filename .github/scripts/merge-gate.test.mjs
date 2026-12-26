@@ -5,8 +5,9 @@
  * its rules were trusted rather than exercised: #1073 added the conflicted-head rule and the only
  * proof it worked was a harness in a pull request comment, which nobody will run again.
  *
- * The test reads `.github/workflows/merge-gate.yml` and runs the script out of it against a stubbed
- * `github-script` client. It holds no copy of the rules on purpose: a copy would test the copy.
+ * The test loads `.github/scripts/merge-gate.cjs` - the file the workflow's stub requires from
+ * the base-branch checkout - and runs it against a stubbed `github-script` client. It holds no
+ * copy of the rules on purpose: a copy would test the copy.
  *
  * Run: node --test .github/scripts/merge-gate.test.mjs
  */
@@ -26,41 +27,14 @@ const REPO_ROOT = resolve(SCRIPT_DIR, "../..")
 // which is what `actions/github-script` gives it. The harness supplies the same thing.
 process.env.GITHUB_WORKSPACE = REPO_ROOT
 const requireFromHere = createRequire(import.meta.url)
-const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 
-/**
- * The `script: |` block out of the workflow, dedented. Throws rather than skipping when the shape
- * changes, because a gate test that quietly runs nothing reads exactly like a passing one.
- */
-export const scriptFrom = (yaml) => {
-  const lines = yaml.split("\n")
-  const start = lines.findIndex((line) => /^\s*script:\s*\|/.test(line))
-  if (start === -1) {
-    throw new Error(
-      "no `script: |` block in merge-gate.yml: the gate's shape changed and this test can no longer " +
-        "exercise it. Fix the extractor rather than deleting the test."
-    )
-  }
-  const indent = lines[start].match(/^\s*/)[0].length
-  const body = []
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i]
-    if (line.trim() === "") {
-      body.push("")
-      continue
-    }
-    const ind = line.match(/^\s*/)[0].length
-    if (ind <= indent) break
-    body.push(line.slice(indent + 2))
-  }
-  const script = body.join("\n")
-  if (script.trim().length < 500) {
-    throw new Error(`read ${script.trim().length} characters of gate script, which cannot be the gate`)
-  }
-  return script
+// The gate itself, loaded the way the workflow stub loads it. Throws at import time if the
+// file is missing or stops exporting the evaluation, rather than testing nothing.
+const gate = requireFromHere("./merge-gate.cjs")
+if (typeof gate !== "function") {
+  throw new Error(".github/scripts/merge-gate.cjs does not export the gate evaluation function")
 }
 
-const SCRIPT = scriptFrom(fs.readFileSync(WORKFLOW, "utf8"))
 const HEAD = "abc12345deadbeef00112233"
 const SHORT = HEAD.slice(0, 8)
 const AUTHOR = "avuny-agent-001[bot]"
@@ -112,8 +86,8 @@ const greenChecks = REQUIRED.map((check) => ({
   app: ACTIONS_APP,
 }))
 
-// The gate reads its required list from the environment, because the harness runs the script through
-// `new AsyncFunction`, where `require` does not exist.
+// The gate reads its required list from the environment, the same input the workflow step
+// passes it, so the harness and the workflow cannot drift on where the list comes from.
 process.env.REQUIRED_CHECKS = JSON.stringify({ required: REQUIRED })
 
 /** A green head with one check replaced or removed, for the completeness cases. */
@@ -144,6 +118,8 @@ const botCommits = [botCommit()]
  * returning `[]`: an empty list makes the cases that expect a failure pass while exercising
  * nothing, which is the same silent-empty the extractor guard above prevents, one level down.
  */
+const BASE_TIP = "68ec88ad0000000000000000000000000000beef"
+
 const client = ({
   pr,
   reviews = [],
@@ -153,10 +129,27 @@ const client = ({
   commits = botCommits,
   events = [],
   published = [],
+  // The stale-base rule (#2162) reads three things: the base branch's tip, the merge base, and the
+  // two trees. The defaults describe a branch cut from the tip itself, which is the ordinary case
+  // and the one every other case in this file should keep exercising without knowing about it.
+  baseTip = BASE_TIP,
+  mergeBase = baseTip,
+  tipFiles = [],
+  headFiles = [],
 } = {}) => {
   const changedFiles = files ?? [{ filename: "apps/server/src/api/modules/item/item.service.ts" }]
+  const treeOf = (paths) => ({
+    data: { tree: paths.map((path) => ({ path, type: "blob", sha: `blob-${path}` })), truncated: false },
+  })
   const github = {
     rest: {
+      git: {
+        getRef: async () => ({ data: { object: { sha: baseTip } } }),
+        getTree: async ({ tree_sha }) => treeOf(tree_sha === baseTip ? tipFiles : headFiles),
+      },
+      repos: {
+        compareCommits: async () => ({ data: { merge_base_commit: { sha: mergeBase } } }),
+      },
       pulls: {
         get: async () => ({ data: pr }),
         listReviews: () => {},
@@ -191,12 +184,27 @@ const client = ({
 /** Run the gate's own script against a stubbed client and return what it published. */
 const run = async (
   pr,
-  { reviews = [], comments = [], checkRuns = greenChecks, files, commits, events, context: contextOver = null } = {}
+  {
+    reviews = [],
+    comments = [],
+    checkRuns = greenChecks,
+    files,
+    commits,
+    events,
+    context: contextOver = null,
+    baseTip,
+    mergeBase,
+    tipFiles,
+    headFiles,
+  } = {}
 ) => {
   const published = []
   const failed = []
   const warnings = []
-  const github = client({ pr, reviews, comments, checkRuns, files, commits, events, published })
+  const github = client({
+    pr, reviews, comments, checkRuns, files, commits, events, published,
+    baseTip, mergeBase, tipFiles, headFiles,
+  })
   const core = {
     info: () => {},
     warning: (m) => warnings.push(m),
@@ -206,7 +214,7 @@ const run = async (
     repo: { owner: "avuny", repo: "books" },
     payload: { pull_request: { number: 999 } },
   }
-  await new AsyncFunction("context", "github", "core", "require", SCRIPT)(context, github, core, requireFromHere)
+  await gate({ context, github, core })
   const check = published.at(-1)
   assert.ok(check, "the gate published no check at all, which is a failure to evaluate rather than a pass")
   return {
@@ -458,6 +466,73 @@ test("a head missing a required check fails, and the message names it", async ()
   assert.ok(out.text.includes(`${e2eCheck(3)} - no run on this head`), out.text)
 })
 
+// #1605: the shard count is a change a head can carry. A head that renames the Web e2e shards
+// (ten to twelve, or a head cut before that merge once twelve is required) produces only the
+// other set's names, so the gate accepts either complete set. Partial and mixed sets fail.
+const ALT_E2E_SHARDS = E2E_SHARDS === 10 ? 12 : 10
+const altE2eCheck = (n) => `Web e2e tests (${n}/${ALT_E2E_SHARDS})`
+const withoutE2e = greenChecks.filter((check) => !check.name.startsWith("Web e2e tests ("))
+const altE2eChecks = (count = ALT_E2E_SHARDS) =>
+  Array.from({ length: count }, (_, i) => ({
+    name: altE2eCheck(i + 1),
+    status: "completed",
+    conclusion: "success",
+    app: ACTIONS_APP,
+  }))
+
+test("a complete alternative Web e2e shard set passes in place of the required set (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [...withoutE2e, ...altE2eChecks()],
+  })
+  assert.equal(out.conclusion, "success", out.text)
+  assert.match(
+    out.text,
+    new RegExp(`complete ${ALT_E2E_SHARDS}-shard set accepted in place of the required ${E2E_SHARDS}-shard set`)
+  )
+})
+
+test("a partial alternative Web e2e shard set fails, and names the missing shard (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [...withoutE2e, ...altE2eChecks(ALT_E2E_SHARDS - 1)],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+  assert.ok(out.text.includes(`${altE2eCheck(ALT_E2E_SHARDS)} - no run on this head`), out.text)
+})
+
+test("a failed shard in the alternative set fails (#1605)", async () => {
+  const checks = altE2eChecks()
+  checks[2] = { ...checks[2], conclusion: "failure" }
+  const out = await run(pull(), { comments: [record()], checkRuns: [...withoutE2e, ...checks] })
+  assert.equal(out.conclusion, "failure")
+  assert.ok(out.text.includes(`${altE2eCheck(3)} - failure`), out.text)
+})
+
+test("a mixed Web e2e shard set, neither complete, fails (#1605)", async () => {
+  const mixed = [
+    ...greenChecks.filter((check) => check.name === e2eCheck(1) || check.name === e2eCheck(2)),
+    ...altE2eChecks(ALT_E2E_SHARDS - 1),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: [...withoutE2e, ...mixed] })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /The suite is not complete on head/)
+})
+
+test("a complete alternative set does not excuse a required shard that ran and failed (#1605)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: [
+      ...withoutE2e,
+      { name: e2eCheck(1), status: "completed", conclusion: "failure", app: ACTIONS_APP },
+      ...altE2eChecks(),
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.ok(out.text.includes(`${e2eCheck(1)} - failure`), out.text)
+})
+
 test("a job whose only run was cancelled fails, and says so rather than calling it absent", async () => {
   const out = await run(pull(), {
     comments: [record()],
@@ -631,9 +706,33 @@ test("the stub throws on a paginate target it does not recognise, rather than re
   await assert.rejects(() => github.paginate("github.rest.pulls.listReviews", {}), /does not recognise/)
 })
 
-test("the extractor refuses a workflow whose shape changed, rather than testing nothing", () => {
-  assert.throws(() => scriptFrom("jobs:\n  gate:\n    steps:\n      - uses: actions/github-script@v7\n"), /no `script: \|` block/)
-  assert.throws(() => scriptFrom("steps:\n  - with:\n      script: |\n        core.info('hi')\n"), /cannot be the gate/)
+test("the workflow stub stays dispatchable and loads the gate from the base checkout (#1605)", () => {
+  const yaml = fs.readFileSync(WORKFLOW, "utf8")
+  const lines = yaml.split("\n")
+  const start = lines.findIndex((line) => /^\s*script:\s*\|/.test(line))
+  assert.notEqual(start, -1, "no `script: |` block in merge-gate.yml: the gate's shape changed")
+  const indent = lines[start].match(/^\s*/)[0].length
+  const body = []
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i]
+    if (line.trim() === "") continue
+    if (line.match(/^\s*/)[0].length <= indent) break
+    body.push(line.slice(indent + 2))
+  }
+  const stub = body.join("\n")
+  // Inline, the gate script exceeded GitHub's 21,000-character expression limit and
+  // dispatching the workflow from `dev` failed to parse (HTTP 422), which left #2076
+  // blocked on a gate no ref could clear. The stub must stay far under that limit.
+  assert.ok(
+    stub.length < 21000,
+    `the inline gate script is ${stub.length} characters, over GitHub's 21,000 limit: ` +
+      "the workflow will not dispatch. Keep the evaluation in merge-gate.cjs."
+  )
+  assert.match(
+    stub,
+    /require\(`\$\{root\}\/\.github\/scripts\/merge-gate\.cjs`\)/,
+    "the stub must load the gate from the base-branch checkout, never inline it again"
+  )
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -785,9 +884,10 @@ test("an unreadable commit list is a failure to evaluate, not a pass (#1203)", a
  * pull request - a dispatch lands on the dispatch ref, and an evaluation of a head that is still
  * mid-flight lands on whatever `dev` is at that moment. Either way a red `Gate evaluation` appeared on
  * `dev` for a verdict about a pull request (#1506 was tonight's example of the dispatch shape). The
- * job's name carries the pull request on every event now, and the script warns when a dispatch ref is
- * not the pull request's branch. What the check that counts does is unchanged: it is published on the
- * head sha.
+ * job's name carries the pull request on every event now. A dispatch takes its workflow file from
+ * the dispatch ref, so the script warns when that ref is not the pull request's base branch: the
+ * head's copy is stale the moment a gate cure lands on the base (#2076). What the check that
+ * counts does is unchanged: it is published on the head sha.
  */
 const dispatchContext = (ref) => ({
   repo: { owner: "avuny", repo: "books" },
@@ -797,7 +897,7 @@ const dispatchContext = (ref) => ({
 })
 const BRANCH = "bot-004/some-branch"
 
-test("a dispatch from dev publishes the check on the head, and warns that its own row lands on dev (#1506)", async () => {
+test("a dispatch from the base branch publishes the check on the head, with no warning (#1605)", async () => {
   const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
     comments: [record()],
     context: dispatchContext("refs/heads/dev"),
@@ -805,18 +905,18 @@ test("a dispatch from dev publishes the check on the head, and warns that its ow
   const check = out.published.at(-1)
   assert.equal(check.head_sha, HEAD, "the check that counts is published on the head, never on the dispatch ref")
   assert.equal(check.name, "Merge gate")
-  assert.equal(out.warnings.length, 1, "the dispatch-ref warning should fire once:\n" + out.warnings.join("\n"))
-  assert.match(out.warnings[0], /refs\/heads\/dev/)
-  assert.match(out.warnings[0], /--ref bot-004\/some-branch/)
+  assert.equal(out.conclusion, "success")
+  assert.deepEqual(out.warnings, [], "no warning when the dispatch ref is the base branch")
 })
 
-test("a dispatch from the pull request's own branch needs no warning, because the row lands there (#1506)", async () => {
+test("a dispatch from the pull request's own branch warns that the workflow file is the head's (#1605)", async () => {
   const out = await run(pull({ head: { sha: HEAD, ref: BRANCH } }), {
     comments: [record()],
     context: dispatchContext(`refs/heads/${BRANCH}`),
   })
-  assert.equal(out.conclusion, "success")
-  assert.deepEqual(out.warnings, [], "no warning when the dispatch ref is the branch being judged")
+  assert.equal(out.warnings.length, 1, "the dispatch-ref warning should fire once:\n" + out.warnings.join("\n"))
+  assert.match(out.warnings[0], /refs\/heads\/dev/)
+  assert.match(out.warnings[0], /--ref dev/)
 })
 
 test("a dispatched gate row on the head is not evidence that CI ran there (#1413)", async () => {
@@ -872,4 +972,402 @@ test("the policy ref is the pull request's base branch, never the default branch
   assert.match(yaml, /BASE: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/)
   // ...and asks the API where it does not, which is the comment and review paths.
   assert.match(yaml, /gh api "repos\/\$\{\{ github\.repository \}\}\/pulls\/\$\{PR\}" --jq \.base\.ref/)
+})
+
+// --- sensitive classes need two records (#2109) -------------------------------------------
+//
+// The owner ruled on 2026-12-24 that pricing and plan edits are sensitive alongside payments,
+// entitlements, money columns and migrations. These cases hold the gate to that: one record is
+// enough for an ordinary head, two are not enough to skip for a sensitive one, and the failure
+// names the class and the file that matched so the presser learns it from the row.
+
+const secondRecord = (login = "avuny-agent-007[bot]", n = "007") => ({
+  user: { login },
+  body: `**Bot-${n} review, #999 at head \`${SHORT}\`.**\n\nReview: approved`,
+  created_at: "2026-12-08T09:05:00Z",
+})
+
+const PRICE_FILE = [
+  {
+    filename: "apps/platform-web/src/features/plans/plans.tsx",
+    patch: "+  const priceMinor = 4999\n-  const priceMinor = 3999",
+  },
+]
+
+test("an ordinary head still needs only one record", async () => {
+  const out = await run(pull(), { comments: [record()] })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+test("a pricing change with one record fails, and says which class and file", async () => {
+  const out = await run(pull(), { comments: [record()], files: PRICE_FILE })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /needs \*\*two\*\* review records/)
+  assert.match(out.text, /pricing and plan edits/)
+  assert.match(out.text, /plans\.tsx/)
+})
+
+test("a pricing change with two records from different Apps passes", async () => {
+  const out = await run(pull(), { comments: [record(), secondRecord()], files: PRICE_FILE })
+  assert.equal(out.conclusion, "success")
+  assert.match(
+    out.text,
+    /sensitive class of change \([^)]*pricing and plan edits[^)]*\): 2 records required/
+  )
+})
+
+test("a migration with one record fails even though its path says nothing about money", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "packages/db/drizzle/0138_operational_branches.sql" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /migrations/)
+  assert.match(out.text, /0138_operational_branches\.sql/)
+})
+
+test("a money column is classified from the change, not from the directory", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "packages/db/src/schema/catalog/items.ts",
+        patch: '+  priceMinor: integer("price_minor"),',
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money columns/)
+})
+
+test("a payment path is classified by where it lives", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/server/src/api/modules/payment-gateway/stripe.ts", patch: "+ x" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /payments/)
+})
+
+test("a docs-only head that mentions a price is not sensitive", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "docs/PRICING.md", patch: "+ the price is 5 per seat" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+test("a sensitive head with no record at all reports the class, not the generic message", async () => {
+  const out = await run(pull(), { comments: [], files: PRICE_FILE })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /has 0/)
+  assert.match(out.text, /pricing and plan edits/)
+})
+
+test("a change to the gate's own policy is sensitive", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: ".github/scripts/merge-gate.cjs", patch: "+ // rule" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /gate and CI policy/)
+})
+
+test("a change to the classifier itself is sensitive, because it is a change to the gate", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: ".github/scripts/sensitive-change-classes.cjs", patch: "+ // class" }],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /gate and CI policy/)
+})
+
+test("#2096's shape - minor units in server code - is sensitive with no schema path", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/item/item-opening-stock.rules.ts",
+        patch:
+          "+  const minor = Math.round(qty * price * 10 ** currencyMinorUnitExponent(currency))",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money arithmetic/)
+})
+
+test("a test-only assertion edit is not money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/item/item-opening-stock-value.int.test.ts",
+        patch: "+  expect(stored.remainingValueMinor).toBe(9000)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a bare amount column is a money column, not only the _minor spellings", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      { filename: "packages/db/src/schema/catalog/charges.ts", patch: '+  amount: integer("amount"),' },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /money columns/)
+})
+
+// --- tax is a class because #2118 got through without one --------------------------------
+//
+// #2118 (the platform admin's organization tax section) merged at c508f617 one class outside the
+// rule: a tax rate is neither a minor-unit identifier nor a schema column, so nothing caught it and
+// two seats recorded it out of habit rather than because the gate asked. These cases hold the new
+// class to both halves - the display path and the write path - and to the same test-file exemption
+// money arithmetic has.
+
+// The regression case is #2118's real file list, not a line that resembles it. The first version of
+// this class passed a synthetic `+ const taxRate = input.taxRate` and still classified the real PR as
+// insensitive, because its path segment is `platform-tax-module` and its identifiers are compounds
+// (`usePlatformListTaxCodes`). These are the six files from `GET /pulls/2118/files` with the lines
+// the diff actually added, trimmed to a few per file.
+const TAX_2118_FILES = [
+  {
+    filename: "apps/platform-web/src/features/platform-organization-module/organization-detail.tsx",
+    patch: '+import { OrganizationTaxSection } from "../platform-tax-module"\n+      <OrganizationTaxSection orgId={orgId} />',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/index.ts",
+    patch: '+export { OrganizationTaxSection } from "./organization-tax-section"',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/organization-tax-section.test.tsx",
+    patch:
+      '+// The organisation tax section (#1266, slice S1).\n+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"',
+  },
+  {
+    filename: "apps/platform-web/src/features/platform-tax-module/organization-tax-section.tsx",
+    patch:
+      '+import { usePlatformListTaxCodes, usePlatformListTaxRates } from "@/api"\n+import { useCurrentAdmin } from "../platform-auth-module"',
+  },
+  {
+    filename: "packages/contracts/src/platform-admin/locales/ar.json",
+    patch: '+    "tax": {\n+      "title": "رموز الضريبة وأسعارها",',
+  },
+  {
+    filename: "packages/contracts/src/platform-admin/locales/en.json",
+    patch: '+      "title": "Tax codes and rates",\n+      "rateCount": "{count} rate rows",',
+  },
+]
+
+test("#2118's real file list is sensitive, which is why this class exists", async () => {
+  const out = await run(pull(), { comments: [record()], files: TAX_2118_FILES })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("the #2118 tax test file alone is not sensitive, same as money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [TAX_2118_FILES[2]],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a tax path with no patch is sensitive on the path alone", async () => {
+  // #2118's segment is `platform-tax-module`, which does not start with "tax": the first path rule
+  // required that, so the whole PR matched nothing.
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename:
+          "apps/platform-web/src/features/platform-tax-module/organization-tax-section.tsx",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a taxonomy file is not a tax change", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/web/src/taxonomy/labels.ts", patch: "+const label = category.name" }],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("the compound and constant shapes #2118 contained are caught outside a tax path", async () => {
+  for (const patch of [
+    '+import { usePlatformListTaxCodes, usePlatformListTaxRates } from "@/api"',
+    '+const TAX_READ_PERMISSION = "read:platform-tax"',
+    "+  const label = defaultTaxRate",
+    "+  organizations.tax.title",
+  ]) {
+    const out = await run(pull(), {
+      comments: [record()],
+      files: [{ filename: "apps/web/src/components/rates-table.tsx", patch }],
+    })
+    assert.equal(out.conclusion, "failure", `not caught: ${patch}`)
+    assert.match(out.text, /\btax\b/)
+  }
+})
+
+test("retiring a rate moves money too, so delete and remove are write verbs", async () => {
+  for (const patch of [
+    "+  await repo.deleteTaxRate(id)",
+    "+  await repo.deleteTaxCode(id)",
+    "+  await repo.removeTaxRate(id)",
+  ]) {
+    const out = await run(pull(), {
+      comments: [record()],
+      files: [{ filename: "apps/server/src/api/modules/billing/rates.service.ts", patch }],
+    })
+    assert.equal(out.conclusion, "failure", `not caught: ${patch}`)
+  }
+})
+
+test("a tax rate changed in a service is caught by the write verb, not only by a component", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/billing/rates.service.ts",
+        patch: "+  await repo.updateTaxRate(id, input.rate)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /\btax\b/)
+})
+
+test("a tax test-only edit is not sensitive, same as money arithmetic", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [
+      {
+        filename: "apps/server/src/api/modules/party/party.test.ts",
+        patch: "+  expect(taxRate.percent).toBe(14)",
+      },
+    ],
+  })
+  assert.equal(out.conclusion, "success")
+})
+
+test("an ordinary head with no tax in it is still one record", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    files: [{ filename: "apps/web/src/components/button.tsx", patch: "+ red" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /sensitive class/)
+})
+
+// --- a record's sha is a prefix, not a spelling test (#2126) ------------------------------
+//
+// #2120's second record named the full 40-character head. The gate wanted exactly eight and
+// discarded it without a word, so a gate-and-CI policy head read "may merge" on one record while
+// two reviewers had approved it. A longer sha is a more precise answer, and the only thing worth
+// refusing is a prefix that could mean another commit.
+
+const fullSha = (over = {}) => ({
+  user: { login: "avuny-agent-003[bot]" },
+  body: `**Bot-003 review, #999 at head \`${HEAD}\`.**\n\nReview: approved`,
+  created_at: "2026-12-08T09:00:00Z",
+  html_url: "https://github.com/avuny/books/pull/999#issuecomment-1",
+  ...over,
+})
+
+test("a record naming the whole head sha counts, instead of being discarded for its length", async () => {
+  const out = await run(pull(), { comments: [fullSha()] })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /reviewed by avuny-agent-003\[bot\]/)
+})
+
+test("a record naming a seven-character prefix counts", async () => {
+  const out = await run(pull(), { comments: [fullSha({ body: `**Bot-003 review, #999 at head \`${HEAD.slice(0, 7)}\`.**\n\nReview: approved` })] })
+  assert.equal(out.conclusion, "success")
+})
+
+test("a prefix that could name another commit on the pull request is refused, and says which", async () => {
+  const out = await run(pull(), {
+    comments: [fullSha({ body: `**Bot-003 review, #999 at head \`${HEAD.slice(0, 7)}\`.**\n\nReview: approved` })],
+    commits: [
+      botCommit({ sha: HEAD }),
+      botCommit({ sha: `${HEAD.slice(0, 7)}ffeeddccbbaa99887766` }),
+    ],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /ambiguous/)
+})
+
+test("a record naming another head is not counted, and the gate names it rather than dropping it", async () => {
+  const out = await run(pull(), {
+    comments: [fullSha({ body: "**Bot-003 review, #999 at head `deadbeef`.**\n\nReview: approved" })],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /did not count/)
+  assert.match(out.text, /https:\/\/github\.com\/avuny\/books\/pull\/999#issuecomment-1/)
+  assert.match(out.text, /which is not this head/)
+})
+
+test("a sensitive head with one short-sha record and one full-sha record has its two", async () => {
+  const out = await run(pull(), {
+    comments: [
+      record(),
+      fullSha({ user: { login: "avuny-agent-004[bot]" } }),
+    ],
+    files: [{ filename: ".github/workflows/tests.yml", patch: "+  pull_request:" }],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.match(out.text, /2 records required/)
+})
+
+// #2162, from the #2159 near-miss rather than from a remembered shape.
+//
+// #2159 was cut from `71301427` instead of `dev` `68ec88ad`, so its diff against `dev` deleted the
+// #1904 region guard - `tax.service.ts`, `TAX_REGION_NOT_USABLE`, its locales and its spec - and
+// every check passed, because the tests for the deleted code were deleted with it. The base here
+// is the real one and so is the deleted file, so the case cannot drift into something tidier.
+const STALE_BASE = "68ec88ade4de01cd05a771e74289237125fff3ea"
+const CUT_FROM = "71301427d57aa6600b35f845390d2f7c0166c6bc"
+
+test("a stale base missing a file the base has fails as a possible revert of landed work (#2162)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    baseTip: STALE_BASE,
+    mergeBase: CUT_FROM,
+    tipFiles: [
+      "apps/server/src/api/modules/tax/tax.service.ts",
+      "apps/server/src/api/modules/sales-invoice/sales-invoice.service.ts",
+    ],
+    headFiles: ["apps/server/src/api/modules/sales-invoice/sales-invoice.service.ts"],
+  })
+  assert.equal(out.conclusion, "failure")
+  // The class, in the words a seat can act on: a revert, not a tidy-up.
+  assert.match(out.text, /possible revert of landed work/i)
+  assert.match(out.text, /tax\.service\.ts/)
+  // Both shas, so the seat does not have to go looking for what it is behind.
+  assert.match(out.text, new RegExp(STALE_BASE.slice(0, 8)))
+  assert.match(out.text, new RegExp(CUT_FROM.slice(0, 8)))
+  // And why a record it may already have does not survive the fix.
+  assert.match(out.text, /record taken before that rebase is void/i)
+})
+
+test("a stale base that removes nothing still goes Ready as it does today (#2162)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    baseTip: STALE_BASE,
+    mergeBase: CUT_FROM,
+    tipFiles: ["apps/server/src/api/modules/tax/tax.service.ts"],
+    headFiles: ["apps/server/src/api/modules/tax/tax.service.ts", "apps/server/src/api/new.ts"],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /possible revert/i)
 })

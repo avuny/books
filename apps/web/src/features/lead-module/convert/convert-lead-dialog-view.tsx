@@ -52,7 +52,7 @@ export function ConvertLeadDialogView({
 
       {/* The Party that will be created (D-CRM-2: never an existing Party) */}
       <div className="rounded-lg border border-border bg-card p-4 text-card-foreground">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 className="mb-3 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
           {copy.previewTitle}
         </h3>
         <dl className="grid grid-cols-1 gap-3 text-sm">
@@ -96,9 +96,7 @@ export function ConvertLeadDialogView({
       <p className="text-sm text-muted-foreground">{copy.note}</p>
 
       {salesEnabled ? (
-        <p className="text-sm text-muted-foreground">
-          {copy.salesEnabledNote}
-        </p>
+        <p className="text-sm text-muted-foreground">{copy.salesEnabledNote}</p>
       ) : (
         <p className="rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
           {copy.salesDisabledNotice}

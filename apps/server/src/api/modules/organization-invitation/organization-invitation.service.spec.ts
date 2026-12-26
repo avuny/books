@@ -13,6 +13,9 @@ function invitation(overrides: Partial<OrganizationInvitation> = {}): Organizati
     orgId: "org-1",
     identifier: "sara@example.com",
     roleId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    // The fingerprint this role had when the invitation was created (#706). The fake below returns the
+    // same value, so the default path is "role unchanged since the grant".
+    roleFingerprint: "fp-role-admin",
     inviteeUserId: null,
     tokenHash: "hash-of-token",
     status: "pending",
@@ -54,7 +57,7 @@ function setup() {
       deletedAt: null,
     })),
     insert: vi.fn(),
-    findInOrg: vi.fn(),
+    findInOrg: vi.fn(async () => invitation()),
     findByTokenHash: vi.fn(),
     findForInvitee: vi.fn(),
     findPreviewByTokenHash: vi.fn(),
@@ -89,6 +92,9 @@ function setup() {
     findMember: vi.fn(async (_o: string, _u: string): Promise<OrganizationUser | null> => inviter),
     findMemberById: vi.fn(async (_o: string, _m: string): Promise<OrganizationUser | null> => inviter),
     countActive: vi.fn(async () => 0),
+    lockOrgMembership: vi.fn<(orgId: string, tx?: unknown) => Promise<void>>(
+      async () => {}
+    ),
     addMember: vi.fn(async (v: { orgId: string; userId: string; username?: string }) =>
       ok({
         data: {
@@ -109,7 +115,14 @@ function setup() {
         data: { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", name: "Admin" },
       })
     ),
-    assignRole: vi.fn(async () => {}),
+    assignRole: vi.fn(async () => ok({ data: null, msg: "Role assigned" })),
+    canGrantRoles: vi.fn(
+      async (): Promise<{ success: boolean; error?: string; msg?: string }> =>
+        ok({ data: null, msg: "Role grant allowed" })
+    ),
+    roleStatementsFingerprint: vi.fn(
+      async (): Promise<string | null> => "fp-role-admin"
+    ),
   }
 
   const permissions = { check: vi.fn(async () => true) }
@@ -203,6 +216,33 @@ describe("organizationInvitationService", () => {
       })
     })
 
+    it("refuses a role the inviter could not assign through the roles route (#706)", async () => {
+      t.roleService.canGrantRoles.mockResolvedValueOnce(
+        fail({
+          error: "ROLE_ESCALATION_NOT_ALLOWED",
+          msg: "You cannot grant permissions you do not hold, assign a role to yourself, or change a role you hold yourself",
+        })
+      )
+      const res = await t.service.create("u-owner", "org-1", input)
+      expect(res).toMatchObject({
+        success: false,
+        error: "ORGANIZATION_INVITATION_FORBIDDEN",
+      })
+      expect(t.repository.insert).not.toHaveBeenCalled()
+    })
+
+    it("stores the role fingerprint the invitation was issued against (#706)", async () => {
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce("fp-at-creation")
+      await t.service.create("u-owner", "org-1", input)
+      expect(t.repository.insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roleId: input.roleId,
+          roleFingerprint: "fp-at-creation",
+        }),
+        expect.anything()
+      )
+    })
+
     it("rejects people who are already active members", async () => {
       t.users.findVerifiedByContact.mockResolvedValue({ userId: "u-sara" })
       t.organizationUserService.findMember.mockImplementation(async (_o: string, userId: string) =>
@@ -227,6 +267,32 @@ describe("organizationInvitationService", () => {
         error: "ORGANIZATION_INVITATION_LIMIT_REACHED",
       })
       expect(t.repository.insert).not.toHaveBeenCalled()
+    })
+
+    it("takes the per-org membership lock before counting seats or inserting (#2144)", async () => {
+      t.limits.getMax.mockResolvedValue(3)
+      const res = await t.service.create("u-owner", "org-1", input)
+      expect(res).toMatchObject({ success: true })
+      const lockOrder =
+        t.organizationUserService.lockOrgMembership.mock.invocationCallOrder[0]!
+      expect(lockOrder).toBeLessThan(
+        t.organizationUserService.countActive.mock.invocationCallOrder[0]!
+      )
+      expect(lockOrder).toBeLessThan(
+        t.repository.countPending.mock.invocationCallOrder[0]!
+      )
+      expect(lockOrder).toBeLessThan(
+        t.repository.insert.mock.invocationCallOrder[0]!
+      )
+      // Counts and insert run on the transaction the lock was taken in.
+      const tx = t.organizationUserService.lockOrgMembership.mock.calls[0]![1]
+      expect(t.organizationUserService.countActive).toHaveBeenCalledWith(
+        "org-1",
+        "managed",
+        tx
+      )
+      expect(t.repository.countPending).toHaveBeenCalledWith("org-1", NOW, tx)
+      expect(t.repository.insert).toHaveBeenCalledWith(expect.anything(), tx)
     })
 
     it("maps the pending-unique index to ALREADY_PENDING", async () => {
@@ -349,6 +415,42 @@ describe("organizationInvitationService", () => {
       })
     })
 
+    it("accepts at 1 active + this invite = 2/2, counting under the lock (#2144)", async () => {
+      t.limits.getMax.mockResolvedValue(2)
+      t.organizationUserService.countActive.mockResolvedValue(1)
+      // This invite plus another are pending; pending must not count here.
+      t.repository.countPending.mockResolvedValue(2)
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      const lockOrder =
+        t.organizationUserService.lockOrgMembership.mock.invocationCallOrder[0]!
+      expect(lockOrder).toBeLessThan(
+        t.organizationUserService.countActive.mock.invocationCallOrder[0]!
+      )
+      expect(lockOrder).toBeLessThan(
+        t.organizationUserService.addMember.mock.invocationCallOrder[0]!
+      )
+      const tx = t.organizationUserService.lockOrgMembership.mock.calls[0]![1]
+      expect(t.organizationUserService.countActive).toHaveBeenCalledWith(
+        "org-1",
+        "managed",
+        tx
+      )
+      expect(t.repository.countPending).not.toHaveBeenCalled()
+    })
+
+    it("refuses when the invitation stopped being pending under the lock (#2144)", async () => {
+      t.repository.findInOrg.mockResolvedValue(
+        invitation({ status: "accepted" })
+      )
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({
+        success: false,
+        error: "ORGANIZATION_INVITATION_NOT_PENDING",
+      })
+      expect(t.organizationUserService.addMember).not.toHaveBeenCalled()
+    })
+
     it("creates the membership, marks the invite accepted, and revokes sibling invites", async () => {
       const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
       expect(res).toMatchObject({ success: true })
@@ -357,7 +459,8 @@ describe("organizationInvitationService", () => {
           orgId: "org-1",
           userId: "u-sara",
           type: "managed",
-        })
+        }),
+        expect.anything()
       )
       expect(t.roleService.assignRole).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -371,6 +474,7 @@ describe("organizationInvitationService", () => {
         expect.objectContaining({ acceptedOrgUserId: "m-new", inviteeUserId: "u-sara" }),
         expect.anything()
       )
+
       expect(t.repository.revokeOtherPending).toHaveBeenCalledWith(
         "org-1",
         "inv-1",
@@ -378,6 +482,48 @@ describe("organizationInvitationService", () => {
         NOW,
         expect.anything()
       )
+    })
+
+    it("accepts the membership without the role when the role's permissions changed since the invitation (#706)", async () => {
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce("fp-after-edit")
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.roleService.assignRole).not.toHaveBeenCalled()
+      expect(t.activityLog.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "organization_invitation.accepted",
+          metadata: {
+            roleWithheld: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            roleWithheldReason:
+              "the role's permissions changed after the invitation was created",
+          },
+        })
+      )
+    })
+
+    it("accepts the membership without the role when the role no longer exists (#706)", async () => {
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce(null)
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.roleService.assignRole).not.toHaveBeenCalled()
+      expect(t.activityLog.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: {
+            roleWithheld: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            roleWithheldReason: "the role no longer exists in this organization",
+          },
+        })
+      )
+    })
+
+    it("grants the role when the invitation carries no fingerprint, because absence of data is not a mismatch (#706)", async () => {
+      t.repository.findByTokenHash.mockResolvedValue(
+        invitation({ roleFingerprint: null })
+      )
+      t.roleService.roleStatementsFingerprint.mockResolvedValueOnce("fp-whatever-now")
+      const res = await t.service.acceptByToken("u-sara", { token: "plain-token" })
+      expect(res).toMatchObject({ success: true })
+      expect(t.roleService.assignRole).toHaveBeenCalled()
     })
   })
 

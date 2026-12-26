@@ -27,6 +27,8 @@ export type DepartmentMobileCardProps = {
   actions: RowAction[]
   actionsTriggerLabel: string
   onClick?: () => void
+  /** Active UI locale, so a translated name resolves (#1946 pilot). */
+  locale?: string
 }
 
 export function DepartmentMobileCard({
@@ -35,10 +37,11 @@ export function DepartmentMobileCard({
   actions,
   actionsTriggerLabel,
   onClick,
+  locale,
 }: DepartmentMobileCardProps) {
   return (
     <DataTableMobileCard
-      title={getOrgDisplayName(department)}
+      title={getOrgDisplayName(department, locale)}
       badge={
         <OrgStatusBadge
           status={department.status}
@@ -59,7 +62,10 @@ export function DepartmentMobileCard({
             ? (copy.getHeadName(department.headEmployeeId) ?? copy.unknownHead)
             : "—",
         },
-        { label: copy.createdLabel, value: copy.formatDate(department.createdAt) },
+        {
+          label: copy.createdLabel,
+          value: copy.formatDate(department.createdAt),
+        },
       ]}
       actions={
         <DataTableRowActions

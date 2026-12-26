@@ -21,10 +21,7 @@
  */
 import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import {
-  keepPreviousData,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query"
 import {
   EMPLOYEE_OPTION_MAX_LIMIT,
   hasPermission,
@@ -32,22 +29,24 @@ import {
   type PermissionSnapshot,
   type PermissionStatement,
 } from "@avuny/contracts"
-import type {
-  AsyncOptionsSource,
-} from "@workspace/ui/blocks/form"
+import type { AsyncOptionsSource } from "@workspace/ui/blocks/form"
 
 import {
   getGetExpenseAdvanceQueryKey,
   getGetExpenseCategoryQueryKey,
   getGetExpenseClaimQueryKey,
   getGetExpenseLoanQueryKey,
+  getListExpenseAdvanceOptionsQueryKey,
   getListExpenseAdvancesQueryKey,
   getListExpenseCategoriesQueryKey,
   getListExpenseCategoryOptionsQueryKey,
   getListExpenseClaimsQueryKey,
   getListExpenseLoanInstallmentsQueryKey,
+  getListExpenseLoanOptionsQueryKey,
   getListExpenseLoansQueryKey,
+  listExpenseAdvanceOptions,
   listExpenseCategoryOptions,
+  listExpenseLoanOptions,
   useCancelExpenseAdvance,
   useCancelExpenseClaim,
   useCancelExpenseLoan,
@@ -130,7 +129,7 @@ export function normalizeStatement(s: {
 export type RawExpenseClaim = ExpenseClaimDto
 
 export function normalizeExpenseClaimLine(
-  data: ExpenseClaimLineDto,
+  data: ExpenseClaimLineDto
 ): ExpenseClaimLineDto {
   return {
     id: data.id,
@@ -146,9 +145,7 @@ export function normalizeExpenseClaimLine(
   }
 }
 
-export function normalizeExpenseClaim(
-  data: RawExpenseClaim,
-): ExpenseClaimDto {
+export function normalizeExpenseClaim(data: RawExpenseClaim): ExpenseClaimDto {
   return {
     id: data.id,
     orgId: data.orgId,
@@ -173,7 +170,7 @@ export function normalizeExpenseClaim(
 export type RawExpenseAdvance = ExpenseAdvanceDto
 
 export function normalizeExpenseAdvance(
-  data: RawExpenseAdvance,
+  data: RawExpenseAdvance
 ): ExpenseAdvanceDto {
   return {
     id: data.id,
@@ -200,7 +197,7 @@ export function normalizeExpenseAdvance(
 export type RawExpenseLoan = ExpenseLoanDto
 
 export function normalizeExpenseLoanInstallment(
-  data: ExpenseLoanInstallmentDto,
+  data: ExpenseLoanInstallmentDto
 ): ExpenseLoanInstallmentDto {
   return {
     id: data.id,
@@ -229,7 +226,7 @@ export function normalizeExpenseLoan(data: RawExpenseLoan): ExpenseLoanDto {
     installmentCount: data.installmentCount,
     status: data.status,
     installments: data.installments.map((installment) =>
-      normalizeExpenseLoanInstallment(installment),
+      normalizeExpenseLoanInstallment(installment)
     ),
     firstDueDate: data.firstDueDate,
     requestedBy: data.requestedBy,
@@ -246,7 +243,7 @@ export function normalizeExpenseLoan(data: RawExpenseLoan): ExpenseLoanDto {
 export type RawExpenseCategory = ExpenseCategoryDto
 
 export function normalizeExpenseCategory(
-  data: RawExpenseCategory,
+  data: RawExpenseCategory
 ): ExpenseCategoryDto {
   return {
     id: data.id,
@@ -269,7 +266,7 @@ export function normalizeExpenseCategory(
 export type RawExpenseEmployeeBalance = ExpenseEmployeeBalanceDto
 
 export function normalizeExpenseEmployeeBalance(
-  data: RawExpenseEmployeeBalance,
+  data: RawExpenseEmployeeBalance
 ): ExpenseEmployeeBalanceDto {
   return {
     employeeId: data.employeeId,
@@ -302,7 +299,7 @@ export function useExpenseClaimListQuery(
     search,
     employeeId,
     categoryId,
-  }: ExpenseClaimListParams,
+  }: ExpenseClaimListParams
 ) {
   const trimmed = search.trim()
   const query = useListExpenseClaims(
@@ -315,7 +312,7 @@ export function useExpenseClaimListQuery(
       categoryId: categoryId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -324,7 +321,7 @@ export function useExpenseClaimListQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeExpenseClaim(item))
         : NO_CLAIMS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -342,11 +339,13 @@ export function useExpenseClaim(orgId: string, expenseClaimId: string) {
     query: { enabled: Boolean(orgId) && Boolean(expenseClaimId) },
   })
   const raw = query.data?.data
-  const claim = useMemo(
-    () => (raw ? normalizeExpenseClaim(raw) : null),
-    [raw],
-  )
-  return { claim, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
+  const claim = useMemo(() => (raw ? normalizeExpenseClaim(raw) : null), [raw])
+  return {
+    claim,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
 }
 
 export interface ExpenseAdvanceListParams {
@@ -359,7 +358,7 @@ export interface ExpenseAdvanceListParams {
 
 export function useExpenseAdvanceListQuery(
   orgId: string,
-  { page, pageSize, scope, search, employeeId }: ExpenseAdvanceListParams,
+  { page, pageSize, scope, search, employeeId }: ExpenseAdvanceListParams
 ) {
   const trimmed = search.trim()
   const query = useListExpenseAdvances(
@@ -371,7 +370,7 @@ export function useExpenseAdvanceListQuery(
       employeeId: employeeId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -380,7 +379,7 @@ export function useExpenseAdvanceListQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeExpenseAdvance(item))
         : NO_ADVANCES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -400,9 +399,14 @@ export function useExpenseAdvance(orgId: string, expenseAdvanceId: string) {
   const raw = query.data?.data
   const advance = useMemo(
     () => (raw ? normalizeExpenseAdvance(raw) : null),
-    [raw],
+    [raw]
   )
-  return { advance, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
+  return {
+    advance,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
 }
 
 export interface ExpenseLoanListParams {
@@ -415,7 +419,7 @@ export interface ExpenseLoanListParams {
 
 export function useExpenseLoanListQuery(
   orgId: string,
-  { page, pageSize, scope, search, employeeId }: ExpenseLoanListParams,
+  { page, pageSize, scope, search, employeeId }: ExpenseLoanListParams
 ) {
   const trimmed = search.trim()
   const query = useListExpenseLoans(
@@ -427,7 +431,7 @@ export function useExpenseLoanListQuery(
       employeeId: employeeId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -436,7 +440,7 @@ export function useExpenseLoanListQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeExpenseLoan(item))
         : NO_LOANS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -454,33 +458,35 @@ export function useExpenseLoan(orgId: string, expenseLoanId: string) {
     query: { enabled: Boolean(orgId) && Boolean(expenseLoanId) },
   })
   const raw = query.data?.data
-  const loan = useMemo(
-    () => (raw ? normalizeExpenseLoan(raw) : null),
-    [raw],
-  )
-  return { loan, isLoading: query.isLoading, error: query.error, refetch: query.refetch }
+  const loan = useMemo(() => (raw ? normalizeExpenseLoan(raw) : null), [raw])
+  return {
+    loan,
+    isLoading: query.isLoading,
+    error: query.error,
+    refetch: query.refetch,
+  }
 }
 
 export function useExpenseLoanInstallmentsQuery(
   orgId: string,
   expenseLoanId: string,
-  params: { page: number; pageSize: number },
+  params: { page: number; pageSize: number }
 ) {
   const query = useListExpenseLoanInstallments(
     orgId,
     expenseLoanId,
     { page: params.page, pageSize: params.pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeExpenseLoanInstallment(item),
+            normalizeExpenseLoanInstallment(item)
           )
         : NO_INSTALLMENTS,
-    [responseData],
+    [responseData]
   )
   return {
     installments: normalizedItems,
@@ -500,7 +506,7 @@ export interface ExpenseCategoryListParams {
 
 export function useExpenseCategoryListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: ExpenseCategoryListParams,
+  { page, pageSize, scope, search }: ExpenseCategoryListParams
 ) {
   const trimmed = search.trim()
   const query = useListExpenseCategories(
@@ -511,7 +517,7 @@ export function useExpenseCategoryListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -520,7 +526,7 @@ export function useExpenseCategoryListQuery(
       responseData?.items
         ? responseData.items.map((item) => normalizeExpenseCategory(item))
         : NO_CATEGORIES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -540,7 +546,7 @@ export function useExpenseCategory(orgId: string, expenseCategoryId: string) {
   const raw = query.data?.data
   const category = useMemo(
     () => (raw ? normalizeExpenseCategory(raw) : null),
-    [raw],
+    [raw]
   )
   return { category, isLoading: query.isLoading, error: query.error }
 }
@@ -555,7 +561,7 @@ export function useExpenseCategory(orgId: string, expenseCategoryId: string) {
 export function useExpenseEmployeeBalanceQuery(
   orgId: string,
   params: { employeeId?: string | null; asOfDate?: string },
-  options?: { enabled?: boolean },
+  options?: { enabled?: boolean }
 ) {
   const employeeId = params.employeeId ?? null
   const query = useGetExpenseEmployeeBalance(
@@ -569,12 +575,12 @@ export function useExpenseEmployeeBalanceQuery(
         placeholderData: keepPreviousData,
         enabled: (options?.enabled ?? true) && employeeId !== null,
       },
-    },
+    }
   )
   const raw = query.data?.data
   const balance = useMemo(
     () => (raw ? normalizeExpenseEmployeeBalance(raw) : null),
-    [raw],
+    [raw]
   )
   return {
     balance,
@@ -641,7 +647,45 @@ export function useExpenseCategoryOptions(orgId: string): AsyncOptionsSource {
       const res = await listExpenseCategoryOptions(
         orgId,
         { limit, cursor, search },
-        { signal },
+        { signal }
+      )
+      return res.data as OptionListResponse
+    },
+  })
+}
+
+/**
+ * Expense loans as an async combobox source (final-settlement source
+ * picker, #2049). Cursor-paginated newest first over the loans options
+ * endpoint; the box shows the label the server composes (employee,
+ * principal, first due date) because a loan has no name of its own.
+ */
+export function useExpenseLoanOptions(orgId: string): AsyncOptionsSource {
+  return useCursorOptions({
+    queryKey: getListExpenseLoanOptionsQueryKey(orgId),
+    fetchPage: async ({ cursor, search, limit, signal }) => {
+      const res = await listExpenseLoanOptions(
+        orgId,
+        { limit, cursor, search },
+        { signal }
+      )
+      return res.data as OptionListResponse
+    },
+  })
+}
+
+/**
+ * Expense advances as an async combobox source (#2049) — the same
+ * picker, labelled with the amount and the request date.
+ */
+export function useExpenseAdvanceOptions(orgId: string): AsyncOptionsSource {
+  return useCursorOptions({
+    queryKey: getListExpenseAdvanceOptionsQueryKey(orgId),
+    fetchPage: async ({ cursor, search, limit, signal }) => {
+      const res = await listExpenseAdvanceOptions(
+        orgId,
+        { limit, cursor, search },
+        { signal }
       )
       return res.data as OptionListResponse
     },
@@ -660,7 +704,7 @@ export function useExpenseCategoryNames(orgId: string): {
   const query = useListExpenseCategories(
     orgId,
     { page: 1, pageSize: 100 },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -671,7 +715,7 @@ export function useExpenseCategoryNames(orgId: string): {
   }, [query.data, locale])
   const getExpenseCategoryName = useCallback(
     (expenseCategoryId: string) => byId.get(expenseCategoryId) ?? null,
-    [byId],
+    [byId]
   )
   return { getExpenseCategoryName }
 }
@@ -688,7 +732,7 @@ export function useEmployeeNames(orgId: string): {
   const query = useEmployeeOptions(
     orgId,
     { limit: EMPLOYEE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -699,7 +743,7 @@ export function useEmployeeNames(orgId: string): {
   }, [query.data])
   const getEmployeeName = useCallback(
     (employeeId: string) => byId.get(employeeId) ?? null,
-    [byId],
+    [byId]
   )
   return { getEmployeeName }
 }
@@ -732,7 +776,7 @@ export function useApproverNames(orgId: string): {
   const query = useListOrganizationUsers(
     orgId,
     { page: 1, pageSize: APPROVER_NAME_PAGE_SIZE },
-    { query: { enabled: canReadMembers, placeholderData: keepPreviousData } },
+    { query: { enabled: canReadMembers, placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -743,7 +787,7 @@ export function useApproverNames(orgId: string): {
   }, [query.data])
   const getApproverName = useCallback(
     (userId: string) => byId.get(userId) ?? null,
-    [byId],
+    [byId]
   )
   return { getApproverName }
 }
@@ -757,7 +801,7 @@ function useInvalidateExpenses(orgId: string) {
       expenseClaimId?: string,
       expenseAdvanceId?: string,
       expenseLoanId?: string,
-      expenseCategoryId?: string,
+      expenseCategoryId?: string
     ) =>
       Promise.all([
         queryClient.invalidateQueries({
@@ -801,7 +845,7 @@ function useInvalidateExpenses(orgId: string) {
           ? queryClient.invalidateQueries({
               queryKey: getListExpenseLoanInstallmentsQueryKey(
                 orgId,
-                expenseLoanId,
+                expenseLoanId
               ),
             })
           : Promise.resolve(),
@@ -811,7 +855,7 @@ function useInvalidateExpenses(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -972,7 +1016,8 @@ export function useUpdateExpenseLoanMutation(orgId: string) {
   const invalidate = useInvalidateExpenses(orgId)
   return useUpdateExpenseLoan({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.expenseLoanId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.expenseLoanId),
     },
   })
 }
@@ -982,7 +1027,8 @@ export function useSubmitExpenseLoanMutation(orgId: string) {
   const invalidate = useInvalidateExpenses(orgId)
   return useSubmitExpenseLoan({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.expenseLoanId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.expenseLoanId),
     },
   })
 }
@@ -992,7 +1038,8 @@ export function useDecideExpenseLoanMutation(orgId: string) {
   const invalidate = useInvalidateExpenses(orgId)
   return useDecideExpenseLoan({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.expenseLoanId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.expenseLoanId),
     },
   })
 }
@@ -1002,7 +1049,8 @@ export function useCancelExpenseLoanMutation(orgId: string) {
   const invalidate = useInvalidateExpenses(orgId)
   return useCancelExpenseLoan({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.expenseLoanId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.expenseLoanId),
     },
   })
 }
@@ -1012,7 +1060,8 @@ export function useDisburseExpenseLoanMutation(orgId: string) {
   const invalidate = useInvalidateExpenses(orgId)
   return useDisburseExpenseLoan({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.expenseLoanId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.expenseLoanId),
     },
   })
 }

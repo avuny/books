@@ -17,8 +17,9 @@ test.describe("sales invoice draft (real browser, real API, real database)", () 
     const seed = await seedDraftInvoice(request, account, org.id)
 
     await page.goto(`/organization/${org.id}/sales-invoices/${seed.invoiceId}`)
+    // A draft holds no number until it is issued (#2145): the heading names its state.
     await expect(
-      page.getByRole("heading", { level: 1, name: seed.invoiceNumber })
+      page.getByRole("heading", { level: 1, name: t("labels.status.DRAFT") })
     ).toBeVisible()
     await expect(
       page.getByRole("row", { name: new RegExp(seed.itemName) })

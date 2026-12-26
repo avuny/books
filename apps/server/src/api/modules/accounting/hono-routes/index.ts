@@ -4,6 +4,7 @@ import { accountingService } from "../deps.js"
 import type { RouteDeps } from "./module-routes.types.js"
 import { createAccountRoute } from "./create-account.route.js"
 import { listAccountsRoute } from "./list-accounts.route.js"
+import { listPaymentAccountOptionsRoute } from "./list-payment-account-options.route.js"
 import { getAccountRoute } from "./get-account.route.js"
 import { updateAccountRoute } from "./update-account.route.js"
 import { deleteAccountRoute } from "./delete-account.route.js"
@@ -30,6 +31,9 @@ export const createAccountingRoutes = (deps: RouteDeps) => {
 
   router.route("/", createAccountRoute(deps))
   router.route("/", listAccountsRoute(deps))
+  // A distinct path from the account routes, but registered here so it can never be
+  // read as an account id if the account routes grow a catch-all.
+  router.route("/", listPaymentAccountOptionsRoute(deps))
   router.route("/", getAccountRoute(deps))
   router.route("/", updateAccountRoute(deps))
   router.route("/", deleteAccountRoute(deps))

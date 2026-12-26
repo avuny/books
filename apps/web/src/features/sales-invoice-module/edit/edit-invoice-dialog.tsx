@@ -12,6 +12,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
+import { useValidationMessages } from "@/features/lib/forms/use-validation-messages"
+import { validationMessage } from "@/features/lib/forms/validation-messages"
 
 import { useUpdateInvoiceMutation } from "../sales-invoice-api"
 import type { SalesInvoiceDto } from "../types"
@@ -21,6 +23,7 @@ type Props = { orgId: string; invoice: SalesInvoiceDto; onClose: () => void }
 
 /** Edits a DRAFT invoice: dates, notes, and the billed quantity of each delivery line (0 removes the line). */
 export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
+  const validationMessages = useValidationMessages()
   const { t } = useTranslation("sales-invoice")
   const mutation = useUpdateInvoiceMutation(orgId)
   const [error, setError] = useState<string | null>(null)
@@ -47,7 +50,7 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
     setError(null)
     const built = buildInvoiceUpdate(values)
     if (!built.ok) {
-      setError(built.message)
+      setError(validationMessage({ code: built.code }, validationMessages))
       return
     }
     try {
@@ -63,7 +66,10 @@ export function EditInvoiceDialog({ orgId, invoice, onClose }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {t("ui.edit.title", { number: invoice.number })}
+            {/* A draft holds no number until it is issued (#2145), so the title names its state instead. */}
+            {t("ui.edit.title", {
+              number: invoice.number ?? t(`labels.status.${invoice.status}`),
+            })}
           </DialogTitle>
           <DialogDescription role={error ? "alert" : undefined}>
             {error ?? t("ui.edit.description")}

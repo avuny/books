@@ -110,7 +110,8 @@ export function normalizeStatement(s: {
 }): PermissionSnapshot["statements"][number] {
   return {
     effect: s.effect === "deny" ? ("deny" as const) : ("allow" as const),
-    resource: s.resource as PermissionSnapshot["statements"][number]["resource"],
+    resource:
+      s.resource as PermissionSnapshot["statements"][number]["resource"],
     action: s.action as PermissionSnapshot["statements"][number]["action"],
     resourceId: s.resourceId ?? "*",
   }
@@ -127,7 +128,7 @@ export interface ChecklistTemplateListParams {
 
 export function useChecklistTemplateListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: ChecklistTemplateListParams,
+  { page, pageSize, scope, search }: ChecklistTemplateListParams
 ) {
   const trimmed = search.trim()
   const query = useListChecklistTemplates(
@@ -138,7 +139,7 @@ export function useChecklistTemplateListQuery(
       type: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -147,7 +148,7 @@ export function useChecklistTemplateListQuery(
       responseData?.items
         ? (responseData.items as unknown as ChecklistTemplateDto[])
         : NO_TEMPLATES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -177,13 +178,13 @@ export function useChecklistTemplateItemListQuery(
   orgId: string,
   templateId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListChecklistTemplateItems(
     orgId,
     templateId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -191,7 +192,7 @@ export function useChecklistTemplateItemListQuery(
       responseData?.items
         ? (responseData.items as unknown as ChecklistTemplateItemDto[])
         : NO_TEMPLATE_ITEMS,
-    [responseData],
+    [responseData]
   )
   return {
     items: normalizedItems,
@@ -205,10 +206,12 @@ export function useChecklistTemplateItemListQuery(
 export function useChecklistTemplateItem(
   orgId: string,
   templateId: string,
-  itemId: string,
+  itemId: string
 ) {
   const query = useGetChecklistTemplateItem(orgId, templateId, itemId, {
-    query: { enabled: Boolean(orgId) && Boolean(templateId) && Boolean(itemId) },
+    query: {
+      enabled: Boolean(orgId) && Boolean(templateId) && Boolean(itemId),
+    },
   })
   const item = query.data?.data as ChecklistTemplateItemDto | undefined
   return {
@@ -229,7 +232,7 @@ export interface ChecklistInstanceListParams {
 
 export function useChecklistInstanceListQuery(
   orgId: string,
-  { page, pageSize, scope, employeeId, templateId }: ChecklistInstanceListParams,
+  { page, pageSize, scope, employeeId, templateId }: ChecklistInstanceListParams
 ) {
   const query = useListChecklistInstances(
     orgId,
@@ -240,7 +243,7 @@ export function useChecklistInstanceListQuery(
       employeeId: employeeId || undefined,
       templateId: templateId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -249,7 +252,7 @@ export function useChecklistInstanceListQuery(
       responseData?.items
         ? (responseData.items as unknown as ChecklistInstanceDto[])
         : NO_INSTANCES,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -279,13 +282,13 @@ export function useChecklistInstanceItemListQuery(
   orgId: string,
   instanceId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListChecklistInstanceItems(
     orgId,
     instanceId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -293,7 +296,7 @@ export function useChecklistInstanceItemListQuery(
       responseData?.items
         ? (responseData.items as unknown as ChecklistInstanceItemDto[])
         : NO_INSTANCE_ITEMS,
-    [responseData],
+    [responseData]
   )
   return {
     items: normalizedItems,
@@ -307,10 +310,12 @@ export function useChecklistInstanceItemListQuery(
 export function useChecklistInstanceItem(
   orgId: string,
   instanceId: string,
-  itemId: string,
+  itemId: string
 ) {
   const query = useGetChecklistInstanceItem(orgId, instanceId, itemId, {
-    query: { enabled: Boolean(orgId) && Boolean(instanceId) && Boolean(itemId) },
+    query: {
+      enabled: Boolean(orgId) && Boolean(instanceId) && Boolean(itemId),
+    },
   })
   const item = query.data?.data as ChecklistInstanceItemDto | undefined
   return {
@@ -329,7 +334,7 @@ export interface MyChecklistTasksParams {
 
 export function useMyChecklistTasksQuery(
   orgId: string,
-  { page, pageSize, scope }: MyChecklistTasksParams,
+  { page, pageSize, scope }: MyChecklistTasksParams
 ) {
   const query = useListMyChecklistTasks(
     orgId,
@@ -338,7 +343,7 @@ export function useMyChecklistTasksQuery(
       pageSize,
       status: scope === "all" ? undefined : scope,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -346,7 +351,7 @@ export function useMyChecklistTasksQuery(
       responseData?.items
         ? (responseData.items as unknown as MyChecklistTaskDto[])
         : NO_MY_TASKS,
-    [responseData],
+    [responseData]
   )
   return {
     tasks: normalizedItems,
@@ -362,13 +367,13 @@ export function useAssetHandoverListQuery(
   orgId: string,
   instanceId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListAssetHandovers(
     orgId,
     instanceId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -376,7 +381,7 @@ export function useAssetHandoverListQuery(
       responseData?.items
         ? (responseData.items as unknown as AssetHandoverDto[])
         : NO_HANDOVERS,
-    [responseData],
+    [responseData]
   )
   return {
     handovers: normalizedItems,
@@ -390,10 +395,12 @@ export function useAssetHandoverListQuery(
 export function useAssetHandover(
   orgId: string,
   instanceId: string,
-  handoverId: string,
+  handoverId: string
 ) {
   const query = useGetAssetHandover(orgId, instanceId, handoverId, {
-    query: { enabled: Boolean(orgId) && Boolean(instanceId) && Boolean(handoverId) },
+    query: {
+      enabled: Boolean(orgId) && Boolean(instanceId) && Boolean(handoverId),
+    },
   })
   const handover = query.data?.data as AssetHandoverDto | undefined
   return {
@@ -413,7 +420,7 @@ export interface FinalSettlementListParams {
 
 export function useFinalSettlementListQuery(
   orgId: string,
-  { page, pageSize, scope, employeeId }: FinalSettlementListParams,
+  { page, pageSize, scope, employeeId }: FinalSettlementListParams
 ) {
   const query = useListFinalSettlements(
     orgId,
@@ -423,7 +430,7 @@ export function useFinalSettlementListQuery(
       status: scope === "all" ? undefined : scope,
       employeeId: employeeId || undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
 
   const responseData = query.data?.data
@@ -432,7 +439,7 @@ export function useFinalSettlementListQuery(
       responseData?.items
         ? (responseData.items as unknown as FinalSettlementListItemDto[])
         : NO_SETTLEMENTS,
-    [responseData],
+    [responseData]
   )
 
   return {
@@ -462,13 +469,13 @@ export function useFinalSettlementLineListQuery(
   orgId: string,
   settlementId: string,
   page = 1,
-  pageSize = 100,
+  pageSize = 100
 ) {
   const query = useListFinalSettlementLines(
     orgId,
     settlementId,
     { page, pageSize },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
@@ -476,7 +483,7 @@ export function useFinalSettlementLineListQuery(
       responseData?.items
         ? (responseData.items as unknown as FinalSettlementLineDto[])
         : NO_LINES,
-    [responseData],
+    [responseData]
   )
   return {
     lines: normalizedItems,
@@ -490,10 +497,12 @@ export function useFinalSettlementLineListQuery(
 export function useFinalSettlementLine(
   orgId: string,
   settlementId: string,
-  lineId: string,
+  lineId: string
 ) {
   const query = useGetFinalSettlementLine(orgId, settlementId, lineId, {
-    query: { enabled: Boolean(orgId) && Boolean(settlementId) && Boolean(lineId) },
+    query: {
+      enabled: Boolean(orgId) && Boolean(settlementId) && Boolean(lineId),
+    },
   })
   const line = query.data?.data as FinalSettlementLineDto | undefined
   return {
@@ -577,18 +586,19 @@ export function useTemplateNames(orgId: string): {
   const query = useListChecklistTemplates(
     orgId,
     { page: 1, pageSize: 100 },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
-    for (const item of (query.data?.data.items ?? []) as ChecklistTemplateDto[]) {
+    for (const item of (query.data?.data.items ??
+      []) as ChecklistTemplateDto[]) {
       map.set(item.id, localeAr ? item.nameAr : item.nameEn)
     }
     return map
   }, [query.data, localeAr])
   const getTemplateName = useCallback(
     (templateId: string) => byId.get(templateId) ?? null,
-    [byId],
+    [byId]
   )
   return { getTemplateName }
 }
@@ -625,7 +635,7 @@ export function useTemplateOptions(orgId: string): AsyncOptionsSource {
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -642,7 +652,7 @@ export function useTemplateOptions(orgId: string): AsyncOptionsSource {
           pageSize: TEMPLATE_OPTIONS_PAGE_SIZE,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -651,7 +661,7 @@ export function useTemplateOptions(orgId: string): AsyncOptionsSource {
       const total = lastPage?.total ?? 0
       const loaded = allPages.reduce(
         (count, page) => count + (page?.items.length ?? 0),
-        0,
+        0
       )
       return loaded < total ? allPages.length + 1 : undefined
     },
@@ -664,9 +674,9 @@ export function useTemplateOptions(orgId: string): AsyncOptionsSource {
         (page?.items ?? []).map((item) => ({
           id: item.id,
           name: locale === "ar" ? item.nameAr : item.nameEn,
-        })),
+        }))
       ),
-    [query.data, locale],
+    [query.data, locale]
   )
 
   return {
@@ -710,7 +720,10 @@ function useInvalidateOnboarding(orgId: string) {
           : Promise.resolve(),
         templateId
           ? queryClient.invalidateQueries({
-              queryKey: getListChecklistTemplateItemsQueryKey(orgId, templateId),
+              queryKey: getListChecklistTemplateItemsQueryKey(
+                orgId,
+                templateId
+              ),
             })
           : Promise.resolve(),
         instanceId
@@ -720,7 +733,10 @@ function useInvalidateOnboarding(orgId: string) {
           : Promise.resolve(),
         instanceId
           ? queryClient.invalidateQueries({
-              queryKey: getListChecklistInstanceItemsQueryKey(orgId, instanceId),
+              queryKey: getListChecklistInstanceItemsQueryKey(
+                orgId,
+                instanceId
+              ),
             })
           : Promise.resolve(),
         instanceId
@@ -735,18 +751,23 @@ function useInvalidateOnboarding(orgId: string) {
           : Promise.resolve(),
         settlementId
           ? queryClient.invalidateQueries({
-              queryKey: getListFinalSettlementLinesQueryKey(orgId, settlementId),
+              queryKey: getListFinalSettlementLinesQueryKey(
+                orgId,
+                settlementId
+              ),
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
 /** `mutateAsync({ orgId, data })` */
 export function useCreateChecklistTemplateMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
-  return useCreateChecklistTemplate({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateChecklistTemplate({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, templateId, data })` */
@@ -762,7 +783,9 @@ export function useUpdateChecklistTemplateMutation(orgId: string) {
 /** `mutateAsync({ orgId, templateId })` — refused while instances exist (409). */
 export function useDeleteChecklistTemplateMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
-  return useDeleteChecklistTemplate({ mutation: { onSuccess: () => invalidate() } })
+  return useDeleteChecklistTemplate({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, templateId, data })` */
@@ -798,7 +821,9 @@ export function useDeleteChecklistTemplateItemMutation(orgId: string) {
 /** `mutateAsync({ orgId, data })` — items are snapshotted from the template. */
 export function useCreateChecklistInstanceMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
-  return useCreateChecklistInstance({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateChecklistInstance({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, instanceId, data })` — due date / notes only, never status. */
@@ -814,7 +839,9 @@ export function useUpdateChecklistInstanceMutation(orgId: string) {
 /** `mutateAsync({ orgId, instanceId })` */
 export function useDeleteChecklistInstanceMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
-  return useDeleteChecklistInstance({ mutation: { onSuccess: () => invalidate() } })
+  return useDeleteChecklistInstance({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, instanceId })` — NOT_STARTED/IN_PROGRESS → CANCELLED. */
@@ -880,13 +907,17 @@ export function useCompleteAssetHandoverMutation(orgId: string) {
 /** `mutateAsync({ orgId, data })` — one DRAFT/REVIEWED/APPROVED settlement per employee at a time. */
 export function useCreateFinalSettlementMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
-  return useCreateFinalSettlement({ mutation: { onSuccess: () => invalidate() } })
+  return useCreateFinalSettlement({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, settlementId })` — DRAFT only. */
 export function useDeleteFinalSettlementMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
-  return useDeleteFinalSettlement({ mutation: { onSuccess: () => invalidate() } })
+  return useDeleteFinalSettlement({
+    mutation: { onSuccess: () => invalidate() },
+  })
 }
 
 /** `mutateAsync({ orgId, settlementId })` — DRAFT → REVIEWED; requires the employee TERMINATED. */
@@ -894,7 +925,8 @@ export function useReviewFinalSettlementMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
   return useReviewFinalSettlement({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.settlementId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.settlementId),
     },
   })
 }
@@ -904,7 +936,8 @@ export function useApproveFinalSettlementMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
   return useApproveFinalSettlement({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.settlementId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.settlementId),
     },
   })
 }
@@ -914,7 +947,8 @@ export function usePostFinalSettlementMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
   return usePostFinalSettlement({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.settlementId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.settlementId),
     },
   })
 }
@@ -924,7 +958,8 @@ export function useCreateFinalSettlementLineMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
   return useCreateFinalSettlementLine({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.settlementId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.settlementId),
     },
   })
 }
@@ -934,7 +969,8 @@ export function useUpdateFinalSettlementLineMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
   return useUpdateFinalSettlementLine({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.settlementId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.settlementId),
     },
   })
 }
@@ -944,7 +980,8 @@ export function useDeleteFinalSettlementLineMutation(orgId: string) {
   const invalidate = useInvalidateOnboarding(orgId)
   return useDeleteFinalSettlementLine({
     mutation: {
-      onSuccess: (_res, vars) => invalidate(undefined, undefined, vars.settlementId),
+      onSuccess: (_res, vars) =>
+        invalidate(undefined, undefined, vars.settlementId),
     },
   })
 }

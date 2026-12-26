@@ -16,7 +16,12 @@ export function formatDateOnly(
   if (!value) return "\u2014"
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
   if (!match) return value
-  const [, year, month, day] = match as unknown as [string, string, string, string]
+  const [, year, month, day] = match as unknown as [
+    string,
+    string,
+    string,
+    string,
+  ]
   const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
   try {
     return new Intl.DateTimeFormat(locale, {

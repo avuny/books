@@ -4,8 +4,15 @@ import { fileURLToPath } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
-import { capturesFrom, normalizeRoute } from "../src/lib/capture-coverage.ts"
 import {
+  capturesFrom,
+  coversFrom,
+  normalizeRoute,
+  uncoveredSurfaces,
+  unphotographedFrom,
+} from "../src/lib/capture-coverage.ts"
+import {
+  EMPTY_STATE_SIBLINGS,
   EXTRA_CAPTURES,
   GROUP_SCREENS,
   LOCALE_PROBE_COMBOS,
@@ -105,6 +112,36 @@ describe("the capture list as it is written today", () => {
     )
   })
 
+  /**
+   * #2185: #2178 moved the five sales-document lists onto an organization seeded with one of each
+   * document, so each was photographed populated and never empty - and a change to an empty state
+   * had no picture. The artifact stayed green through all of it. This holds the pair as the unit:
+   * the populated screen, its `-empty` sibling, and that sibling on the default organization, which
+   * is the one kept empty on purpose. An `orgId` on an `-empty` screen would photograph the seeded
+   * organization again and prove nothing, so that is asserted too rather than left to review.
+   */
+  it("photographs every sales-document list empty as well as populated (#2185)", () => {
+    const slugs = SCREENS.map((screen) => screen.slug)
+    for (const [populated, empty] of Object.entries(EMPTY_STATE_SIBLINGS)) {
+      expect(slugs, `${populated} must be photographed`).toContain(populated)
+      expect(slugs, `${empty} must be declared`).toContain(empty)
+      expect(
+        [...GROUP_SCREENS.documents],
+        `${empty} must be in the documents group, or nothing shoots it`
+      ).toContain(empty)
+      const screen = SCREENS.find((candidate) => candidate.slug === empty)
+      expect(
+        screen?.orgId,
+        `${empty} must default to the empty organization`
+      ).toBeUndefined()
+      // Eight files per screen: en/ar x light/dark x desktop/mobile.
+      expect(
+        expectedFiles.filter((file) => file.endsWith(`-${empty}.png`)),
+        `${empty} must produce its full combination set`
+      ).toHaveLength(8)
+    }
+  })
+
   it("keeps the locale probe able to prove a locale fix (#1756)", () => {
     // The probe is the one combination whose browser locale differs from its interface
     // language; if that ever stops being true the frame is green on unfixed code again,
@@ -124,5 +161,55 @@ describe("the capture list as it is written today", () => {
       "ar-light-desktop-inventory-adjustments-locale-probe.png",
     ])
     expect(new Set(expectedFiles).size).toBe(expectedFiles.length)
+  })
+})
+
+/**
+ * #1385, against the file as it is written today: the POS module declares `covers:` globs, so a
+ * change to one of its screens is judged and a new unphotographed screen in it fails. This is the
+ * case the issue is about - #1899 changed `charge-failure.tsx` and the artifact never saw it.
+ */
+describe("the surfaces the real capture list maps", () => {
+  const covers = coversFrom(list)
+  const exempt = unphotographedFrom(captureFile)
+
+  it("maps the POS screens to the files that render them", () => {
+    expect(covers).toContain("features/pos-sale-module/charge-failure.tsx")
+    expect(covers).toContain("features/pos-sale-module/new-sale.tsx")
+    expect(covers).toContain("features/pos-sale-module/sale-history.tsx")
+    expect(covers).toContain("features/pos-sale-module/receipt.tsx")
+  })
+
+  it("passes the change #1899 made, now that the panel is mapped", () => {
+    expect(
+      uncoveredSurfaces({
+        added: ["features/pos-sale-module/charge-failure.tsx"],
+        modified: [],
+        covers,
+        exempt,
+      })
+    ).toEqual([])
+  })
+
+  it("fails a new screen added to a module that is already mapped", () => {
+    expect(
+      uncoveredSurfaces({
+        added: ["features/pos-sale-module/refund-panel.tsx"],
+        modified: [],
+        covers,
+        exempt,
+      })
+    ).toEqual(["features/pos-sale-module/refund-panel.tsx"])
+  })
+
+  it("leaves a module nobody has mapped as backlog, not a red run", () => {
+    expect(
+      uncoveredSurfaces({
+        added: [],
+        modified: ["features/unmapped-module/screen.tsx"],
+        covers,
+        exempt,
+      })
+    ).toEqual([])
   })
 })

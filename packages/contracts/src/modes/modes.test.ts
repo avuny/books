@@ -126,6 +126,28 @@ describe("APP_MODES registry", () => {
     ).toBe(true)
   })
 
+  it("pins POS catalog/readiness truth: beta gate, web-ready, mobile not (#624 slice 0)", () => {
+    // Criterion 6 (web/mobile readiness separate) and the readiness half
+    // of criterion 1: POS stays out of the shipped catalog because the
+    // mode is beta, not because its web pages are unready. Graduation
+    // (beta -> ga) is the admission event; flipping either readiness
+    // flag here must be a deliberate, reviewed change.
+    const pos = findMode("pos")!
+    expect(pos.status).toBe("beta")
+    expect(pos.ready).toEqual({ web: true, mobile: false })
+    expect(pos.destinations.map((d) => d.id)).toEqual([
+      "pos.terminal",
+      "pos.sale-history",
+    ])
+    for (const d of pos.destinations) {
+      expect(d.ready, d.id).toEqual({ web: true, mobile: false })
+      expect(d.offline, d.id).toBe("online_only")
+    }
+    expect(findDestination("pos.sale-history")?.permissionKeys).toEqual([
+      "read:sales-invoice",
+    ])
+  })
+
   it("resolves a home that is a released destination", () => {
     for (const m of selectableModes("web")) {
       const home = resolveHome(m, "web")

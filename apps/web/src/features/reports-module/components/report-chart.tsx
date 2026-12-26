@@ -1,7 +1,4 @@
-import {
-  barSharePercent,
-  formatHalfUnits,
-} from "../lib/reports-format.js"
+import { barSharePercent, formatHalfUnits } from "../lib/reports-format.js"
 import { useReportsLabels } from "../lib/use-reports-labels.js"
 import type { ReportResponse } from "../types.js"
 
@@ -77,14 +74,14 @@ export function ReportChart({ report }: { report: ReportResponse }) {
           label: getKindLabel("EXPIRING_CERTIFICATE"),
           value: report.summary.expiringCount + report.summary.expiredCount,
           display: formatCount(
-            report.summary.expiringCount + report.summary.expiredCount,
+            report.summary.expiringCount + report.summary.expiredCount
           ),
         },
         {
           label: getKindLabel("MANDATORY_GAP"),
           value: report.summary.mandatoryGapCount,
           display: formatCount(report.summary.mandatoryGapCount),
-        },
+        }
       )
       break
   }
@@ -109,7 +106,7 @@ export function ReportChart({ report }: { report: ReportResponse }) {
               style={{ width: `${barSharePercent(bar.value, max)}%` }}
             />
           </span>
-          <span className="tabular-nums text-muted-foreground">
+          <span className="text-muted-foreground tabular-nums">
             {bar.display}
           </span>
         </li>

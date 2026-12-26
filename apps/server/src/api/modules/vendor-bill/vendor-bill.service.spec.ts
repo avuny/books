@@ -113,6 +113,26 @@ describe("vendor bill service", () => {
     expect(res.data.lines[0]?.billedQty).toBe("10")
   })
 
+  it("bills the unbilled remainder in the line's unit with the decimal reciprocal, not a float", async () => {
+    // #1379: the old helper did (1 / Number(factor)).toFixed(6), so 2 of 3 base units came back as
+    // 0.666666 - a float truncated to six decimals and then multiplied. unitQtyFromBase takes the
+    // divides once, exactly, and cuts the result at the document quantity scale. It truncates rather
+    // than rounds up on purpose: 0.666667 would multiply back to 2.000001 and VENDOR_BILL_EXCEEDS_
+    // UNBILLED would refuse the bill.
+    const { service } = setup({
+      lines: [
+        receiptLine({
+          line: { ...receiptLine().line, baseUnitFactorSnapshot: "3", acceptedQty: "1", acceptedBaseQty: "3" },
+          billedBaseQty: "1",
+        }),
+      ],
+    })
+    const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.lines.map((l) => l.billedQty)).toEqual(["0.666666"])
+  })
+
   it("says nothing to bill when everything is already billed", async () => {
     const { service } = setup({ lines: [receiptLine({ billedBaseQty: "10" })] })
     const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })

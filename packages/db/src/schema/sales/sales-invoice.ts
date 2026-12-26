@@ -39,7 +39,12 @@ export const salesInvoices = pgTable(
     {
         id: pk(),
         orgId: orgRef(),
-        number: text("number").notNull(),
+        /**
+         * Null until the invoice is issued (#2145). The number is taken from `sales_invoice_counters` inside the
+         * posting transaction, so a draft holds none and a deleted draft cannot hand its number to the next
+         * invoice. Legacy drafts created before #2145 keep the number they were given and post with it.
+         */
+        number: text("number"),
         salesOrderId: uuid("sales_order_id").notNull(),
         partyId: uuid("party_id").notNull(),
         customerNameSnapshot: text("customer_name_snapshot"),
@@ -92,7 +97,7 @@ export const salesInvoices = pgTable(
             columns: [t.orgId, t.journalEntryId],
             foreignColumns: [journalEntries.orgId, journalEntries.id],
         }).onDelete("set null"),
-        check("ck_sales_invoice_number_fmt", matchesRegex(t.number, "^INV-[0-9]{6,}$")),
+        check("ck_sales_invoice_number_fmt", sql`${t.number} is null or ${t.number} ~ '^INV-[0-9]{6,}$'`),
         check(
             "ck_sales_invoice_text_len",
             sql`(${t.notes} is null or char_length(${t.notes}) <= ${sqlNum(SALES_INVOICE_NOTES_MAX_LENGTH)}) and (${t.reverseReason} is null or char_length(${t.reverseReason}) <= ${sqlNum(SALES_INVOICE_REASON_MAX_LENGTH)})`
@@ -111,6 +116,18 @@ export const salesInvoices = pgTable(
 )
 export type SalesInvoice = typeof salesInvoices.$inferSelect
 export type NewSalesInvoice = typeof salesInvoices.$inferInsert
+
+/**
+ * SALES_INVOICE_COUNTERS: the per-organization invoice number sequence (#2145). One row per organization,
+ * advanced with an atomic upsert inside the posting transaction. It is a counter, not a `max()` over the
+ * invoices, so a deleted draft cannot return its number and two concurrent posts cannot take the same one.
+ * Seeded from the highest number each organization had already issued, so it never collides with one that
+ * exists.
+ */
+export const salesInvoiceCounters = pgTable("sales_invoice_counters", {
+    orgId: orgRef("cascade").primaryKey(),
+    lastNumber: integer("last_number").notNull().default(0),
+})
 
 /**
  * SALES_INVOICE_LINES: one line bills part or all of one posted delivery line (in that line's unit), at the price,

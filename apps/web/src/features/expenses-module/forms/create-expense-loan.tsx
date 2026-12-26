@@ -31,7 +31,7 @@ export function CreateExpenseLoan({
     t("loan.create.submit"),
     t("loan.create.submitting"),
     t("loan.create.title"),
-    "",
+    ""
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useCreateExpenseLoanMutation(orgId)
@@ -50,7 +50,7 @@ export function CreateExpenseLoan({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("loan.create.failed"),
-        }),
+        })
       )
     }
   }

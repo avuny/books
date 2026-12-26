@@ -34,7 +34,10 @@ describe("canUpdateOrganizationSettings", () => {
       canUpdateOrganizationSettings(
         toPermissionSnapshot({
           isOwner: false,
-          statements: [allow("organization", "read"), allow("organization", "update")],
+          statements: [
+            allow("organization", "read"),
+            allow("organization", "update"),
+          ],
         })
       )
     ).toBe(true)
@@ -72,7 +75,9 @@ describe("canUpdateOrganizationSettings", () => {
   it("treats an empty or missing snapshot as no rights, never as permission", () => {
     expect(canUpdateOrganizationSettings(toPermissionSnapshot({}))).toBe(false)
     expect(
-      canUpdateOrganizationSettings(toPermissionSnapshot({ isOwner: false, statements: [] }))
+      canUpdateOrganizationSettings(
+        toPermissionSnapshot({ isOwner: false, statements: [] })
+      )
     ).toBe(false)
   })
 })

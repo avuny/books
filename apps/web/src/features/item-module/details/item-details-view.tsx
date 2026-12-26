@@ -186,7 +186,9 @@ export function ItemDetailsView({
                     <dt className="text-xs text-muted-foreground">
                       {copy.barcodeLabel}
                     </dt>
-                    <dd className="font-mono text-foreground">{item.barcode}</dd>
+                    <dd className="font-mono text-foreground">
+                      {item.barcode}
+                    </dd>
                   </div>
                 ) : null}
                 <div>

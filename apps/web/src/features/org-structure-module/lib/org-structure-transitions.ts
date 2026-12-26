@@ -22,7 +22,7 @@ export interface AllowedOrgStructureActions {
  * UI offers.
  */
 export function allowedOrgStructureActions(
-  status: OrgStructureStatus,
+  status: OrgStructureStatus
 ): AllowedOrgStructureActions {
   switch (status) {
     case "ACTIVE":
@@ -44,7 +44,7 @@ export function allowedOrgStructureActions(
 
 /** Status values the update form may offer. */
 export function allowedOrgStatusOptions(
-  _status: OrgStructureStatus,
+  _status: OrgStructureStatus
 ): OrgStructureStatus[] {
   return ["ACTIVE", "INACTIVE"]
 }

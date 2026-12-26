@@ -122,8 +122,14 @@ const seedApplication = async (page: Page): Promise<string> => {
     {
       data: {
         key,
-        label: { en: "Journey application", ar: "\u062a\u0637\u0628\u064a\u0642" },
-        description: { en: "Journey fixture", ar: "\u062a\u062c\u0631\u0628\u0629" },
+        label: {
+          en: "Journey application",
+          ar: "\u062a\u0637\u0628\u064a\u0642",
+        },
+        description: {
+          en: "Journey fixture",
+          ar: "\u062a\u062c\u0631\u0628\u0629",
+        },
         icon: "layout-grid",
       },
     }
@@ -144,7 +150,9 @@ const seedApplication = async (page: Page): Promise<string> => {
   const put = async (path: string, data: unknown) => {
     const res = await page.request.put(`${base}${path}`, { data })
     if (!res.ok())
-      throw new Error(`could not seed ${path}: ${res.status()} ${await res.text()}`)
+      throw new Error(
+        `could not seed ${path}: ${res.status()} ${await res.text()}`
+      )
   }
 
   await put("/draft/modules", { moduleKeys: [moduleKey] })
@@ -167,7 +175,9 @@ const seedApplication = async (page: Page): Promise<string> => {
   return id
 }
 
-test("the editor validates, publishes and reverts a draft", async ({ page }) => {
+test("the editor validates, publishes and reverts a draft", async ({
+  page,
+}) => {
   await mkdir(OUT, { recursive: true })
   await signIn(page)
 
@@ -194,7 +204,9 @@ test("the editor validates, publishes and reverts a draft", async ({ page }) => 
     name: "editor-validated",
   })
 
-  await page.getByLabel(COPY.reason).fill("Journey publish: the seeded composition is valid")
+  await page
+    .getByLabel(COPY.reason)
+    .fill("Journey publish: the seeded composition is valid")
   await page.getByRole("button", { name: COPY.publish, exact: true }).click()
   await expect(page.getByText(COPY.immutable)).toBeVisible({
     timeout: STEP_TIMEOUT_MS,
@@ -210,9 +222,9 @@ test("the editor validates, publishes and reverts a draft", async ({ page }) => 
   // Rollback: with nothing open, the panel offers a revert to the version just published, and the
   // result is a new draft built from it rather than an edit of the published row. The reason has to
   // be typed before the button enables - it is what the audit row records.
-  await page.getByLabel(COPY.revertReason).fill(
-    "Journey revert: prove the published row is never edited"
-  )
+  await page
+    .getByLabel(COPY.revertReason)
+    .fill("Journey revert: prove the published row is never edited")
   await page.getByRole("button", { name: COPY.revertTo }).click()
   await expect(page.getByText(COPY.draftAfterRevert)).toBeVisible({
     timeout: STEP_TIMEOUT_MS,

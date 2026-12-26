@@ -9,6 +9,22 @@ import type { PermissionChecker, PermissionKey } from "./role.types.js"
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/**
+ * The shape a route dependency must accept (#2107).
+ *
+ * `requirePermission` can narrow a check to one record through `options.resourceParam`, but every
+ * route declares the dependency itself, and the copies written as
+ * `(permission: PermissionKey) => MiddlewareHandler` dropped the second parameter at the type
+ * level - so a route could not pass the options without a cast, and nothing pointed that out
+ * because no call site had ever reached for the narrowing. Routes now type the dependency as this
+ * alias, which is the function's own signature, so the narrowing is available where it is needed
+ * and a copy that narrows again fails to compile.
+ */
+export type RequirePermission = (
+  key: PermissionKey,
+  options?: RequirePermissionOptions
+) => MiddlewareHandler
+
 export interface RequirePermissionOptions {
   /** Path param that holds the organization id. Default: "orgId". */
   orgParam?: string

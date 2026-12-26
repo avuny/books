@@ -16,6 +16,8 @@ import {
 } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
+import { Checkbox } from "@workspace/ui/components/checkbox"
+
 import { ApiErrorState } from "@/components/query-error-state"
 
 import { unitLabel } from "../../unit-module"
@@ -47,6 +49,9 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
 
   const [status, setStatus] = useState<ItemStatus>("all")
   const [search, setSearch] = useState("")
+  // #992: the list is where someone goes to act on stock, so it has to be able to show only the
+  // items that need reordering, not just mark them row by row.
+  const [belowReorderPoint, setBelowReorderPoint] = useState(false)
   const [warehouseFilter, setWarehouseFilter] =
     useState<WarehouseLocationFilterValue>({
       warehouseIds: [],
@@ -65,14 +70,18 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
     []
   )
 
-  const { items, total, isLoading, isError, error, refetch } = useItemList(orgId, {
-    page: pagination.pageIndex + 1,
-    pageSize: pagination.pageSize,
-    status,
-    search,
-    warehouseId: warehouseFilter.warehouseIds[0],
-    locationId: warehouseFilter.locationIds[0],
-  })
+  const { items, total, isLoading, isError, error, refetch } = useItemList(
+    orgId,
+    {
+      page: pagination.pageIndex + 1,
+      pageSize: pagination.pageSize,
+      status,
+      search,
+      belowReorderPoint,
+      warehouseId: warehouseFilter.warehouseIds[0],
+      locationId: warehouseFilter.locationIds[0],
+    }
+  )
   const abilities = useItemAbilities(orgId)
   const deleteMutation = useDeleteItemMutation(orgId)
 
@@ -82,6 +91,7 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
   const anyFilterActive =
     status !== "all" ||
     search.trim() !== "" ||
+    belowReorderPoint ||
     warehouseFilter.warehouseIds.length > 0 ||
     warehouseFilter.locationIds.length > 0
   const isFirstRun = !anyFilterActive
@@ -144,6 +154,15 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
           tracking: t("table.tracking"),
           status: t("table.status"),
           availableStock: t("table.availableStock", "Available stock"),
+          belowReorderPoint: t(
+            "table.belowReorderPoint",
+            "Below reorder point"
+          ),
+          belowReorderPointTitle: (reorderPoint: string) =>
+            t("table.belowReorderPointTitle", {
+              reorderPoint,
+              defaultValue: "Below reorder point {{reorderPoint}}",
+            }),
           actions: t("table.actions"),
           activeLabel: t("type.active"),
           inactiveLabel: t("type.inactive"),
@@ -224,14 +243,26 @@ export function ItemList({ orgId, onViewItem }: ItemListProps) {
           />
         }
         filter={
-          <WarehouseLocationFilter
-            orgId={orgId}
-            value={warehouseFilter}
-            onChange={(next) => {
-              setWarehouseFilter(next)
-              resetPage()
-            }}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <WarehouseLocationFilter
+              orgId={orgId}
+              value={warehouseFilter}
+              onChange={(next) => {
+                setWarehouseFilter(next)
+                resetPage()
+              }}
+            />
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
+              <Checkbox
+                checked={belowReorderPoint}
+                onCheckedChange={(checked) => {
+                  setBelowReorderPoint(checked === true)
+                  resetPage()
+                }}
+              />
+              {t("list.filter.belowReorderPoint")}
+            </label>
+          </div>
         }
         actions={abilities.canCreate ? <ItemButton orgId={orgId} /> : null}
       />

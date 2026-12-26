@@ -39,6 +39,7 @@ export function createAssignedApplicationService(
           applicationKey: row.applicationKey,
           applicationNameEn: row.applicationNameEn,
           applicationNameAr: row.applicationNameAr,
+          applicationLabelTranslations: row.applicationLabelTranslations,
           versionId: row.versionId,
           versionNumber: row.versionNumber,
           assignedAt: row.assignedAt.toISOString(),

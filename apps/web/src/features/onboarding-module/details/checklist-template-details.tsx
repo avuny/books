@@ -3,9 +3,7 @@ import { Pencil, Trash2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@workspace/ui/components/button"
-import {
-  ConfirmDialog,
-} from "@workspace/ui/blocks/data-table"
+import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { ChecklistTemplateTypeBadge } from "../components/index.js"
@@ -41,23 +39,24 @@ export function ChecklistTemplateDetails({
 }: ChecklistTemplateDetailsProps) {
   const { t, i18n } = useTranslation("onboarding")
   const localeAr = i18n.language.startsWith("ar")
-  const [itemToEdit, setItemToEdit] =
-    useState<ChecklistTemplateItemDto | null>(null)
+  const [itemToEdit, setItemToEdit] = useState<ChecklistTemplateItemDto | null>(
+    null
+  )
   const [itemToDelete, setItemToDelete] =
     useState<ChecklistTemplateItemDto | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const { template, isLoading, isError } = useChecklistTemplate(
     orgId,
-    templateId,
+    templateId
   )
-  const { items, total } = useChecklistTemplateItemListQuery(
-    orgId,
-    templateId,
-  )
+  const { items, total } = useChecklistTemplateItemListQuery(orgId, templateId)
   const abilities = useOnboardingAbilities(orgId)
-  const { getChecklistTemplateTypeLabel, getChecklistItemOwnerRoleLabel, formatDateTime } =
-    useOnboardingLabels()
+  const {
+    getChecklistTemplateTypeLabel,
+    getChecklistItemOwnerRoleLabel,
+    formatDateTime,
+  } = useOnboardingLabels()
   const deleteItemMutation = useDeleteChecklistTemplateItemMutation(orgId)
 
   if (isLoading) return null
@@ -159,7 +158,10 @@ export function ChecklistTemplateDetails({
           </span>
           {abilities.canUpdateTemplate ? (
             <span className="ms-auto">
-              <ChecklistTemplateItemButton orgId={orgId} templateId={templateId} />
+              <ChecklistTemplateItemButton
+                orgId={orgId}
+                templateId={templateId}
+              />
             </span>
           ) : null}
         </div>
@@ -245,7 +247,7 @@ export function ChecklistTemplateDetails({
           itemToDelete
             ? t("checklistTemplateItem.delete.description").replace(
                 "{name}",
-                localeAr ? itemToDelete.titleAr : itemToDelete.titleEn,
+                localeAr ? itemToDelete.titleAr : itemToDelete.titleEn
               )
             : ""
         }

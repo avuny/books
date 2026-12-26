@@ -13,10 +13,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import type { QueryKey } from "@tanstack/react-query"
-import type {
-  PermissionSnapshot,
-  PermissionStatement,
-} from "@avuny/contracts"
+import type { PermissionSnapshot, PermissionStatement } from "@avuny/contracts"
 import { EMPLOYEE_OPTION_MAX_LIMIT } from "@avuny/contracts"
 import {
   ORG_CHART_MAX_DEPTH,
@@ -125,6 +122,7 @@ export type RawDepartment = {
   code: string
   nameEn: string
   nameAr?: string | null
+  nameTranslations?: Record<string, string> | null
   parentId?: string | null
   headEmployeeId?: string | null
   status: OrgStructureStatus
@@ -142,6 +140,7 @@ export function normalizeDepartment(data: RawDepartment): DepartmentDto {
     // malformed payload, never a real value.
     nameEn: data.nameEn,
     nameAr: data.nameAr ?? "",
+    nameTranslations: data.nameTranslations ?? {},
     parentId: data.parentId ?? null,
     headEmployeeId: data.headEmployeeId ?? null,
     status: data.status,
@@ -154,7 +153,7 @@ export function normalizeDepartment(data: RawDepartment): DepartmentDto {
 export type RawDepartmentListItem = RawDepartment
 
 export function normalizeDepartmentListItem(
-  data: RawDepartmentListItem,
+  data: RawDepartmentListItem
 ): DepartmentListItemDto {
   return normalizeDepartment(data)
 }
@@ -200,7 +199,7 @@ export function normalizePosition(data: RawPosition): PositionDto {
 export type RawPositionListItem = RawPosition
 
 export function normalizePositionListItem(
-  data: RawPositionListItem,
+  data: RawPositionListItem
 ): PositionListItemDto {
   // The list item is the DTO: vacancyCount/headcountExceeded already
   // ride on it, so there is nothing extra to attach.
@@ -236,7 +235,7 @@ export function normalizeBranch(data: RawBranch): BranchDto {
 export type RawBranchListItem = RawBranch
 
 export function normalizeBranchListItem(
-  data: RawBranchListItem,
+  data: RawBranchListItem
 ): BranchListItemDto {
   return normalizeBranch(data)
 }
@@ -279,12 +278,15 @@ export function normalizeGrade(data: RawGrade): GradeDto {
 export type RawGradeListItem = Omit<RawGrade, "salaryBandMin" | "salaryBandMax">
 
 export function normalizeGradeListItem(
-  data: RawGradeListItem,
+  data: RawGradeListItem
 ): GradeListItemDto {
   // The list DTO omits the salary band entirely — strip the keys, do not
   // null them, so a list item never carries salary values at all.
-  const { salaryBandMin: _min, salaryBandMax: _max, ...list } =
-    normalizeGrade(data as RawGrade)
+  const {
+    salaryBandMin: _min,
+    salaryBandMax: _max,
+    ...list
+  } = normalizeGrade(data as RawGrade)
   return list
 }
 
@@ -299,7 +301,7 @@ export type RawOrgChartEmployeeNode = {
 }
 
 export function normalizeOrgChartEmployeeNode(
-  data: RawOrgChartEmployeeNode,
+  data: RawOrgChartEmployeeNode
 ): OrgChartEmployeeNode {
   return {
     id: data.id,
@@ -323,7 +325,7 @@ export type RawOrgChartDepartmentNode = {
 }
 
 export function normalizeOrgChartDepartmentNode(
-  data: RawOrgChartDepartmentNode,
+  data: RawOrgChartDepartmentNode
 ): OrgChartDepartmentNode {
   return {
     id: data.id,
@@ -348,7 +350,7 @@ export function normalizeOrgChart(data: RawOrgChart): OrgChartResponse {
   return {
     departments: data.departments.map(normalizeOrgChartDepartmentNode),
     unassignedEmployees: data.unassignedEmployees.map(
-      normalizeOrgChartEmployeeNode,
+      normalizeOrgChartEmployeeNode
     ),
     depth: data.depth,
     // The server's depthCap is the literal ORG_CHART_MAX_DEPTH (10) by
@@ -374,7 +376,7 @@ const NO_GRADES: GradeListItemDto[] = []
 
 export function useDepartmentListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: OrgListParams,
+  { page, pageSize, scope, search }: OrgListParams
 ) {
   const trimmed = search.trim()
   const query = useListDepartments(
@@ -385,17 +387,19 @@ export function useDepartmentListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeDepartmentListItem(item as unknown as RawDepartmentListItem),
+            normalizeDepartmentListItem(
+              item as unknown as RawDepartmentListItem
+            )
           )
         : NO_DEPARTMENTS,
-    [responseData],
+    [responseData]
   )
   return {
     departments: normalizedItems,
@@ -414,7 +418,7 @@ export function useDepartment(orgId: string, departmentId: string) {
   const raw = query.data?.data
   const department = useMemo(
     () => (raw ? normalizeDepartment(raw as unknown as RawDepartment) : null),
-    [raw],
+    [raw]
   )
   return { department, isLoading: query.isLoading, error: query.error }
 }
@@ -428,7 +432,7 @@ export function usePositionListQuery(
     search,
     departmentId,
     gradeId,
-  }: OrgListParams & { departmentId?: string; gradeId?: string },
+  }: OrgListParams & { departmentId?: string; gradeId?: string }
 ) {
   const trimmed = search.trim()
   const query = useListPositions(
@@ -441,17 +445,17 @@ export function usePositionListQuery(
       gradeId: gradeId || undefined,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizePositionListItem(item as unknown as RawPositionListItem),
+            normalizePositionListItem(item as unknown as RawPositionListItem)
           )
         : NO_POSITIONS,
-    [responseData],
+    [responseData]
   )
   return {
     positions: normalizedItems,
@@ -470,14 +474,14 @@ export function usePosition(orgId: string, positionId: string) {
   const raw = query.data?.data
   const position = useMemo(
     () => (raw ? normalizePosition(raw as unknown as RawPosition) : null),
-    [raw],
+    [raw]
   )
   return { position, isLoading: query.isLoading, error: query.error }
 }
 
 export function useBranchListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: OrgListParams,
+  { page, pageSize, scope, search }: OrgListParams
 ) {
   const trimmed = search.trim()
   const query = useListBranches(
@@ -488,17 +492,17 @@ export function useBranchListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeBranchListItem(item as unknown as RawBranchListItem),
+            normalizeBranchListItem(item as unknown as RawBranchListItem)
           )
         : NO_BRANCHES,
-    [responseData],
+    [responseData]
   )
   return {
     branches: normalizedItems,
@@ -517,14 +521,14 @@ export function useBranch(orgId: string, branchId: string) {
   const raw = query.data?.data
   const branch = useMemo(
     () => (raw ? normalizeBranch(raw as unknown as RawBranch) : null),
-    [raw],
+    [raw]
   )
   return { branch, isLoading: query.isLoading, error: query.error }
 }
 
 export function useGradeListQuery(
   orgId: string,
-  { page, pageSize, scope, search }: OrgListParams,
+  { page, pageSize, scope, search }: OrgListParams
 ) {
   const trimmed = search.trim()
   const query = useListGrades(
@@ -535,17 +539,17 @@ export function useGradeListQuery(
       status: scope === "all" ? undefined : scope,
       search: trimmed ? trimmed : undefined,
     },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const responseData = query.data?.data
   const normalizedItems = useMemo(
     () =>
       responseData?.items
         ? responseData.items.map((item) =>
-            normalizeGradeListItem(item as unknown as RawGradeListItem),
+            normalizeGradeListItem(item as unknown as RawGradeListItem)
           )
         : NO_GRADES,
-    [responseData],
+    [responseData]
   )
   return {
     grades: normalizedItems,
@@ -564,7 +568,7 @@ export function useGrade(orgId: string, gradeId: string) {
   const raw = query.data?.data
   const grade = useMemo(
     () => (raw ? normalizeGrade(raw as unknown as RawGrade) : null),
-    [raw],
+    [raw]
   )
   return { grade, isLoading: query.isLoading, error: query.error }
 }
@@ -577,7 +581,7 @@ export function useOrgChart(orgId: string) {
   const raw = query.data?.data
   const chart = useMemo(
     () => (raw ? normalizeOrgChart(raw as unknown as RawOrgChart) : null),
-    [raw],
+    [raw]
   )
   return { chart, isLoading: query.isLoading, error: query.error }
 }
@@ -587,7 +591,7 @@ export function useOrgChart(orgId: string) {
 /** What the signed-in user may do; used ONLY to show/hide UI. */
 function useOrgAbilities(
   orgId: string,
-  derive: (snapshot: PermissionSnapshot) => ResourceAbilities,
+  derive: (snapshot: PermissionSnapshot) => ResourceAbilities
 ): ResourceAbilities {
   const query = useGetMyPermissions(orgId)
   const snapshot = query.data?.data
@@ -679,7 +683,7 @@ type OptionsPage = {
 type OptionsFetcher = (
   orgId: string,
   params: { limit?: number; cursor?: string; search?: string },
-  options?: { signal?: AbortSignal },
+  options?: { signal?: AbortSignal }
 ) => Promise<{ data: OptionsPage }>
 
 /**
@@ -693,7 +697,7 @@ function useCursorOptionsSource(
   orgId: string,
   fetcher: OptionsFetcher,
   queryKeyBase: QueryKey,
-  suffix: string,
+  suffix: string
 ): AsyncOptionsSource {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
@@ -715,7 +719,7 @@ function useCursorOptionsSource(
       setOpen(next)
       if (!next) onSearchChange("")
     },
-    [onSearchChange],
+    [onSearchChange]
   )
 
   const query = useInfiniteQuery({
@@ -728,7 +732,7 @@ function useCursorOptionsSource(
           cursor: pageParam,
           search: committed || undefined,
         },
-        { signal },
+        { signal }
       )
       return res.data
     },
@@ -774,7 +778,7 @@ export function useDepartmentOptionsSource(orgId: string): AsyncOptionsSource {
     orgId,
     departmentOptions,
     getDepartmentOptionsQueryKey(orgId),
-    "department-options",
+    "department-options"
   )
 }
 
@@ -784,7 +788,7 @@ export function usePositionOptionsSource(orgId: string): AsyncOptionsSource {
     orgId,
     positionOptions,
     getPositionOptionsQueryKey(orgId),
-    "position-options",
+    "position-options"
   )
 }
 
@@ -794,7 +798,7 @@ export function useBranchOptionsSource(orgId: string): AsyncOptionsSource {
     orgId,
     branchOptions,
     getBranchOptionsQueryKey(orgId),
-    "branch-options",
+    "branch-options"
   )
 }
 
@@ -804,7 +808,7 @@ export function useGradeOptionsSource(orgId: string): AsyncOptionsSource {
     orgId,
     gradeOptions,
     getGradeOptionsQueryKey(orgId),
-    "grade-options",
+    "grade-options"
   )
 }
 
@@ -814,13 +818,13 @@ export function useGradeOptionsSource(orgId: string): AsyncOptionsSource {
  * feature never imports another feature's API file.
  */
 export function useHeadEmployeeOptionsSource(
-  orgId: string,
+  orgId: string
 ): AsyncOptionsSource {
   return useCursorOptionsSource(
     orgId,
     employeeOptions,
     getEmployeeOptionsQueryKey(orgId),
-    "head-employee-options",
+    "head-employee-options"
   )
 }
 
@@ -833,7 +837,7 @@ export function useDepartmentNames(orgId: string): {
   const query = useDepartmentOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -844,7 +848,7 @@ export function useDepartmentNames(orgId: string): {
   }, [query.data])
   const getDepartmentName = useCallback(
     (departmentId: string) => byId.get(departmentId) ?? null,
-    [byId],
+    [byId]
   )
   return { getDepartmentName }
 }
@@ -856,7 +860,7 @@ export function usePositionNames(orgId: string): {
   const query = usePositionOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -867,7 +871,7 @@ export function usePositionNames(orgId: string): {
   }, [query.data])
   const getPositionName = useCallback(
     (positionId: string) => byId.get(positionId) ?? null,
-    [byId],
+    [byId]
   )
   return { getPositionName }
 }
@@ -879,7 +883,7 @@ export function useBranchNames(orgId: string): {
   const query = useBranchOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -890,7 +894,7 @@ export function useBranchNames(orgId: string): {
   }, [query.data])
   const getBranchName = useCallback(
     (branchId: string) => byId.get(branchId) ?? null,
-    [byId],
+    [byId]
   )
   return { getBranchName }
 }
@@ -902,7 +906,7 @@ export function useGradeNames(orgId: string): {
   const query = useGradeOptions(
     orgId,
     { limit: ORG_STRUCTURE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -913,7 +917,7 @@ export function useGradeNames(orgId: string): {
   }, [query.data])
   const getGradeName = useCallback(
     (gradeId: string) => byId.get(gradeId) ?? null,
-    [byId],
+    [byId]
   )
   return { getGradeName }
 }
@@ -925,7 +929,7 @@ export function useEmployeeNames(orgId: string): {
   const query = useEmployeeOptions(
     orgId,
     { limit: EMPLOYEE_OPTION_MAX_LIMIT },
-    { query: { placeholderData: keepPreviousData } },
+    { query: { placeholderData: keepPreviousData } }
   )
   const byId = useMemo(() => {
     const map = new Map<string, string>()
@@ -936,7 +940,7 @@ export function useEmployeeNames(orgId: string): {
   }, [query.data])
   const getEmployeeName = useCallback(
     (employeeId: string) => byId.get(employeeId) ?? null,
-    [byId],
+    [byId]
   )
   return { getEmployeeName }
 }
@@ -961,7 +965,7 @@ function useInvalidateDepartments(orgId: string) {
           queryKey: getGetOrgChartQueryKey(orgId),
         }),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -979,7 +983,7 @@ function useInvalidatePositions(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -997,7 +1001,7 @@ function useInvalidateBranches(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 
@@ -1015,7 +1019,7 @@ function useInvalidateGrades(orgId: string) {
             })
           : Promise.resolve(),
       ]),
-    [queryClient, orgId],
+    [queryClient, orgId]
   )
 }
 

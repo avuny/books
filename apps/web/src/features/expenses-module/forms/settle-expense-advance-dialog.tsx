@@ -41,7 +41,7 @@ export function SettleExpenseAdvanceDialog({
     t("advance.settle.submit"),
     t("advance.settle.submitting"),
     t("advance.settle.title"),
-    t("settle.description"),
+    t("settle.description")
   )
   const [serverError, setServerError] = useState<string | null>(null)
   const settle = useSettleExpenseAdvanceMutation(orgId)
@@ -65,7 +65,7 @@ export function SettleExpenseAdvanceDialog({
       setServerError(
         resolveErrorMessage(parseApiError(error), {
           fallback: t("advance.settle.failed"),
-        }),
+        })
       )
     }
   }

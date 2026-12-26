@@ -118,8 +118,8 @@ export function ReportFilters({
                   REPORT_CERTIFICATES_WITHIN_DAYS_MAX,
                   Math.max(
                     REPORT_CERTIFICATES_WITHIN_DAYS_MIN,
-                    Number(e.target.value) || 0,
-                  ),
+                    Number(e.target.value) || 0
+                  )
                 ),
               })
             }

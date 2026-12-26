@@ -14,10 +14,16 @@ function EditBomRoute() {
       orgId={orgId}
       bomId={bomId}
       onSaved={(id) =>
-        navigate({ to: "/organization/$orgId/boms/$bomId", params: { orgId, bomId: id } })
+        navigate({
+          to: "/organization/$orgId/boms/$bomId",
+          params: { orgId, bomId: id },
+        })
       }
       onCancel={() =>
-        navigate({ to: "/organization/$orgId/boms/$bomId", params: { orgId, bomId } })
+        navigate({
+          to: "/organization/$orgId/boms/$bomId",
+          params: { orgId, bomId },
+        })
       }
     />
   )

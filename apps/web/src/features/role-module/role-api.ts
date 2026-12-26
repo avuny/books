@@ -4,7 +4,11 @@
  * so if a hook name or response shape differs, this is the one place to fix.
  */
 import { useMemo } from "react"
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import {
   hasPermission,
   type PermissionSnapshot,

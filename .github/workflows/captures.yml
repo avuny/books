@@ -5,13 +5,19 @@ name: UI captures
 # real app against the real test database the e2e job already uses, and uploads the images as an
 # artifact, so a reviewer opens one link instead of asking for a local environment or a deploy.
 #
-# The artifact holds two sets: `after/`, the pull request's own head, and `before/`, the same
-# screens rendered from the base commit. Both are produced in this one run, so a later push
-# cannot cancel the run that held the comparison the reviewer needs.
+# The artifact holds one set: `after/`, the pull request's own head (#1319). There is no
+# base-commit `before/` pass: the two passes seeded different organizations, so every screen
+# differed between the sides for reasons unrelated to the change and no comparison between
+# them could show a screen unchanged. The evidence is the inspected current-head set.
+#
+# The tenant set is sharded across six parallel runners and merged back into the one
+# artifact (#1963): in one job the pass measured 23.9-41.6 minutes with no intermediate
+# output, so a slow job and a hung job read the same from outside and it was twice called
+# a stall. The back-office job keeps its single-job shape; it runs in minutes.
 
 on:
   pull_request:
-    # Not on every push. One capture run is two jobs of 30 to 45 minutes, and firing that on each
+    # Not on every push. One capture run is the tenant shards plus the back-office job, and firing that on each
     # push across a dozen open pull requests is what fills the Actions queue (#1022). A pull
     # request gets captures when the label is added, or when a labelled draft is marked ready for
     # review; the reviewer's check is the capture status on the head commit itself, so captures
@@ -35,12 +41,46 @@ permissions:
   packages: read
 
 jobs:
-  tenant-app:
-    name: Tenant app screenshots
+  # #1385: the coverage step inside the capture jobs below judges the routes a pull request *adds*,
+  # so a change to a screen that already existed and was never photographed passes it - the shape of
+  # every case in that issue, including #1899. This job judges the rendered surfaces the diff
+  # touches instead. It needs no database, no build and no browser: node and git answer in seconds,
+  # which is why it is its own job rather than a step behind fifteen minutes of setup.
+  surfaces:
+    name: Changed surfaces have a capture or a reason
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'pull_request' &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ui-captures')
+    steps:
+      # Full history: the check compares this pull request's files against its base commit.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Every changed surface has a capture entry or a written exemption
+        run: node --experimental-strip-types apps/web/scripts/capture-coverage.ts --surfaces --base "origin/${{ github.base_ref }}"
+
+  # Six shards run the same group tests in parallel (each group already arranges its own
+  # account and organization, and each shard has its own runner and database, #1963). Each
+  # uploads a partial artifact; the `tenant-app` job below merges them into the one artifact
+  # reviewers open and carries the check name and the verdict. Same screens, same
+  # combinations, same file names: `expectedFiles` stays the single manifest.
+  tenant-shards:
+    name: Tenant app screenshots shard ${{ matrix.shard }}/6
+    strategy:
+      # One shard failing must not cancel the others: their partials still merge, and the
+      # verdict names what the set is short of.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     # The same gate as the other job: the label on a ready pull request, a labelled draft going
     # ready for review, or a manual dispatch. Labelling a draft starts nothing (#1605): the
-    # ready event captures the same head, and capturing it twice is two 30-plus-minute jobs
-    # against the queue for one set of pixels. See the `on:` block above.
+    # ready event captures the same head, and capturing it twice is two long jobs against the
+    # queue for one set of pixels. See the `on:` block above.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.action == 'labeled' && github.event.label.name == 'ui-captures' &&
@@ -49,14 +89,9 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'ui-captures'))
     # Pinned (#1260): ubuntu-26.04 archives lack the font packages playwright install-deps needs.
     runs-on: ubuntu-24.04
-    # 75, not 45 (#1549): this job photographs the whole tenant app twice, head then base, so its cost
-    # is roughly double a single pass. At 19 screens the two passes plus setup crossed the old
-    # 45-minute cap during the base pass, and the cap killed the job before the upload step ran - the
-    # after set, which is the evidence a reviewer needs, never reached the artifact. The head pass alone
-    # measured 23.9 minutes on 4d3c7861e, so the cap leaves room for both passes and the upload. The
-    # base pass is `continue-on-error` for the same reason: a slow or broken before set must not cost
-    # the after set.
-    timeout-minutes: 75
+    # A sixth of a pass that measured 23.9-41.6 minutes whole (#1963), plus setup: a shard
+    # that cannot finish its slice in 35 is hung, not slow, and says so sooner than 45 did.
+    timeout-minutes: 35
     steps:
       # Full history: the coverage step below compares this pull request's routes against its base.
       - uses: actions/checkout@v4
@@ -88,8 +123,9 @@ jobs:
 
       # A route this pull request adds with no entry in the capture list is a screen nobody will
       # photograph, and the artifact would still look complete (#965).
+      # One shard runs it; six copies of the same verdict would only queue six failures.
       - name: Every added route has a capture or a written exemption
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && matrix.shard == 1
         run: node --experimental-strip-types apps/web/scripts/capture-coverage.ts --base "origin/${{ github.base_ref }}"
 
       - name: Cache Playwright browsers
@@ -113,54 +149,92 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @avuny/books-web exec playwright install-deps chromium
 
-      - name: Capture every screen in every combination
-        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
+      # --fully-parallel is what lets --shard split the group tests inside the one spec file;
+      # workers stays 1 in the config, so a shard still runs its groups back to back against
+      # its own database. CAPTURE_SHARD tells the spec to leave a shots.json fragment for the
+      # merge job instead of writing an index over its slice of the set (#1963).
+      - name: Capture every screen in every combination (shard ${{ matrix.shard }}/6)
+        run: pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts --shard=${{ matrix.shard }}/6 --fully-parallel
         env:
           CAPTURE_OUT_DIR: captures/after
+          CAPTURE_SHARD: ${{ matrix.shard }}/6
 
-      - name: Capture the base for comparison
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          # A worktree of its own, never a checkout in this one. `git checkout -f` restores the
-          # tracked files but leaves every ignored build output where the head pass put it: dist,
-          # the generated API client, the generated route tree. The base pass would then render
-          # partly with head code, and the before set would stop being evidence.
-          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-          base="$RUNNER_TEMP/base"
-          git worktree add --detach "$base" FETCH_HEAD
-          if [ ! -f "$base/apps/web/playwright.captures.config.ts" ]; then
-            echo "The base commit has no capture config, so there is nothing to compare against."
-            exit 0
-          fi
-          cd "$base"
-          pnpm install --frozen-lockfile
-          pnpm --filter "@avuny/books-server^..." build
-          pnpm --filter @avuny/books-server build
-          pnpm --filter @avuny/books-web api:generate
-          pnpm --filter @avuny/books-web exec playwright test -c playwright.captures.config.ts
-          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the app's
-          # own captures directory. Move that set into before/ so the artifact keeps one shape
-          # whatever the base knows about.
-          mkdir -p "apps/web/captures/before"
-          if ls apps/web/captures/*.png >/dev/null 2>&1; then
-            mv apps/web/captures/*.png apps/web/captures/before/ 2>/dev/null || true
-            if [ -f apps/web/captures/index.md ]; then mv apps/web/captures/index.md apps/web/captures/before/; fi
-          fi
-          # Out of the worktree and into the tree the artifact uploads from.
-          mkdir -p "$GITHUB_WORKSPACE/apps/web/captures"
-          cp -r apps/web/captures/. "$GITHUB_WORKSPACE/apps/web/captures/"
-        env:
-          CAPTURE_OUT_DIR: captures/before
-
-      - name: Say so when there is no before set
+      # #1319, shard half: a partial holds only its slice of the current-head `after/` set -
+      # no second set may ride into the merge. The index and the completeness verdict belong
+      # to the merge job, which sees the whole set; a shard has no index to verify.
+      - name: Verify the shard partial holds only the current-head set (#1319)
         if: always()
         run: |
-          if [ ! -f apps/web/captures/before/index.md ]; then
-            mkdir -p apps/web/captures/before
-            printf '%s\n' "The base capture produced no set in this run, so there is nothing to compare the after images against." "Review the after images only, and say that on the pull request." > apps/web/captures/before/MISSING.md
+          set -euo pipefail
+          if [ ! -d apps/web/captures/after ]; then
+            echo "::error::The current-head capture produced no after set (#1319)."
+            exit 1
           fi
+          extra="$(find apps/web/captures -mindepth 1 -maxdepth 1 ! -name after -print)"
+          if [ -n "$extra" ]; then
+            echo "::error::The captures tree holds more than the current-head after/ set (#1319):"
+            echo "$extra"
+            exit 1
+          fi
+          echo "Shard partial verified after-only: $(ls apps/web/captures/after/*.png 2>/dev/null | wc -l) images."
+
+      - name: Upload the shard partial
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-captures-tenant-after-shard-${{ matrix.shard }}
+          path: apps/web/captures/
+          retention-days: 14
+
+  # The check reviewers and the gate read (#1963). It merges the six shard partials into the
+  # one `ui-captures-tenant-app` artifact with the same `after/` layout, writes `index.md`
+  # judged on the merged set against `expectedFiles`, verifies the artifact is after-only
+  # (#1319), uploads it, and only then fails on the verdict capture-merge.mjs recorded - so a
+  # failed verdict cannot cost the images.
+  tenant-app:
+    name: Tenant app screenshots
+    needs: [tenant-shards]
+    # #2002: a cancelled run has no partials to merge, so the summary must be skipped,
+    # not run into an empty set and fail - that left a red `Tenant app screenshots` row
+    # no code change caused. A genuine shard failure still runs it (partials upload,
+    # verdict fails); only the cancelled and skipped cases are excluded.
+    if: always() && !cancelled() && needs.tenant-shards.result != 'skipped' && needs.tenant-shards.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the shard partials
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ui-captures-tenant-after-shard-*
+          path: partials
+      - name: Merge the partials and write the index
+        if: always()
+        run: node .github/scripts/capture-merge.mjs --partials partials --out apps/web/captures --verdict verdict.txt
+
+      # #1319: the upload must contain only the current-head set. Fail before uploading if
+      # anything but `after/` is in the captures tree, or if the after set itself is missing
+      # its index or images - an artifact that silently holds a second set, or no set, is
+      # not the evidence the review rule asks for.
+      - name: Verify the artifact holds only the current-head set (#1319)
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -d apps/web/captures/after ]; then
+            echo "::error::The current-head capture produced no after set (#1319)."
+            exit 1
+          fi
+          extra="$(find apps/web/captures -mindepth 1 -maxdepth 1 ! -name after -print)"
+          if [ -n "$extra" ]; then
+            echo "::error::The captures tree holds more than the current-head after/ set (#1319):"
+            echo "$extra"
+            exit 1
+          fi
+          if [ ! -f apps/web/captures/after/index.md ] || ! ls apps/web/captures/after/*.png >/dev/null 2>&1; then
+            echo "::error::The current-head capture produced no after set (index.md and images) (#1319)."
+            exit 1
+          fi
+          echo "After-only artifact verified: $(ls apps/web/captures/after/*.png | wc -l) images plus index.md."
 
       - name: Upload the screenshots
         if: always()
@@ -169,6 +243,18 @@ jobs:
           name: ui-captures-tenant-app
           path: apps/web/captures/
           retention-days: 14
+
+      # The completeness verdict runs last, after the upload: a set short of `expectedFiles`
+      # must not conclude green, and failing must not cost the images that did land.
+      - name: Fail when the merged set is incomplete
+        if: always()
+        run: |
+          set -euo pipefail
+          cat verdict.txt
+          if ! grep -qx PASS verdict.txt; then
+            echo "::error::The merged capture set did not pass its verdict (see the merge step log)."
+            exit 1
+          fi
 
   back-office:
     name: Back office screenshots
@@ -254,62 +340,6 @@ jobs:
         env:
           CAPTURE_OUT_DIR: captures/after
 
-      - name: Capture the base for comparison
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          # A worktree of its own, never a checkout in this one. `git checkout -f` restores the
-          # tracked files but leaves every ignored build output where the head pass put it: dist,
-          # the generated API client, the generated route tree. The base pass would then render
-          # partly with head code, and the before set would stop being evidence.
-          git fetch --depth=1 origin "${{ github.event.pull_request.base.sha }}"
-          base="$RUNNER_TEMP/base"
-          git worktree add --detach "$base" FETCH_HEAD
-          if [ ! -f "$base/apps/platform-web/playwright.captures.config.ts" ]; then
-            echo "The base commit has no capture config, so there is nothing to compare against."
-            exit 0
-          fi
-          cd "$base"
-          pnpm install --frozen-lockfile
-          pnpm --filter "@avuny/books-server^..." build
-          pnpm --filter @avuny/books-server build
-          pnpm --filter @avuny/platform-server build
-          pnpm --filter @avuny/books-server test:db:reset
-          # The reset writes the schema and the migrations, not the reference data. The head pass
-          # seeds it above; the base pass did not, so a capture that reads reference data or needs
-          # a published app catalog snapshot failed here and `continue-on-error` swallowed it: the
-          # before set has been empty for this job since the editor capture started needing one.
-          # The base worktree runs the base version of the script, which is what the comparison
-          # should see; a base old enough not to have it says so instead of failing.
-          if [ -n "$(node -p "require('./apps/server/package.json').scripts['seed:test'] || ''")" ]; then
-            pnpm --filter @avuny/books-server seed:test
-          else
-            echo "The base commit has no seed:test script, so the before set is captured unseeded."
-          fi
-          pnpm --filter @avuny/platform-web api:generate
-          pnpm --filter @avuny/platform-web exec playwright test -c playwright.captures.config.ts
-          # A base commit older than this change ignores CAPTURE_OUT_DIR and writes to the app's
-          # own captures directory. Move that set into before/ so the artifact keeps one shape
-          # whatever the base knows about.
-          mkdir -p "apps/platform-web/captures/before"
-          if ls apps/platform-web/captures/*.png >/dev/null 2>&1; then
-            mv apps/platform-web/captures/*.png apps/platform-web/captures/before/ 2>/dev/null || true
-            if [ -f apps/platform-web/captures/index.md ]; then mv apps/platform-web/captures/index.md apps/platform-web/captures/before/; fi
-          fi
-          # Out of the worktree and into the tree the artifact uploads from.
-          mkdir -p "$GITHUB_WORKSPACE/apps/platform-web/captures"
-          cp -r apps/platform-web/captures/. "$GITHUB_WORKSPACE/apps/platform-web/captures/"
-        env:
-          CAPTURE_OUT_DIR: captures/before
-      - name: Say so when there is no before set
-        if: always()
-        run: |
-          if [ ! -f apps/platform-web/captures/before/index.md ]; then
-            mkdir -p apps/platform-web/captures/before
-            printf '%s\n' "The base capture produced no set in this run, so there is nothing to compare the after images against." "Review the after images only, and say that on the pull request." > apps/platform-web/captures/before/MISSING.md
-          fi
-
       - name: Run the publish journey (#1147)
         # The cross-app journey needs the customer app started beside the admin, so it runs in its
         # own step below; this one keeps the environment the single-app journeys were written for.
@@ -322,7 +352,20 @@ jobs:
       # own step, with JOURNEY_TENANT=1, so the platform-only journeys above are untouched.
       - name: Run the SaaS onboarding journey (#1092)
         if: always()
-        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @tenant
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @tenant --grep-invert @lapsed
+        env:
+          JOURNEY_OUT_DIR: journeys/after
+          JOURNEY_TENANT: "1"
+
+      # #1094's lapsed-trial story is the second journey that crosses the two apps, and the only
+      # one that needs the database: the product has no screen that moves a trial's end date into
+      # the past, so the journey ages the subscription row in this job's throw-away database and
+      # then ends the trial with the product's own sweep, triggered through the admin's run-now
+      # route. Its own step and its own tag, so the journeys above keep the environment they were
+      # written for.
+      - name: Run the lapsed-trial journey (#1094)
+        if: always()
+        run: pnpm --filter @avuny/platform-web exec playwright test -c playwright.journey.config.ts --grep @lapsed
         env:
           JOURNEY_OUT_DIR: journeys/after
           JOURNEY_TENANT: "1"
@@ -347,6 +390,27 @@ jobs:
           name: ui-journeys-back-office
           path: apps/platform-web/journeys/
           retention-days: 14
+
+      # #1319: same after-only verification as the tenant job, before this job's upload.
+      - name: Verify the artifact holds only the current-head set (#1319)
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -d apps/platform-web/captures/after ]; then
+            echo "::error::The current-head capture produced no after set (#1319)."
+            exit 1
+          fi
+          extra="$(find apps/platform-web/captures -mindepth 1 -maxdepth 1 ! -name after -print)"
+          if [ -n "$extra" ]; then
+            echo "::error::The captures tree holds more than the current-head after/ set (#1319):"
+            echo "$extra"
+            exit 1
+          fi
+          if [ ! -f apps/platform-web/captures/after/index.md ] || ! ls apps/platform-web/captures/after/*.png >/dev/null 2>&1; then
+            echo "::error::The current-head capture produced no after set (index.md and images) (#1319)."
+            exit 1
+          fi
+          echo "After-only artifact verified: $(ls apps/platform-web/captures/after/*.png | wc -l) images plus index.md."
 
       - name: Upload the screenshots
         if: always()

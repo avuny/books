@@ -70,7 +70,12 @@ export function CreateItem({ orgId, defaultName, onSuccess }: CreateItemProps) {
     <>
       <CreateItemForm
         copy={copy}
-        trackingNotice={<AdvancedInventoryOffNotice orgId={orgId} copy={copy.advancedInventoryOff} />}
+        trackingNotice={
+          <AdvancedInventoryOffNotice
+            orgId={orgId}
+            copy={copy.advancedInventoryOff}
+          />
+        }
         pickers={pickers}
         valuationOptions={valuationOptions}
         shelfLifeUnitOptions={shelfLifeUnitOptions}

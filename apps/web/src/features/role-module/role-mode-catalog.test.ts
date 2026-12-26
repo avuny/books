@@ -51,7 +51,11 @@ describe("role mode catalog normalizer (#735 step b)", () => {
 
   it("carries the application and version that put the mode in front of a reviewer", () => {
     const out = normalizeModeCatalog(
-      response({ modes: [mode("a", 1, { applicationKey: "inventory", versionNumber: null })] })
+      response({
+        modes: [
+          mode("a", 1, { applicationKey: "inventory", versionNumber: null }),
+        ],
+      })
     )
     expect(out.modes[0]).toMatchObject({
       applicationKey: "inventory",
@@ -64,8 +68,13 @@ describe("normalizeModeCatalog on a payload it cannot read", () => {
   it("says the read failed instead of throwing when the envelope arrives as the payload", () => {
     // The server answers { success, data }; reading that as the payload made `[...input.modes]`
     // throw inside render, which took the whole dialog down in capture round 5.
-    const envelope = { success: true, data: { modes: [], retiredModeIds: [], modeSource: "catalog" } }
-    expect(normalizeModeCatalog(envelope as unknown as RoleModeCatalogResponse)).toEqual({
+    const envelope = {
+      success: true,
+      data: { modes: [], retiredModeIds: [], modeSource: "catalog" },
+    }
+    expect(
+      normalizeModeCatalog(envelope as unknown as RoleModeCatalogResponse)
+    ).toEqual({
       modeSource: "fallback",
       modes: [],
     })

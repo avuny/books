@@ -20,7 +20,10 @@ import {
   type PermissionKey,
 } from "@avuny/contracts"
 import { trans } from "../../../intl/i18next.js"
-import { requirePermission as defaultRequirePermission } from "../../role/role.middleware.js"
+import {
+  requirePermission as defaultRequirePermission,
+  type RequirePermission,
+} from "../../role/role.middleware.js"
 import { honoPath, jsonError, jsonOk } from "../../shared/route-helpers.js"
 import { requireAuth as defaultRequireAuth } from "../../auth/index.js"
 import { billOfMaterialsErrorMap } from "../bill-of-materials.error-map.js"
@@ -30,7 +33,7 @@ import type { BillOfMaterialsService } from "../bill-of-materials.service.js"
 export interface RouteDeps {
   service: BillOfMaterialsService
   requireAuth: MiddlewareHandler
-  requirePermission?: (permission: PermissionKey) => MiddlewareHandler
+  requirePermission?: RequirePermission
 }
 
 const errorMap = billOfMaterialsErrorMap as any

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 import type { SalesOrderDto } from "../types"
-import { buildDeliveryPayload, openDeliveryLines, openQtyInUnit } from "./build-delivery"
+import {
+  buildDeliveryPayload,
+  openDeliveryLines,
+  openQtyInUnit,
+} from "./build-delivery"
 
 const line = (over: Record<string, unknown> = {}) =>
   ({
@@ -14,19 +18,45 @@ const line = (over: Record<string, unknown> = {}) =>
 
 describe("build-delivery", () => {
   it("lists only lines with open quantity and shows it in the line unit", () => {
-    const order = { lines: [line(), line({ id: "x", openToDeliverBaseQty: "0" })] } as unknown as SalesOrderDto
+    const order = {
+      lines: [line(), line({ id: "x", openToDeliverBaseQty: "0" })],
+    } as unknown as SalesOrderDto
     expect(openDeliveryLines(order)).toHaveLength(1)
     expect(openQtyInUnit(line())).toBe("2")
   })
 
   it("builds a payload, skipping blank lines, and defaults the date", () => {
-    const res = buildDeliveryPayload({ date: "", carrier: " DHL ", trackingNumber: "", notes: "" }, [line()], { [line().id]: "1" }, "2026-11-28")
-    expect(res).toMatchObject({ ok: true, data: { deliveryDate: "2026-11-28", carrier: "DHL", lines: [{ quantity: "1" }] } })
+    const res = buildDeliveryPayload(
+      { date: "", carrier: " DHL ", trackingNumber: "", notes: "" },
+      [line()],
+      { [line().id]: "1" },
+      "2026-11-28"
+    )
+    expect(res).toMatchObject({
+      ok: true,
+      data: {
+        deliveryDate: "2026-11-28",
+        carrier: "DHL",
+        lines: [{ quantity: "1" }],
+      },
+    })
   })
 
   it("rejects quantities above open and empty deliveries", () => {
     const l = line()
-    expect(buildDeliveryPayload({ date: "", carrier: "", trackingNumber: "", notes: "" }, [l], { [l.id]: "3" })).toMatchObject({ ok: false, reason: "quantity" })
-    expect(buildDeliveryPayload({ date: "", carrier: "", trackingNumber: "", notes: "" }, [l], {})).toMatchObject({ ok: false, reason: "empty" })
+    expect(
+      buildDeliveryPayload(
+        { date: "", carrier: "", trackingNumber: "", notes: "" },
+        [l],
+        { [l.id]: "3" }
+      )
+    ).toMatchObject({ ok: false, reason: "quantity" })
+    expect(
+      buildDeliveryPayload(
+        { date: "", carrier: "", trackingNumber: "", notes: "" },
+        [l],
+        {}
+      )
+    ).toMatchObject({ ok: false, reason: "empty" })
   })
 })

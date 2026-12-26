@@ -2,7 +2,10 @@
 // The parent keeps quantities in base units; this row converts to and from the chosen unit.
 import { useEffect, useState } from "react"
 import { Input } from "@workspace/ui/components/input"
-import { NativeSelect, NativeSelectOption } from "@workspace/ui/components/native-select"
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@workspace/ui/components/native-select"
 import {
   convertQuantityFromBase,
   convertQuantityToBase,
@@ -25,7 +28,16 @@ type Props = {
 }
 
 export function ReceiveRow({
-  orgId, itemId, defaultUnitId, label, pendingLabel, qtyLabel, pendingBaseQty, baseQty, baseSymbol, onBaseQtyChange,
+  orgId,
+  itemId,
+  defaultUnitId,
+  label,
+  pendingLabel,
+  qtyLabel,
+  pendingBaseQty,
+  baseQty,
+  baseSymbol,
+  onBaseQtyChange,
 }: Props) {
   const { data: units = [] } = useItemUnitOptions(orgId, itemId)
   const [unitId, setUnitId] = useState(defaultUnitId)
@@ -35,7 +47,13 @@ export function ReceiveRow({
 
   // Once the unit list loads, show the starting quantity in the starting unit.
   useEffect(() => {
-    if (units.length > 0) setText(convertQuantityFromBase(baseQty, units.find((u) => u.id === defaultUnitId)?.conversionFactor ?? "1"))
+    if (units.length > 0)
+      setText(
+        convertQuantityFromBase(
+          baseQty,
+          units.find((u) => u.id === defaultUnitId)?.conversionFactor ?? "1"
+        )
+      )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [units.length])
 
@@ -53,15 +71,28 @@ export function ReceiveRow({
   return (
     <div className="grid grid-cols-[1fr_auto_5rem_8rem] items-center gap-3 text-sm">
       <span>{label}</span>
-      <span className="tabular-nums text-muted-foreground">
-        {pendingLabel}: {convertQuantityFromBase(pendingBaseQty, factor)} {unit?.symbol ?? baseSymbol}
+      <span className="text-muted-foreground tabular-nums">
+        {pendingLabel}: {convertQuantityFromBase(pendingBaseQty, factor)}{" "}
+        {unit?.symbol ?? baseSymbol}
       </span>
-      <NativeSelect aria-label={qtyLabel} value={unit?.id ?? ""} onChange={(e) => onUnit(e.target.value)} disabled={units.length <= 1}>
+      <NativeSelect
+        aria-label={qtyLabel}
+        value={unit?.id ?? ""}
+        onChange={(e) => onUnit(e.target.value)}
+        disabled={units.length <= 1}
+      >
         {units.map((u) => (
-          <NativeSelectOption key={u.id} value={u.id}>{u.symbol}</NativeSelectOption>
+          <NativeSelectOption key={u.id} value={u.id}>
+            {u.symbol}
+          </NativeSelectOption>
         ))}
       </NativeSelect>
-      <Input inputMode="decimal" aria-label={qtyLabel} value={text} onChange={(e) => onText(e.target.value)} />
+      <Input
+        inputMode="decimal"
+        aria-label={qtyLabel}
+        value={text}
+        onChange={(e) => onText(e.target.value)}
+      />
     </div>
   )
 }

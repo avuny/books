@@ -6,7 +6,11 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { ActivityStatusBadge } from "../components/activity-status-badge.js"
 import { ActivityTypeIcon } from "../components/activity-type-icon.js"
 import { isActivityOverdue } from "../lib/follow-ups.js"
-import type { ActivityListItemDto, ActivityStatus, ActivityType } from "../types.js"
+import type {
+  ActivityListItemDto,
+  ActivityStatus,
+  ActivityType,
+} from "../types.js"
 
 export type ActivityTimelineViewCopy = {
   title: string
@@ -114,12 +118,14 @@ export function ActivityTimelineView({
                     ) : null}
                   </div>
                   {activity.body ? (
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                    <p className="text-sm whitespace-pre-wrap text-muted-foreground">
                       {activity.body}
                     </p>
                   ) : null}
                   {activity.outcome ? (
-                    <p className="text-sm text-foreground">{activity.outcome}</p>
+                    <p className="text-sm text-foreground">
+                      {activity.outcome}
+                    </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground">
                     {getAssigneeName(activity.assigneeId)}

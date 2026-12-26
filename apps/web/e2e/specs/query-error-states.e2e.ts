@@ -487,7 +487,11 @@ test("a failed refetch keeps the rows and says they may be stale", async ({
     .filter({ visible: true })
     .click()
   const dialog = page.getByRole("dialog")
-  await dialog.getByLabel(unitCopy("fields.name.label")).fill(saved)
+  // exact: the dialog also carries "Name (Arabic)" (#1223), which a
+  // substring label match would hit as a second element.
+  await dialog
+    .getByLabel(unitCopy("fields.name.label"), { exact: true })
+    .fill(saved)
   await dialog.getByLabel(unitCopy("fields.symbol.label")).fill(`rf${id}`)
   await dialog
     .getByRole("button", { name: unitCopy("create.submitLabel") })

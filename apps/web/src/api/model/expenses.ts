@@ -410,6 +410,8 @@ export type ExpenseCategoryResponse = ApiEnvelope<ExpenseCategoryDto>
 export type ExpenseCategoryListResponse =
   ApiEnvelope<OffsetListData<ExpenseCategoryDto>>
 export type ExpenseCategoryOptionsResponse = ApiEnvelope<OptionListData>
+export type ExpenseLoanOptionsResponse = ApiEnvelope<OptionListData>
+export type ExpenseAdvanceOptionsResponse = ApiEnvelope<OptionListData>
 export type ExpenseEmployeeBalanceResponse =
   ApiEnvelope<ExpenseEmployeeBalanceDto>
 export type DeleteExpenseCategoryResponse = ApiEnvelope<{ id: string }>

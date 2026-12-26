@@ -64,7 +64,7 @@ export function getUpdateChecklistTemplateItemDefaults(input: {
 }
 
 export function toCreateChecklistTemplateItemInput(
-  values: ChecklistTemplateItemFormValues,
+  values: ChecklistTemplateItemFormValues
 ): CreateChecklistTemplateItemInput {
   return {
     titleEn: values.titleEn,
@@ -77,7 +77,7 @@ export function toCreateChecklistTemplateItemInput(
 }
 
 export function toUpdateChecklistTemplateItemInput(
-  values: ChecklistTemplateItemFormValues,
+  values: ChecklistTemplateItemFormValues
 ): UpdateChecklistTemplateItemInput {
   return {
     titleEn: values.titleEn,

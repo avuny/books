@@ -24,7 +24,11 @@ export type UpdateBranchProps = {
 }
 
 // Composition only: strings + API behavior wired into the pure form.
-export function UpdateBranch({ orgId, branchId, onSuccess }: UpdateBranchProps) {
+export function UpdateBranch({
+  orgId,
+  branchId,
+  onSuccess,
+}: UpdateBranchProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const { branch, isLoading, error } = useBranch(orgId, branchId)
   const updateMutation = useUpdateBranchMutation(orgId)

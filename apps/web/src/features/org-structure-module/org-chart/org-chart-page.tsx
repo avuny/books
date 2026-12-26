@@ -5,14 +5,8 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { useOrgChart } from "../org-structure-api.js"
-import {
-  OrgChartTreeView,
-  type OrgTreeNode,
-} from "../components/index.js"
-import type {
-  OrgChartDepartmentNode,
-  OrgChartEmployeeNode,
-} from "../types.js"
+import { OrgChartTreeView, type OrgTreeNode } from "../components/index.js"
+import type { OrgChartDepartmentNode, OrgChartEmployeeNode } from "../types.js"
 
 // Composition only: strings + API behavior wired into the pure tree view.
 // Read-only: the chart is built from the org-chart endpoint (department
@@ -36,9 +30,7 @@ export function OrgChartPage({ orgId }: { orgId: string }) {
       secondary: node.positionTitle ?? node.code,
       children: node.reports.map(convertEmployee),
     })
-    const convertDepartment = (
-      node: OrgChartDepartmentNode,
-    ): OrgTreeNode => ({
+    const convertDepartment = (node: OrgChartDepartmentNode): OrgTreeNode => ({
       id: `department:${node.id}`,
       label: node.nameEn || node.nameAr,
       secondary: node.headEmployee
@@ -58,8 +50,7 @@ export function OrgChartPage({ orgId }: { orgId: string }) {
 
   const isEmpty =
     !chart ||
-    (chart.departments.length === 0 &&
-      chart.unassignedEmployees.length === 0)
+    (chart.departments.length === 0 && chart.unassignedEmployees.length === 0)
 
   return (
     <div className="flex flex-col gap-4">

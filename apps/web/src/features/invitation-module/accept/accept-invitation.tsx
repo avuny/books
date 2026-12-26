@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { useValidationMessages } from "@/features/lib/forms/use-validation-messages"
 
 import { Button } from "@workspace/ui/components/button"
 import { parseApiError } from "@workspace/ui/lib/api-error"
@@ -40,6 +41,7 @@ export function AcceptInvitation({
   const { preview, isLoading, error } = useInvitationPreview(token)
   const acceptMutation = useAcceptInvitationByTokenMutation()
   const copy = useAcceptInvitationFormCopy()
+  const validationMessages = useValidationMessages()
   const formatDate = useFormatDate()
 
   const roleLabel = preview?.roleName
@@ -93,6 +95,7 @@ export function AcceptInvitation({
       action={
         isAuthenticated ? (
           <AcceptInvitationForm
+            validationMessages={validationMessages}
             copy={copy}
 
             showUsername={false}

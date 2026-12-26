@@ -19,6 +19,8 @@ pnpm --filter @avuny/books-web exec playwright install chromium         # e2e on
 
 No env file is needed: `apps/server/.env.test.example` carries test-only values and the local database URL. Put overrides in `apps/server/.env.test` (git-ignored). Precedence: shell/CI env > `.env.test` > `.env.test.example`. The test runs never read `.env`.
 
+Running the app itself - not the suite - against a local database is a separate sequence, using the same compose database in its own database name so a test run cannot wipe it: see [LOCAL-STACK-SETUP.md](LOCAL-STACK-SETUP.md). Skipping the geo seed there makes organisation creation fail with a 422 naming the missing reference.
+
 ## How the test database works
 
 - **Dedicated database.** `TEST_DATABASE_URL`; the harness refuses any name that does not contain `test` or `e2e`, and any remote host unless `TEST_DB_ALLOW_REMOTE=1` (use that only for a dedicated Neon test branch).
@@ -69,4 +71,4 @@ Combined dev speed check: https://github.com/avuny/books/actions/runs/4636511104
 
 `.github/workflows/tests.yml` runs the full matrix on a ready pull request: compose database up, build workspace packages, `test:int`; and for e2e additionally build the server (OpenAPI), `api:generate`, install Chromium, `e2e`. The Playwright report is uploaded when a run fails.
 
-A draft pull request and a push to `dev` run the affected tier instead (#1605): unit tests and typecheck always, plus only the expensive jobs the diff can break, decided in `scripts/ci-tier.mjs`. Undrafting re-runs the head with the full matrix, so the head that merges carries every required check; the nightly dispatch runs the full matrix on `dev`.
+A draft pull request and a push to `dev` run the expensive set without the browser shards (#1605, widened 2026-12-24): unit tests, typecheck, schema drift, platform integration and the full integration matrix, decided in `scripts/ci-tier.mjs`. Only a documentation diff and a diff of nothing but test files skip the expensive jobs; every other change runs them, because a web change that skips integration cannot catch a mismatch with the server it calls. Undrafting re-runs the head with the browser shards, so the head that merges carries every required check; the nightly dispatch runs the full matrix on `dev`.

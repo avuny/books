@@ -911,6 +911,69 @@
       "when": 1797669622000,
       "tag": "0129_app_types",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797726182679,
+      "tag": "0130_unit_name_ar",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798012144787,
+      "tag": "0131_hr_department_name_translations",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798029374787,
+      "tag": "0132_unit_name_translations",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798036718844,
+      "tag": "0133_platform_overrides_name_translations",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798042759144,
+      "tag": "0134_platform_catalog_name_translations",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798055145362,
+      "tag": "0135_tax_name_translations",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798055145363,
+      "tag": "0136_platform_versioned_name_translations",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798077761143,
+      "tag": "0137_org_invitation_role_fingerprint",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798183205046,
+      "tag": "0138_slimy_magik",
+      "breakpoints": true
     }
   ]
 }

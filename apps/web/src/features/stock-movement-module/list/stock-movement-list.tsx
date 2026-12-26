@@ -35,12 +35,17 @@ export function StockMovementList({
   const { t, i18n } = useTranslation("stock-movement")
 
   // Filter state
-  const [selectedItemId, setSelectedItemId] = React.useState<string | undefined>(undefined)
-  const [warehouseFilter, setWarehouseFilter] = React.useState<WarehouseLocationFilterValue>({
-    warehouseIds: [],
-    locationIds: [],
-  })
-  const [movementType, setMovementType] = React.useState<StockMovementType | undefined>(undefined)
+  const [selectedItemId, setSelectedItemId] = React.useState<
+    string | undefined
+  >(undefined)
+  const [warehouseFilter, setWarehouseFilter] =
+    React.useState<WarehouseLocationFilterValue>({
+      warehouseIds: [],
+      locationIds: [],
+    })
+  const [movementType, setMovementType] = React.useState<
+    StockMovementType | undefined
+  >(undefined)
   const [fromDate, setFromDate] = React.useState<string>("")
   const [toDate, setToDate] = React.useState<string>("")
 
@@ -58,10 +63,14 @@ export function StockMovementList({
   const itemComboboxCopy = useAsyncComboboxCopy()
 
   // Fetch unit collection options for the scoped item
-  const { data: itemUnitOptions = [] } = useItemUnitOptions(orgId, effectiveItemId)
+  const { data: itemUnitOptions = [] } = useItemUnitOptions(
+    orgId,
+    effectiveItemId
+  )
 
   // Selected display unit state
-  const [selectedUnit, setSelectedUnit] = React.useState<DisplayUnitOption | null>(null)
+  const [selectedUnit, setSelectedUnit] =
+    React.useState<DisplayUnitOption | null>(null)
 
   // When scoped item changes or unit options load, default to base unit
   React.useEffect(() => {
@@ -81,18 +90,34 @@ export function StockMovementList({
       page,
       pageSize,
       itemId: effectiveItemId || undefined,
-      warehouseId: warehouseFilter.warehouseIds.length === 1 ? warehouseFilter.warehouseIds[0] : undefined,
-      locationId: warehouseFilter.locationIds.length === 1 ? warehouseFilter.locationIds[0] : undefined,
+      warehouseId:
+        warehouseFilter.warehouseIds.length === 1
+          ? warehouseFilter.warehouseIds[0]
+          : undefined,
+      locationId:
+        warehouseFilter.locationIds.length === 1
+          ? warehouseFilter.locationIds[0]
+          : undefined,
       type: movementType,
-      from: fromDate ? new Date(`${fromDate}T00:00:00.000Z`).toISOString() : undefined,
-      to: toDate ? new Date(`${toDate}T23:59:59.999Z`).toISOString() : undefined,
+      from: fromDate
+        ? new Date(`${fromDate}T00:00:00.000Z`).toISOString()
+        : undefined,
+      to: toDate
+        ? new Date(`${toDate}T23:59:59.999Z`).toISOString()
+        : undefined,
     }
-  }, [page, pageSize, effectiveItemId, warehouseFilter, movementType, fromDate, toDate])
+  }, [
+    page,
+    pageSize,
+    effectiveItemId,
+    warehouseFilter,
+    movementType,
+    fromDate,
+    toDate,
+  ])
 
-  const { items, total, isLoading, isError, error, refetch } = useStockMovements(
-    orgId,
-    queryParams
-  )
+  const { items, total, isLoading, isError, error, refetch } =
+    useStockMovements(orgId, queryParams)
 
   // Reset pagination when any filter changes
   const handleItemFilterChange = (id: string | null) => {
@@ -169,15 +194,25 @@ export function StockMovementList({
       quantity: t("table.quantity", "Quantity"),
       runningBalance: t("table.runningBalance", "Running Balance"),
       empty: hasActiveFilters
-        ? t("table.emptyFiltered", "No stock movements match the selected filters.")
+        ? t(
+            "table.emptyFiltered",
+            "No stock movements match the selected filters."
+          )
         : t("table.empty", "No stock movements recorded."),
       pagination: {
         navLabel: t("pagination.nav"),
         previous: t("pagination.previous"),
         next: t("pagination.next"),
         rowsPerPage: t("pagination.rowsPerPage"),
-        summary: ({ from, to, total }: { from: number; to: number; total: number }) =>
-          t("pagination.summary", { from, to, total }),
+        summary: ({
+          from,
+          to,
+          total,
+        }: {
+          from: number
+          to: number
+          total: number
+        }) => t("pagination.summary", { from, to, total }),
         pageOf: (page: number, pageCount: number) =>
           t("pagination.pageOf", { page, pageCount }),
         pageLabel: (page: number) => t("pagination.goTo", { page }),
@@ -191,7 +226,9 @@ export function StockMovementList({
       {/* Header bar (when standalone in General page) */}
       {!isItemScoped && (
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-foreground">{copy.title}</h1>
+          <h1 className="text-xl font-semibold text-foreground">
+            {copy.title}
+          </h1>
           <p className="text-sm text-muted-foreground">{copy.description}</p>
         </div>
       )}
