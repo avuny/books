@@ -1324,9 +1324,35 @@ async function captureVendorBillCreateDialog(
         await supplierPicker.pressSequentially(seed.partyName.slice(0, 8))
         await supplierPicker.press("ArrowDown")
         await supplierPicker.press("Enter")
-        await expect(dialog.locator("#bill-order")).toBeEnabled({
-          timeout: READY_TIMEOUT_MS,
-        })
+        // DIAGNOSTIC (#2219, temporary - remove once the supplier picker's popup is understood).
+        // Four capture runs have failed at this field: three waiting for the option by role, and
+        // this one on the order select never becoming enabled, which means nothing was selected.
+        // Rather than guess a fifth time, dump what is actually in the DOM at this point.
+        try {
+          await expect(dialog.locator("#bill-order")).toBeEnabled({
+            timeout: 5000,
+          })
+        } catch (error) {
+          const options = page.locator('[role="option"]')
+          const popup = page.locator('[data-slot="combobox-content"]')
+          console.log("DIAG options count:", await options.count())
+          console.log("DIAG popup count:", await popup.count())
+          console.log(
+            "DIAG popup aria-hidden:",
+            (await popup.count())
+              ? await popup.first().getAttribute("aria-hidden")
+              : "no popup"
+          )
+          console.log(
+            "DIAG supplier input value:",
+            await supplierPicker.inputValue().catch(() => "unreadable")
+          )
+          console.log(
+            "DIAG dialog html:",
+            (await dialog.evaluate((el) => el.outerHTML)).slice(0, 3000)
+          )
+          throw error
+        }
         await dialog.locator("#bill-order").selectOption(seed.orderId)
         await dialog.locator("#bill-receipt").selectOption(seed.receiptId)
         // The receipt's own line: an empty table would otherwise be a picture of a form.
