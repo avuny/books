@@ -8,6 +8,7 @@ import {
   type Tx,
 } from "@avuny/db"
 import { applyPendingAtRenewal } from "./plan-propagation.js"
+import { orgExceedsFallbackPlan } from "./fallback-plan.js"
 import { recomputeEntitlements } from "./recompute.js"
 import {
   applySubscriptionEvent,
@@ -82,6 +83,11 @@ export async function transitionSubscription(
     .for("update")
   if (!sub) return { ok: false, code: "SUBSCRIPTION_NOT_FOUND" }
   const policy = options.policy ?? (await loadLifecyclePolicy(tx))
+  // SPEC 3.2, R8: an ending subscription is restricted only for what exceeds the fallback plan, and
+  // that is a fact about the organization's entitlements, not a caller's default. Every caller used
+  // to leave this unset, which made the flag always false and the rule never fire (#2139).
+  const overDefaultPlan =
+    options.overDefaultPlan ?? (await orgExceedsFallbackPlan(tx, sub.orgId))
   const state: SubscriptionState = {
     status: sub.status,
     trialEndsAt: sub.trialEndsAt,
@@ -111,7 +117,7 @@ export async function transitionSubscription(
       {
         state: s,
         orgSuspended,
-        overDefaultPlan: options.overDefaultPlan ?? false,
+        overDefaultPlan,
         now: event.at,
       },
       policy
