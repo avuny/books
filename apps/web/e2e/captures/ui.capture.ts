@@ -5043,15 +5043,32 @@ async function expectDialogContentFits(
     box.x + box.width,
     `${label}: dialog right edge inside the viewport`
   ).toBeLessThanOrEqual(vp.width + 0.5)
-  const sideways = await dialog.evaluate((el) =>
-    Array.from(el.querySelectorAll<HTMLElement>("*")).some(
-      (c) =>
-        c.scrollWidth > c.clientWidth + 1 &&
-        getComputedStyle(c).overflowX === "visible" &&
-        c.clientWidth > 0
-    )
+  const offenders = await dialog.evaluate((el) =>
+    Array.from(el.querySelectorAll<HTMLElement>("*"))
+      .filter(
+        (c) =>
+          c.scrollWidth > c.clientWidth + 1 &&
+          getComputedStyle(c).overflowX === "visible" &&
+          c.clientWidth > 0
+      )
+      .slice(0, 5)
+      .map((c) => ({
+        tag: c.tagName.toLowerCase(),
+        className: typeof c.className === "string" ? c.className : "",
+        text: (c.textContent ?? "").trim().slice(0, 40),
+        scrollWidth: c.scrollWidth,
+        clientWidth: c.clientWidth,
+      }))
   )
-  expect(sideways, `${label}: no element wider than its own box`).toBe(false)
+  // Printed before the assertion so a red run names the element instead of only the rule: the
+  // first run of this check failed with the rule and no element, which cost a whole capture cycle.
+  console.log(
+    `dialog fit ${label}: ${offenders.length === 0 ? "no offending element" : JSON.stringify(offenders)}`
+  )
+  expect(
+    offenders,
+    `${label}: no element wider than its own box`
+  ).toEqual([])
   const measured = await dialog.evaluate((el) => {
     const table = el.querySelector("table")
     if (!table) return null
@@ -5135,14 +5152,16 @@ async function capturePurchaseReturnReceiptDialog(
         await expect(
           dialog.getByLabel(returnCopy("ui.quantity")).first()
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.purchaseReturnReceiptDialog.screen}.png`
+        // The frame is written before the assertions: a red capture that leaves no picture is a
+        // red nobody can read. The test still fails, so the frame is evidence, not a pass.
+        await page.screenshot({ path: resolve(OUT, file) })
         await expectDialogContentFits(
           page,
           dialog,
           `purchase-return dialog ${locale} ${scheme} ${viewportName}`
         )
-        await page.waitForTimeout(400)
-        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.purchaseReturnReceiptDialog.screen}.png`
-        await page.screenshot({ path: resolve(OUT, file) })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
@@ -5233,14 +5252,14 @@ async function captureSupplierCreditNoteCreateDialog(
         await expect(
           dialog.getByLabel(creditValueStem, { exact: false }).first()
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.supplierCreditNoteCreateDialog.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
         await expectDialogContentFits(
           page,
           dialog,
           `supplier credit-note dialog ${locale} ${scheme} ${viewportName}`
         )
-        await page.waitForTimeout(400)
-        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.supplierCreditNoteCreateDialog.screen}.png`
-        await page.screenshot({ path: resolve(OUT, file) })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
@@ -5329,14 +5348,14 @@ async function captureBillingReceiptDialog(
             .getByText(copyFor("billing.receiptView.total"), { exact: true })
             .first()
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.billingReceiptDialog.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
         await expectDialogContentFits(
           page,
           dialog,
           `billing receipt dialog ${locale} ${scheme} ${viewportName}`
         )
-        await page.waitForTimeout(400)
-        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.billingReceiptDialog.screen}.png`
-        await page.screenshot({ path: resolve(OUT, file) })
         const { size } = await stat(resolve(OUT, file))
         shots.push({
           file,
