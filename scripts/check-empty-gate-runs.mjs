@@ -64,6 +64,8 @@ export const EXEMPT = {
     "a report, not a gate: deploy.yml runs it with `|| true` on purpose so it can never decide a deploy",
   "scripts/e2e-slowest.mjs":
     "a summariser: it reports the slowest specs from a Playwright JSON report and says so when there is none",
+  "scripts/e2e-retries.mjs":
+    "a reporter, not a gate: it names every retried test in a Playwright JSON report and says so when there is none, and it exits 0 on purpose so a retry cannot redden a green shard (#931)",
   "scripts/lint-report.mjs":
     "reads a lint JSON document on stdin and prints a budget table; with no stdin it waits, which is loud rather than green",
   "packages/db/scripts/check-i18n-columns.mjs":

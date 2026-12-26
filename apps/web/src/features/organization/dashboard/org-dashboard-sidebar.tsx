@@ -390,15 +390,20 @@ export function OrgDashboardSidebar({ orgId }: { orgId: string }) {
         },
       ]
     }
+    // No mode is selected and this page belongs to none (#2201): say that about the mode, which
+    // is what is actually true here. The page-level sentence ("this page is not part of any app
+    // mode") is `noModeTitle`/`noModeBody` in the page itself, where a page really can be outside
+    // every mode; repeating it in the sidebar next to a page that renders fine told the reader the
+    // screen they were looking at was unavailable.
     if (modeState.source === "none") {
       return [
         {
           id: "no-mode-section",
-          label: tWorkspace("outsideMode"),
+          label: tWorkspace("noModeSelected"),
           items: [
             {
               id: "no-mode-note",
-              label: tWorkspace("noModeSection"),
+              label: tWorkspace("noModeHint"),
               icon: renderSidebarIcon(undefined),
               href: `/organization/${orgId}/workspace`,
               muted: true,
