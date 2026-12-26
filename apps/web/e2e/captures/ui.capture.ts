@@ -1312,47 +1312,18 @@ async function captureVendorBillCreateDialog(
           .click()
         const dialog = page.getByRole("dialog")
         await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
-        // The supplier is one combobox now (#2219). Three heads of trying to click its option by
-        // role timed out with the option never appearing (runs 52007521306, 52009846320,
-        // 52012249396, all at ui.capture.ts's supplier step), with a hand-rolled combobox and with
-        // the house AsyncCombobox alike - so the popup's options are not reachable by role in this
-        // dialog, whatever is behind it. This drives the field the way a keyboard user does and
-        // then asserts the outcome, which is the part a frame depends on: the order select is
-        // disabled until a supplier is chosen, so it becoming enabled proves the choice landed.
-        const supplierPicker = dialog.locator("#bill-supplier")
-        await supplierPicker.click()
-        await supplierPicker.pressSequentially(seed.partyName.slice(0, 8))
-        await supplierPicker.press("ArrowDown")
-        await supplierPicker.press("Enter")
-        // DIAGNOSTIC (#2219, temporary - remove once the supplier picker's popup is understood).
-        // Four capture runs have failed at this field: three waiting for the option by role, and
-        // this one on the order select never becoming enabled, which means nothing was selected.
-        // Rather than guess a fifth time, dump what is actually in the DOM at this point.
-        try {
-          await expect(dialog.locator("#bill-order")).toBeEnabled({
-            timeout: 5000,
-          })
-        } catch (error) {
-          const options = page.locator('[role="option"]')
-          const popup = page.locator('[data-slot="combobox-content"]')
-          console.log("DIAG options count:", await options.count())
-          console.log("DIAG popup count:", await popup.count())
-          console.log(
-            "DIAG popup aria-hidden:",
-            (await popup.count())
-              ? await popup.first().getAttribute("aria-hidden")
-              : "no popup"
-          )
-          console.log(
-            "DIAG supplier input value:",
-            await supplierPicker.inputValue().catch(() => "unreadable")
-          )
-          console.log(
-            "DIAG dialog html:",
-            (await dialog.evaluate((el) => el.outerHTML)).slice(0, 3000)
-          )
-          throw error
-        }
+        // The supplier is one combobox now (#2219). Five capture runs failed here before the
+        // diagnostic run (52019092849) said why: the input carried role="combobox" with
+        // aria-expanded="false" and no popup in the DOM at all, so the field never opened - the
+        // harness had been clicking the input, and in this dialog the primitive opens from its
+        // trigger button, not from the text field. Click the trigger (by its slot, which does not
+        // change with locale), then pick the option by name.
+        const supplierTrigger = dialog.locator('[data-slot="combobox-trigger"]')
+        await supplierTrigger.click()
+        await page
+          .getByRole("option", { name: seed.partyName, exact: false })
+          .first()
+          .click()
         await dialog.locator("#bill-order").selectOption(seed.orderId)
         await dialog.locator("#bill-receipt").selectOption(seed.receiptId)
         // The receipt's own line: an empty table would otherwise be a picture of a form.
