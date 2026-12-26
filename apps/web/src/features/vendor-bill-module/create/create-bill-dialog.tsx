@@ -118,7 +118,7 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-5xl">
         <DialogHeader>
           <DialogTitle>{t("ui.create.title")}</DialogTitle>
           <DialogDescription>
@@ -226,7 +226,7 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <Input
             value={invoiceNo}
             onChange={(e) => setInvoiceNo(e.target.value)}
