@@ -27,10 +27,12 @@ DO $$
 DECLARE
   pw text := coalesce(current_setting('avuny.platform_app_password', true), '');
 BEGIN
-  IF length(pw) < 24 THEN
-    RAISE EXCEPTION 'platform_app_password must be a generated secret of at least 24 characters; nothing was changed';
-  END IF;
+  -- The placeholder check comes first: a documented placeholder is short too, and the message that
+  -- names the real problem is the one an operator needs to read.
   IF pw ~* '^(<generated>|changeme|change-me|placeholder|password|passw0rd|secret|example|test|todo|xxx)' THEN
     RAISE EXCEPTION 'platform_app_password looks like a placeholder; nothing was changed';
+  END IF;
+  IF length(pw) < 24 THEN
+    RAISE EXCEPTION 'platform_app_password must be a generated secret of at least 24 characters; nothing was changed';
   END IF;
 END $$;
