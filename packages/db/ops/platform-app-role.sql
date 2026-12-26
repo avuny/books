@@ -17,8 +17,8 @@
 -- No secret value belongs in this file, and there is no password placeholder to forget: the file
 -- refuses to provision unless a real secret is supplied at run time (see platform-app-role.guard.sql).
 --
---   psql "$PRODUCTION_DATABASE_URL" -v platform_app_password="<generated secret>" \
---     -f packages/db/ops/platform-app-role.sql
+--   read -rs PLATFORM_APP_PASSWORD && export PLATFORM_APP_PASSWORD
+--   psql "$PRODUCTION_DATABASE_URL" -f packages/db/ops/platform-app-role.sql
 --
 -- The check runs before any role change and fails closed on a missing value, a value shorter than
 -- 24 characters, or a value that reads like a placeholder. A run that skips it creates no role.

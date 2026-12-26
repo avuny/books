@@ -4,9 +4,10 @@ import { dirname, join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 /**
- * #2217 review (agent-002). Two things have to hold: the owner-run file must not provision a known
- * password when it is run with its documented placeholder, and a *valid* secret must pass the guard.
- * The second is the half that a fail-closed check can quietly break, so both are tested here.
+ * #2217 reviews. Three things have to hold: the owner-run file must not provision a known password
+ * when it is run with its documented placeholder, a valid secret must pass the guard, and no part of
+ * a run may print the secret or take it on the command line (agent-001's finding: `set_config`
+ * returns the value and psql prints result rows; an argument is visible in `ps`).
  *
  * Everything runs against the guard file, which changes nothing, so these cases create no role and
  * need no privileges beyond connecting. The role file itself is never run from a test: a
@@ -29,11 +30,19 @@ const psqlAvailable = (): boolean =>
 const connection = process.env.TEST_DATABASE_URL ?? ""
 const canRunLive = () => psqlAvailable() && connection.length > 0
 
-const runGuard = (vars: Record<string, string> = {}) => {
-  const args = ["--no-psqlrc", "-X", "-q", "-f", opsPath("platform-app-role.guard.sql")]
-  for (const [key, value] of Object.entries(vars)) args.push("-v", `${key}=${value}`)
-  return spawnSync("psql", [connection, ...args], { encoding: "utf8" })
+/** The secret only ever arrives through the environment, exactly as the runbook documents. */
+const runGuard = (password?: string) => {
+  const env = { ...process.env }
+  delete env.PLATFORM_APP_PASSWORD
+  if (password !== undefined) env.PLATFORM_APP_PASSWORD = password
+  return spawnSync(
+    "psql",
+    ["--no-psqlrc", "-X", "-q", "-f", opsPath("platform-app-role.guard.sql"), connection],
+    { encoding: "utf8", env }
+  )
 }
+
+const SECRET = "3f9c1d7ab54e28c6f0b7a91d4c58e2f6"
 
 describe("platform_app password guard", () => {
   it("leaves no password literal in the role file and includes the guard", () => {
@@ -44,31 +53,37 @@ describe("platform_app password guard", () => {
     expect(role).toContain("PASSWORD :'platform_app_password'")
   })
 
+  it("never takes the secret as a command-line argument", () => {
+    const guard = readFileSync(opsPath("platform-app-role.guard.sql"), "utf8")
+    expect(guard).toContain("\\getenv platform_app_password PLATFORM_APP_PASSWORD")
+    expect(guard).toContain("\\g /dev/null")
+  })
+
   it.skipIf(!canRunLive())("stops when no password is supplied", () => {
     const result = runGuard()
     expect(result.status).not.toBe(0)
-    expect(`${result.stdout}${result.stderr}`).toContain("platform_app_password is not set")
+    expect(`${result.stdout}${result.stderr}`).toContain("PLATFORM_APP_PASSWORD is not set")
   })
 
   it.skipIf(!canRunLive())("stops on the documented placeholder", () => {
-    const result = runGuard({ platform_app_password: "<generated>" })
+    const result = runGuard("<generated>")
     expect(result.status).not.toBe(0)
     expect(`${result.stdout}${result.stderr}`).toContain("looks like a placeholder")
   })
 
   it.skipIf(!canRunLive())("stops on a value too short to be a secret", () => {
-    const result = runGuard({ platform_app_password: "short" })
+    const result = runGuard("short")
     expect(result.status).not.toBe(0)
     expect(`${result.stdout}${result.stderr}`).toContain("at least 24 characters")
   })
 
-  it.skipIf(!canRunLive())("passes a real generated secret", () => {
-    // The value is a fixture, not a credential: it exists only to prove the guard does not reject
-    // everything, and it is never used to provision anything.
-    const result = runGuard({
-      platform_app_password: "3f9c1d7ab54e28c6f0b7a91d4c58e2f6",
-    })
-    expect(`${result.stdout}${result.stderr}`).not.toContain("ERROR")
+  it.skipIf(!canRunLive())("passes a real generated secret and prints it nowhere", () => {
+    // A fixture, not a credential: it exists to prove the guard does not reject everything, and it
+    // is never used to provision anything.
+    const result = runGuard(SECRET)
+    const output = `${result.stdout}${result.stderr}`
+    expect(output).not.toContain("ERROR")
+    expect(output).not.toContain(SECRET)
     expect(result.status).toBe(0)
   })
 })

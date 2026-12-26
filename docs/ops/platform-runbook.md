@@ -12,9 +12,10 @@ Create the platform role once (run as the Books/owner role; choose a strong pass
 ```bash
 # on a Neon branch first, then production, as the schema owner role.
 # The file holds no password and refuses to run without a real one: it stops on a missing value,
-# on anything shorter than 24 characters, and on a value that reads like a placeholder.
-psql "$PRODUCTION_DATABASE_URL" -v platform_app_password="<generated secret>" \
-  -f packages/db/ops/platform-app-role.sql
+# on anything shorter than 24 characters, and on a value that reads like a placeholder. The secret
+# comes from the environment, never from the command line, and nothing in the run prints it.
+read -rs PLATFORM_APP_PASSWORD && export PLATFORM_APP_PASSWORD
+psql "$PRODUCTION_DATABASE_URL" -f packages/db/ops/platform-app-role.sql
 ```
 
 It grants data access only: `USAGE` on the schema with `CREATE` revoked, `SELECT, INSERT, UPDATE, DELETE` on the public tables, `USAGE, SELECT` on the sequences, and the same data access as the default for tables later migrations add. No DDL, no `TRUNCATE`, no role membership (`NOINHERIT`). The file's own footer carries the verify queries.
