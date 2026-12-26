@@ -212,15 +212,24 @@ test("agreeing counts say nothing about the report shape", () => {
   assert.doesNotMatch(result.stdout, /does not fully understand/)
 })
 
-test("a comma in a test title is escaped in the annotation, so title= is not truncated (#2211)", () => {
+test("a comma in a test title is escaped in title=, and a comma in the message stays raw (#2211)", () => {
   const report = suite([
     spec("rejects a row, then imports the rest", [
-      { projectName: "chromium", status: "flaky", results: [{ status: "failed", error: { message: "boom" } }, { status: "passed" }] },
+      {
+        projectName: "chromium",
+        status: "flaky",
+        results: [{ status: "failed", error: { message: "Error: boom, line two" } }, { status: "passed" }],
+      },
     ]),
   ])
   const { result } = withReport(report)
   const annotation = result.stdout.split("\n").find((l) => l.startsWith("::warning"))
   assert.ok(annotation, "a retried test must produce an annotation")
+  // The property section splits on commas, so the title's comma is escaped there.
   assert.match(annotation, /title=retried on chromium \(shard 1\/12\): rejects a row%2C then imports the rest::/)
+  // The message is data: GitHub does not decode %2C there, so a comma must reach it raw.
+  const message = annotation.slice(annotation.indexOf("::", 2) + 2)
+  assert.equal(message, "first attempt: Error: boom, line two")
+  assert.doesNotMatch(message, /%2C/)
   assert.match(result.stdout, /rejects a row, then imports the rest/)
 })
