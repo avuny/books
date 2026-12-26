@@ -26,6 +26,7 @@
     "src/api/feature-switch.int.test.ts": 2,
     "src/api/invoices.int.test.ts": 7.7,
     "src/api/lapsed-modules.int.test.ts": 6.5,
+    "src/api/malformed-json.int.test.ts": 6.5,
     "src/api/module-gate.int.test.ts": 0.3,
     "src/api/modules/accounting/accounting.payment-accounts.int.test.ts": 0.8,
     "src/api/modules/accounting/accounting.repository.int.test.ts": 0.9,
@@ -52,6 +53,7 @@
     "src/api/modules/customer-payment/customer-payment.routes.int.test.ts": 6.6,
     "src/api/modules/dashboard/dashboard.activity.int.test.ts": 3,
     "src/api/modules/dashboard/dashboard.attention.int.test.ts": 7.6,
+    "src/api/modules/dashboard/dashboard.edges.int.test.ts": 6.5,
     "src/api/modules/dashboard/dashboard.isolation.int.test.ts": 4.3,
     "src/api/modules/dashboard/dashboard.layout-latency.int.test.ts": 6.6,
     "src/api/modules/dashboard/dashboard.ledger.int.test.ts": 18.3,
@@ -149,6 +151,7 @@
     "src/api/modules/sales-return/sales-return.repository.int.test.ts": 12,
     "src/api/modules/sales-return/sales-return.routes.int.test.ts": 254.5,
     "src/api/modules/self-service/self-service.routes.int.test.ts": 42.8,
+    "src/api/modules/sidebar/sidebar.module-state.int.test.ts": 6.5,
     "src/api/modules/sidebar/sidebar.repository.int.test.ts": 0.4,
     "src/api/modules/stock-movement/stock-movement.repository.int.test.ts": 0.1,
     "src/api/modules/supplier-credit-note/supplier-credit-note.int.test.ts": 66.8,
@@ -173,8 +176,6 @@
     "src/api/subscription-sweep.int.test.ts": 3.4,
     "src/api/test-support/costing-rehearsal.int.test.ts": 4.2,
     "src/api/translations.merge.int.test.ts": 6.5,
-    "src/api/usage.int.test.ts": 0.5,
-    "src/api/malformed-json.int.test.ts": 6.5,
-    "src/api/modules/sidebar/sidebar.module-state.int.test.ts": 6.5
+    "src/api/usage.int.test.ts": 0.5
   }
 }
