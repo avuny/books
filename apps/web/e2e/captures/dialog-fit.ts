@@ -40,6 +40,24 @@ export async function expectDialogContentFits(
     `${label}: dialog right edge inside the viewport`
   ).toBeLessThanOrEqual(vp.width + 0.5)
 
+  // Diagnostics first, assertions after: one run should name what overflows as well as that
+  // something does. These are printed and never asserted on - the rules are the dialog box and the
+  // table, and a log line cannot fail a build.
+  const widest = await dialog.evaluate((el) =>
+    Array.from(el.querySelectorAll<HTMLElement>("*"))
+      .map((c) => ({
+        tag: c.tagName.toLowerCase(),
+        className: typeof c.className === "string" ? c.className.slice(0, 60) : "",
+        text: (c.textContent ?? "").trim().slice(0, 30),
+        overflowX: getComputedStyle(c).overflowX,
+        scrollWidth: c.scrollWidth,
+        clientWidth: c.clientWidth,
+      }))
+      .filter((c) => c.scrollWidth > c.clientWidth + 1)
+      .sort((a, b) => b.scrollWidth - b.clientWidth - (a.scrollWidth - a.clientWidth))
+      .slice(0, 3)
+  )
+  console.log(`widest ${label}: ${JSON.stringify(widest)}`)
   const dialogBox = await dialog.evaluate((el) => ({
     scrollWidth: el.scrollWidth,
     clientWidth: el.clientWidth,
@@ -47,11 +65,6 @@ export async function expectDialogContentFits(
   console.log(
     `dialog box ${label}: scrollWidth ${dialogBox.scrollWidth} clientWidth ${dialogBox.clientWidth}`
   )
-  expect(
-    dialogBox.scrollWidth,
-    `${label}: the dialog does not overflow its own box`
-  ).toBeLessThanOrEqual(dialogBox.clientWidth + 1)
-
   const measured = await dialog.evaluate((el) => {
     const table = el.querySelector("table")
     if (!table) return null
@@ -62,6 +75,10 @@ export async function expectDialogContentFits(
   console.log(
     `table fit ${label}: table ${measured!.table} container ${measured!.container}`
   )
+  expect(
+    dialogBox.scrollWidth,
+    `${label}: the dialog does not overflow its own box`
+  ).toBeLessThanOrEqual(dialogBox.clientWidth + 1)
   if (vp.width >= 1024) {
     expect(
       measured!.table,

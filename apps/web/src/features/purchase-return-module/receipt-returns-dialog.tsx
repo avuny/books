@@ -164,7 +164,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
         ) : null}
 
         {reversing ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               {t("ui.reverseDescription", { number: reversing.number })}
             </p>
@@ -188,7 +188,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
             </DialogFooter>
           </div>
         ) : creating ? (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             <div className="grid grid-cols-2 gap-2">
               <Input
                 type="date"
@@ -293,7 +293,7 @@ export function ReceiptReturnsDialog({ orgId, receipt, onClose }: Props) {
             </DialogFooter>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-3">
             {returns.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("ui.none")}</p>
             ) : (
