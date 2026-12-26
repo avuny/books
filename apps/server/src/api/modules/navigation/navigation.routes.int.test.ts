@@ -18,6 +18,7 @@ import {
   createTestApp,
   createUser,
   createUserWithOrganization,
+  expectHeader,
   expectOk,
   setModuleOverride,
   uniqueId,
@@ -80,7 +81,7 @@ describe("navigation routes (integration)", { timeout: 120_000 }, () => {
     await recomputeEntitlements(db, org.id, { cause: "nav_test" })
 
     const res = await owner.api.get<NavigationResponse>(base(org.id))
-    expect(res.headers.get("cache-control")).toBe("private, no-store")
+    expectHeader(res, "cache-control", "private, no-store")
     const body = expectOk(res, 200)
     expect(body.orgId).toBe(org.id)
     expect(typeof body.version).toBe("number")
