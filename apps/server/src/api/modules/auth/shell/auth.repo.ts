@@ -33,9 +33,10 @@ export interface CreateSessionInput {
   deviceName?: string
   expiresAt: Date
   /**
-   * The sign-in request writing this row (#2223). When present it is the row's idempotency key: a
-   * second insert for the same request reconciles to the first row instead of creating a session.
-   * Absent on every other caller (sign-up, refresh), which keep the plain insert.
+   * The key of the sign-in writing this row (#2223), minted server-side by `signIn` and never taken
+   * from the request. When present it is the row's idempotency key: a second insert for the same
+   * sign-in reconciles to the first row instead of creating a session. Absent on every other caller
+   * (sign-up, refresh), which keep the plain insert.
    */
   signInRequestId?: string
 }
@@ -65,17 +66,23 @@ export async function createSession(
     return row
   } catch (error) {
     // #2223: a retry of a write whose first attempt committed - the statement ran and the response
-    // was lost - hits the request id's unique index. That is the retry succeeding, not failing: the
-    // session exists, it is the one the same refresh token hashes to, and handing it back keeps one
-    // sign-in to one live session. Anything else, including a duplicate refresh-token hash from a
-    // different request, is a real fault and keeps failing.
+    // was lost - hits the key's unique index. That is the retry succeeding, not failing: the session
+    // exists, it is the one the same refresh token hashes to, and handing it back keeps one sign-in
+    // to one live session. Anything else, including a duplicate refresh-token hash, is a real fault
+    // and keeps failing.
+    //
+    // The lookup is constrained to this input's own user. The key is minted server-side so a caller
+    // cannot choose one, but the reconciliation is the one place a key could ever hand back a row
+    // that belongs to someone else, so it is also the one place the ownership check belongs: a key
+    // that matches a different user's session reconciles to nothing and the insert's error stands.
     if (
       input.signInRequestId !== undefined &&
       isUniqueViolation(error, "sessions_sign_in_request_id_uidx")
     ) {
       const existing = await findSessionBySignInRequestId(
         db,
-        input.signInRequestId
+        input.signInRequestId,
+        input.userId
       )
       if (existing) return existing
     }
@@ -83,15 +90,26 @@ export async function createSession(
   }
 }
 
-/** The session a sign-in request already created, if any (#2223). */
+/**
+ * The session a sign-in already created, for that user only (#2223).
+ *
+ * `userId` is required rather than optional: the caller is the duplicate branch of a write, and the
+ * one thing that must never happen there is handing back another user's session.
+ */
 export async function findSessionBySignInRequestId(
   db: Database,
-  signInRequestId: string
+  signInRequestId: string,
+  userId: string
 ): Promise<Session | null> {
   const [row] = await db
     .select()
     .from(sessions)
-    .where(eq(sessions.signInRequestId, signInRequestId))
+    .where(
+      and(
+        eq(sessions.signInRequestId, signInRequestId),
+        eq(sessions.userId, userId)
+      )
+    )
     .limit(1)
   return row ?? null
 }

@@ -108,24 +108,33 @@ describe("signIn inside one database budget (#2220)", () => {
     expect(remainingDbBudgetMs()).toBeUndefined()
   })
 
-  it("attempts a stalled session write exactly once, and lets the failure out", async () => {
-    // No retry on a write: the driver's message does not prove the statement never ran, so a second
-    // attempt could land a second live session for one sign-in. A visible failure is the lesser harm.
-    vi.mocked(authRepo.createSession).mockRejectedValue(connectStall())
+  it("retries a stalled session write once, and lets the failure out when it fails twice", async () => {
+    // #2223 superseded the interim rule this case used to pin. The write is retried once now,
+    // because the row it writes carries a server-minted key and the unique index makes the second
+    // attempt land where the first did; what has not changed is that a stall that repeats still
+    // fails visibly rather than being swallowed. The at-most-once half lives in
+    // `sign-in-at-most-once.test.ts` and `../../sign-in-at-most-once.int.test.ts`.
+    // The driver's connect-stage failure carries a connection-level SQLSTATE; that, not the
+    // wording, is what the wrapper acts on.
+    vi.mocked(authRepo.createSession).mockRejectedValue(
+      Object.assign(connectStall(), { code: "08006" })
+    )
 
     await expect(signIn(mockDb, input)).rejects.toThrow(
       "Error connecting to database"
     )
-    expect(authRepo.createSession).toHaveBeenCalledTimes(1)
+    expect(authRepo.createSession).toHaveBeenCalledTimes(2)
   })
 
-  it("attempts a stalled audit write exactly once", async () => {
-    vi.mocked(auditModule.writeAuditEvent).mockRejectedValue(connectStall())
+  it("retries a stalled audit write once, and lets the failure out", async () => {
+    vi.mocked(auditModule.writeAuditEvent).mockRejectedValue(
+      Object.assign(connectStall(), { code: "08006" })
+    )
 
     await expect(signIn(mockDb, input)).rejects.toThrow(
       "Error connecting to database"
     )
-    expect(auditModule.writeAuditEvent).toHaveBeenCalledTimes(1)
+    expect(auditModule.writeAuditEvent).toHaveBeenCalledTimes(2)
     // The session was written before the audit; the point is that nothing re-ran it.
     expect(authRepo.createSession).toHaveBeenCalledTimes(1)
   })

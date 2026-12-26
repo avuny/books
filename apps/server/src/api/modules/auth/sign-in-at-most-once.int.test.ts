@@ -148,6 +148,51 @@ describe(
       expect(rows).toHaveLength(1)
     })
 
+    it("never hands one user's session to another user presenting the same key", async () => {
+      // The duplicate branch is the only place a key can return a row, so it is the only place a
+      // cross-user collision could matter. The key is minted server-side (asserted in the unit
+      // suite), and this is the belt to that brace: if a key ever does arrive that belongs to someone
+      // else's session, the insert's violation stands and nothing is returned.
+      const t = await createTestApp()
+      const owner = await createUser(t.app)
+      const other = await createUser(t.app)
+      const key = `req-${randomUUID()}`
+      const base = {
+        platform: "web" as const,
+        expiresAt: new Date(Date.now() + 60_000),
+      }
+
+      const ownersSession = await createSession(db, {
+        ...base,
+        userId: owner.id,
+        refreshTokenHash: hex(),
+        signInRequestId: key,
+      })
+
+      await expect(
+        createSession(db, {
+          ...base,
+          userId: other.id,
+          refreshTokenHash: hex(),
+          signInRequestId: key,
+        })
+      ).rejects.toMatchObject({ code: "23505" })
+
+      const rows = await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.signInRequestId, key))
+      expect(rows).toHaveLength(1)
+      expect(rows[0]?.id).toBe(ownersSession.id)
+      expect(rows[0]?.userId).toBe(owner.id)
+      // ...and the second user got nothing: no session of their own under that key.
+      const others = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(sessions)
+        .where(eq(sessions.userId, other.id))
+      expect(others[0]?.count).toBe(0)
+    })
+
     it("still creates a session per request, so the guarantee is per sign-in and not per user", async () => {
       const t = await createTestApp()
       const user = await createUser(t.app)

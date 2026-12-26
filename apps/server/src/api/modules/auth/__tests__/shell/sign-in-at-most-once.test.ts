@@ -111,10 +111,11 @@ describe("sign-in writes carry the request id as their idempotency key (#2223)",
     const result = await signIn(mockDb, input("req-1"))
 
     expect(authRepo.createSession).toHaveBeenCalledTimes(2)
-    // The key travels with the write, which is what lets the retry reconcile instead of duplicate.
-    expect(vi.mocked(authRepo.createSession).mock.calls[0]?.[1]).toMatchObject({
-      signInRequestId: "req-1",
-    })
+    // The key travels with the write, and both attempts carry the same one, which is what lets the
+    // retry reconcile instead of duplicate.
+    const [first, second] = vi.mocked(authRepo.createSession).mock.calls
+    expect(first?.[1].signInRequestId).toBeTruthy()
+    expect(second?.[1].signInRequestId).toBe(first?.[1].signInRequestId)
     expect(result.success).toBe(true)
   })
 
@@ -126,26 +127,41 @@ describe("sign-in writes carry the request id as their idempotency key (#2223)",
     const result = await signIn(mockDb, input("req-2"))
 
     expect(auditModule.writeAuditEvent).toHaveBeenCalledTimes(2)
-    expect(
-      vi.mocked(auditModule.writeAuditEvent).mock.calls[0]?.[1]
-    ).toMatchObject({
-      eventType: "auth.sign_in",
-      signInRequestId: "req-2",
-    })
+    const [first, second] = vi.mocked(auditModule.writeAuditEvent).mock.calls
+    expect(first?.[1]).toMatchObject({ eventType: "auth.sign_in" })
+    expect(second?.[1].signInRequestId).toBe(first?.[1].signInRequestId)
     expect(result.success).toBe(true)
   })
 
-  it("attempts a stalled session write once when no request id can key it", async () => {
-    // No key, no idempotency to declare: this is #2220's behaviour, kept rather than assumed.
-    vi.mocked(authRepo.createSession).mockRejectedValue(connectStall())
+  it("mints the key itself, and never takes it from the request", async () => {
+    // The safety of the duplicate branch rests on this: a caller-chosen key would let a caller aim
+    // at a session that already exists. `requestId` is the client-influenceable header value, so it
+    // must not be the key - not equal to it, and not derived from it.
+    await signIn(mockDb, input("client-chosen-request-id"))
 
-    await expect(signIn(mockDb, input())).rejects.toThrow(
-      "Error connecting to database"
+    const key = vi.mocked(authRepo.createSession).mock.calls[0]?.[1]
+      ?.signInRequestId
+    expect(key).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
     )
-    expect(authRepo.createSession).toHaveBeenCalledTimes(1)
-    expect(vi.mocked(authRepo.createSession).mock.calls[0]?.[1]).toMatchObject({
-      signInRequestId: undefined,
-    })
+    expect(key).not.toBe("client-chosen-request-id")
+    // The request id is still written where it belongs: the audit row's correlation column.
+    expect(
+      vi.mocked(auditModule.writeAuditEvent).mock.calls[0]?.[1]
+    ).toMatchObject({ requestId: "client-chosen-request-id" })
+  })
+
+  it("mints a different key for every sign-in, so no two requests can share one", async () => {
+    await signIn(mockDb, input("same-header"))
+    await signIn(mockDb, input("same-header"))
+
+    const first = vi.mocked(authRepo.createSession).mock.calls[0]?.[1]
+      ?.signInRequestId
+    const second = vi.mocked(authRepo.createSession).mock.calls[1]?.[1]
+      ?.signInRequestId
+    expect(first).toBeTruthy()
+    expect(second).toBeTruthy()
+    expect(second).not.toBe(first)
   })
 
   it("never retries a failure the server answered, key or not", async () => {
@@ -170,11 +186,10 @@ describe("sign-in writes carry the request id as their idempotency key (#2223)",
 
     expect(result.success).toBe(false)
     expect(auditModule.writeAuditEvent).toHaveBeenCalledTimes(2)
-    expect(
-      vi.mocked(auditModule.writeAuditEvent).mock.calls[1]?.[1]
-    ).toMatchObject({
-      outcome: "failure",
-      signInRequestId: "req-4",
-    })
+    const [first, second] = vi.mocked(auditModule.writeAuditEvent).mock.calls
+    expect(second?.[1]).toMatchObject({ outcome: "failure" })
+    // Both attempts carry the same key, which is what makes the second one land where the first did.
+    expect(second?.[1].signInRequestId).toBe(first?.[1].signInRequestId)
+    expect(second?.[1].signInRequestId).toBeTruthy()
   })
 })
