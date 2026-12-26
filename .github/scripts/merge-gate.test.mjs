@@ -135,6 +135,10 @@ const client = ({
   baseTip = BASE_TIP,
   mergeBase = baseTip,
   tipFiles = [],
+  // The merge base's own tree, read only when the merge base is behind the tip (#2195). The
+  // default is empty, which is the #2162 shape: everything on the tip landed after the cut, so a
+  // head missing it is reverting work rather than deleting its own.
+  mergeBaseFiles = [],
   headFiles = [],
 } = {}) => {
   const changedFiles = files ?? [{ filename: "apps/server/src/api/modules/item/item.service.ts" }]
@@ -145,7 +149,10 @@ const client = ({
     rest: {
       git: {
         getRef: async () => ({ data: { object: { sha: baseTip } } }),
-        getTree: async ({ tree_sha }) => treeOf(tree_sha === baseTip ? tipFiles : headFiles),
+        getTree: async ({ tree_sha }) =>
+          treeOf(
+            tree_sha === baseTip ? tipFiles : tree_sha === mergeBase ? mergeBaseFiles : headFiles
+          ),
       },
       repos: {
         compareCommits: async () => ({ data: { merge_base_commit: { sha: mergeBase } } }),
@@ -195,6 +202,7 @@ const run = async (
     baseTip,
     mergeBase,
     tipFiles,
+    mergeBaseFiles,
     headFiles,
   } = {}
 ) => {
@@ -203,7 +211,7 @@ const run = async (
   const warnings = []
   const github = client({
     pr, reviews, comments, checkRuns, files, commits, events, published,
-    baseTip, mergeBase, tipFiles, headFiles,
+    baseTip, mergeBase, tipFiles, mergeBaseFiles, headFiles,
   })
   const core = {
     info: () => {},
@@ -1370,4 +1378,134 @@ test("a stale base that removes nothing still goes Ready as it does today (#2162
   })
   assert.equal(out.conclusion, "success")
   assert.doesNotMatch(out.text, /possible revert/i)
+})
+
+// #2195, from the #2193 refusal rather than from a remembered shape.
+//
+// #2193's purpose is to delete two `permission-checker` files that exist at its merge base and are
+// unchanged on the tip. The older arithmetic (`tipPaths - headPaths`) named that a revert, and a
+// rebased head then silenced the check entirely because the merge base equals the tip. Both halves
+// are exercised below, in both directions.
+const CHECKER_QUERY = "apps/server/src/api/modules/role/permission-checker/permission-checker.query.ts"
+const CHECKER_TEST = "apps/server/src/api/modules/role/permission-checker/permission-checker.test.ts"
+const KEPT = "apps/server/src/api/modules/sales-invoice/sales-invoice.service.ts"
+
+test("a head that deletes a file present at its merge base is not named a revert (#2195)", async () => {
+  const out = await run(
+    pull({ body: `Refs #2191\n\nDeletes:\n${CHECKER_QUERY}\n${CHECKER_TEST}` }),
+    {
+      comments: [record()],
+      baseTip: STALE_BASE,
+      mergeBase: CUT_FROM,
+      tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+      mergeBaseFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /possible revert/i)
+})
+
+test("a head that deletes a file which landed after its cut is still a revert (#2195)", async () => {
+  const out = await run(
+    pull({ body: `Refs #2191\n\nDeletes:\n${CHECKER_QUERY}` }),
+    {
+      comments: [record()],
+      baseTip: STALE_BASE,
+      mergeBase: CUT_FROM,
+      tipFiles: [CHECKER_QUERY, KEPT],
+      // The deleted file is absent from the merge base: it landed between the cut and the tip.
+      mergeBaseFiles: [KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /possible revert of landed work/i)
+  assert.match(out.text, /permission-checker\.query\.ts/)
+})
+
+test("an undeclared deletion on a rebased head fails, which is the case the revert rule cannot see (#2195)", async () => {
+  // Rebased: the merge base is the tip, so the revert set is empty and only the declaration rule
+  // can catch a deletion here.
+  const out = await run(pull({ body: "Refs #2191" }), {
+    comments: [record()],
+    tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  assert.match(out.text, /permission-checker\.query\.ts/)
+  assert.match(out.text, /Deletes:/)
+  // The other direction: the revert rule stays silent, so the failure is the declaration's alone.
+  assert.doesNotMatch(out.text, /possible revert/i)
+})
+
+test("a declared deletion on a rebased head passes (#2195)", async () => {
+  const out = await run(
+    pull({
+      body: [
+        "Refs #2191",
+        "",
+        "Deletes:",
+        `- \`${CHECKER_QUERY}\` (replaced by the role service)`,
+        `- ${CHECKER_TEST}`,
+        "",
+        "## What changed",
+        "The checker moved into the role service.",
+      ].join("\n"),
+    }),
+    {
+      comments: [record()],
+      tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+})
+
+test("only the undeclared path is named when a head declares some of its deletions (#2195)", async () => {
+  const out = await run(pull({ body: `Refs #2191\n\nDeletes:\n${CHECKER_QUERY}` }), {
+    comments: [record()],
+    tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  // Named in the failure, so a seat adds the missing line rather than re-declaring both.
+  assert.match(out.text, new RegExp(CHECKER_TEST.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+  // The declared path is not repeated back as missing, so the message does not send a seat
+  // looking for a declaration it already made.
+  assert.equal(out.text.includes(CHECKER_QUERY), false)
+})
+
+test("a head that deletes nothing is unaffected by the declaration rule (#2195)", async () => {
+  const out = await run(pull({ body: "Refs #1" }), {
+    comments: [record()],
+    tipFiles: [KEPT],
+    headFiles: [KEPT, "apps/server/src/api/new.ts"],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+})
+
+test("the Deletes: list stops at a blank line, a heading, or another Word: heading (#2195)", async () => {
+  const { declaredDeletions } = requireFromHere("./merge-gate.cjs")
+  assert.deepEqual(
+    [...declaredDeletions(`Refs #1\nDeletes:\n${CHECKER_QUERY}\n\n${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY]
+  )
+  assert.deepEqual(
+    [...declaredDeletions(`Deletes:\n${CHECKER_QUERY}\n## Notes\n${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY]
+  )
+  assert.deepEqual(
+    [...declaredDeletions(`Deletes:\n${CHECKER_QUERY}\nRisk: none\n${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY]
+  )
+  // One line, comma-separated, is the same declaration.
+  assert.deepEqual(
+    [...declaredDeletions(`Deletes: ${CHECKER_QUERY}, ${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY, CHECKER_TEST].sort()
+  )
 })
