@@ -6,12 +6,10 @@ import {
   DB_REQUEST_DEADLINE_MS_DEFAULT,
   dbRequestDeadlineMs,
   fetchTimeoutMs,
-  isConnectStallFailure,
   isConnectionLevelFailure,
   currentDbRequestBudgetMs,
   perCallCeilingMs,
   remainingDbBudgetMs,
-  retryOnceOnConnectStall,
   runWithDbRequestDeadline,
   LOCAL_NEON_PROXY_PORT_DEFAULT,
   localNeonProxyPort,
@@ -86,13 +84,12 @@ describe("the bounded fetch", () => {
 })
 
 describe("the timeout value", () => {
-  it("defaults to a bound well above a slow but working query, and far below the wall limit", () => {
-    // #2220 lowered this from 10 s: the production stalls that answered 500 were cut at 10 000 ms,
-    // so the old ceiling and the platform's own limit were the same size and the ceiling never
-    // produced a retry. It stops at 5 s rather than lower because the ceiling is global and the tail
-    // of real statement durations was not measured before it shipped - a cap under a legitimately
-    // slow report would be a 500 found by a customer. The request budget is the tighter bound.
-    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(4_000)
+  it("defaults to a bound well above a slow but working query", () => {
+    // #2220 leaves this number alone. Its first draft lowered it globally; two reviewers refused
+    // that, correctly - the ceiling is global, the statement tail was never measured, and a cap
+    // under a legitimately slow report is a 500 found by a customer. The sign-in's bound is the
+    // per-request budget, which only a request that opts into it feels.
+    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(10_000)
     expect(fetchTimeoutMs()).toBe(DB_FETCH_TIMEOUT_MS_DEFAULT)
   })
 })
@@ -201,96 +198,6 @@ describe("the local Neon proxy port (#1437)", () => {
   })
 })
 
-describe("the connect-stage retry (#2220)", () => {
-  const stalled = () =>
-    Object.assign(
-      new Error(
-        "Error connecting to database: The operation was aborted due to timeout"
-      ),
-      { sourceError: { retryable: true, name: "AbortError" } }
-    )
-
-  it("recognises the driver's connect-stage failure, including a wrapped one", () => {
-    expect(isConnectStallFailure(stalled())).toBe(true)
-    expect(
-      isConnectStallFailure(new Error("fetch failed", { cause: stalled() }))
-    ).toBe(true)
-  })
-
-  it("pins the exact driver wording, so a driver upgrade that rewords it fails this build", () => {
-    // The detector matches Neon's message because the driver exposes no code for "could not get a
-    // connection". That makes the wording load-bearing: if a dependency upgrade changes it, the
-    // retry would silently stop firing and the 500s would come back with nothing red to show it.
-    // This test is the alarm. It asserts the literal text production carried, not the constant the
-    // implementation uses - moving the constant must not move this.
-    const productionMessage =
-      "Error connecting to database: The operation was aborted due to timeout"
-    expect(isConnectStallFailure(new Error(productionMessage))).toBe(true)
-
-    // The bare prefix, as the driver emits it when the connect fails without a timeout under it.
-    expect(
-      isConnectStallFailure(new Error("Error connecting to database"))
-    ).toBe(true)
-
-    // And the shape of a reworded message is not silently accepted: change the wording and this
-    // assertion is what has to change with it, deliberately.
-    expect(
-      isConnectStallFailure(new Error("Error connecting to the database"))
-    ).toBe(false)
-  })
-
-  it("does not mistake a timeout or a query error for a connect stall", () => {
-    expect(
-      isConnectStallFailure(
-        new Error("The operation was aborted due to timeout")
-      )
-    ).toBe(false)
-    expect(
-      isConnectStallFailure(
-        Object.assign(new Error('relation "users" does not exist'), {
-          code: "42P01",
-        })
-      )
-    ).toBe(false)
-    expect(isConnectStallFailure(undefined)).toBe(false)
-  })
-
-  it("retries a write once on a connect stall, because the statement never ran", async () => {
-    let calls = 0
-    const write = () => {
-      calls += 1
-      return calls === 1
-        ? Promise.reject(stalled())
-        : Promise.resolve("row written")
-    }
-
-    await expect(retryOnceOnConnectStall(write)).resolves.toBe("row written")
-    expect(calls).toBe(2)
-  })
-
-  it("retries at most once, and never retries a query error", async () => {
-    let stalls = 0
-    await expect(
-      retryOnceOnConnectStall(() => {
-        stalls += 1
-        return Promise.reject(stalled())
-      })
-    ).rejects.toThrow("Error connecting to database")
-    expect(stalls).toBe(2)
-
-    let answers = 0
-    await expect(
-      retryOnceOnConnectStall(() => {
-        answers += 1
-        return Promise.reject(
-          Object.assign(new Error("dup"), { code: "23505" })
-        )
-      })
-    ).rejects.toThrow("dup")
-    expect(answers).toBe(1)
-  })
-})
-
 describe("the request budget (#2220)", () => {
   it("bounds the whole request, not just one call", async () => {
     const hung: typeof fetch = (_input, init) =>
@@ -340,7 +247,7 @@ describe("how the ceiling and the budget compose (#2220)", () => {
   // retry - the whole point of the change - gets cut short by the bound that exists to enable it.
   it("leaves a full ceiling's worth of budget for the one retry", () => {
     const budget = 8_000
-    const ceiling = 5_000
+    const ceiling = 10_000
     const first = perCallCeilingMs(ceiling, budget, budget)
     expect(first).toBe(4_000) // capped at half the budget
 
@@ -362,13 +269,21 @@ describe("how the ceiling and the budget compose (#2220)", () => {
     expect(perCallCeilingMs(4_000, undefined, undefined)).toBe(4_000)
   })
 
-  it("holds the invariant with the shipped defaults: two calls fit the budget", () => {
-    expect(DB_FETCH_TIMEOUT_MS_DEFAULT * 2).toBeLessThanOrEqual(
-      DB_REQUEST_DEADLINE_MS_DEFAULT
-    )
+  it("holds the invariant that matters: the request stays under the platform cut-off", () => {
+    // 13 011 ms is the wall time the slowest production failure was cut at (#2220). The budget must
+    // sit under it with margin, and the effective per-call deadline inside a request is half the
+    // budget whatever the global ceiling says.
+    expect(DB_REQUEST_DEADLINE_MS_DEFAULT).toBeLessThan(13_011)
+    expect(
+      perCallCeilingMs(
+        DB_FETCH_TIMEOUT_MS_DEFAULT,
+        DB_REQUEST_DEADLINE_MS_DEFAULT,
+        DB_REQUEST_DEADLINE_MS_DEFAULT
+      )
+    ).toBe(DB_REQUEST_DEADLINE_MS_DEFAULT / 2)
   })
 
-  it("cuts the first attempt and the retry at the same ceiling, in one budget", async () => {
+  it("cuts a call at the budget's own ceiling, not at the per-call setting", async () => {
     // Behavioural, not arithmetic: a hung fetch is cut at half a 120 ms budget, and the retry that
     // follows is cut at the same ceiling rather than at whatever scraps were left.
     const seen: number[] = []
@@ -396,15 +311,12 @@ describe("how the ceiling and the budget compose (#2220)", () => {
     )
 
     await expect(
-      runWithDbRequestDeadline(
-        () => retryOnceOnConnectStall(() => bounded("https://db.example/sql")),
-        120
-      )
+      runWithDbRequestDeadline(() => bounded("https://db.example/sql"), 120)
     ).rejects.toThrow("Error connecting to database")
 
-    expect(seen).toHaveLength(2)
-    // Both attempts were given a real deadline - the second is not a sliver of what was left.
+    // One attempt, cut at half the budget: the request cannot spend its whole budget on one call.
+    expect(seen).toHaveLength(1)
     expect(seen[0]).toBeGreaterThanOrEqual(40)
-    expect(seen[1]).toBeGreaterThanOrEqual(40)
+    expect(seen[0]).toBeLessThan(110)
   })
 })

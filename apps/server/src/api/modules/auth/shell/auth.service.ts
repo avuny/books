@@ -1,6 +1,5 @@
 import { ok, fail, type Result } from "@avuny/utils"
 import {
-  retryOnceOnConnectStall,
   retryOnceOnConnectionFailure,
   runWithDbRequestDeadline,
   type Database,
@@ -196,8 +195,10 @@ export async function signIn(
   input: SignInInput
 ): Promise<Result<AuthSuccessData, SignInErrorCode>> {
   // One budget for the whole sign-in (#2220). Six round trips run in sequence here, so a per-call
-  // ceiling alone lets the request outlive the platform's wall limit and answer 500 anyway; the
-  // budget bounds all six together, and each call is bounded by whichever is smaller.
+  // ceiling alone lets the request outlive the platform's wall limit; the budget bounds all six
+  // together. Nothing about a write changes: a stalled write still fails, visibly, because the
+  // driver's message does not prove the statement never ran and a duplicate session or audit row is
+  // worse than a 500. The safe half - retrying declared read-only calls - was already in place.
   return runWithDbRequestDeadline(() => signInWithinBudget(db, input))
 }
 
@@ -211,9 +212,8 @@ async function signInWithinBudget(
 
   // 1. Postgres-backed sign-in throttling (D10)
   // The reads before any write are declared read-only (#1734): a connection dropped under one of
-  // them is retried once, so it is not a failed sign-in. The writes below are retried only on a
-  // connect-stage stall (#2220), where the driver never obtained a connection and the statement
-  // therefore never ran - a SQLSTATE still never retries a write, because it does not prove that.
+  // them is retried once, so it is not a failed sign-in. Nothing below that writes is retried -
+  // a SQLSTATE does not prove a write never ran, and a duplicate write is worse than a 500.
   const windowStart = new Date(now - config.SIGNIN_THROTTLE_WINDOW * 1000)
   const failedByIdentifier = await retryOnceOnConnectionFailure(
     () => countFailedSignInsForIdentifier(db, identifierHmac, windowStart),
@@ -244,17 +244,15 @@ async function signInWithinBudget(
   )
   if (!found) {
     await verifyDummyPassword(input.password)
-    await retryOnceOnConnectStall(() =>
-      writeAuditEvent(db, {
-        eventType: "auth.sign_in",
-        outcome: "failure",
-        ipAddress: input.ipAddress,
-        userAgent: input.userAgent,
-        requestId: input.requestId,
-        identifierHmac,
-        metadata: { reason: "not_found" },
-      })
-    )
+    await writeAuditEvent(db, {
+      eventType: "auth.sign_in",
+      outcome: "failure",
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      requestId: input.requestId,
+      identifierHmac,
+      metadata: { reason: "not_found" },
+    })
     return fail({
       error: AuthErrorCode.INVALID_CREDENTIALS,
       msg: "Invalid credentials",
@@ -264,18 +262,16 @@ async function signInWithinBudget(
   // 3. Verify password
   const isMatch = await verifyPassword(input.password, found.user.passwordHash)
   if (!isMatch) {
-    await retryOnceOnConnectStall(() =>
-      writeAuditEvent(db, {
-        eventType: "auth.sign_in",
-        outcome: "failure",
-        subjectUserId: found.user.id,
-        ipAddress: input.ipAddress,
-        userAgent: input.userAgent,
-        requestId: input.requestId,
-        identifierHmac,
-        metadata: { reason: "wrong_password" },
-      })
-    )
+    await writeAuditEvent(db, {
+      eventType: "auth.sign_in",
+      outcome: "failure",
+      subjectUserId: found.user.id,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      requestId: input.requestId,
+      identifierHmac,
+      metadata: { reason: "wrong_password" },
+    })
     return fail({
       error: AuthErrorCode.INVALID_CREDENTIALS,
       msg: "Invalid credentials",
@@ -284,18 +280,16 @@ async function signInWithinBudget(
 
   // 4. Check account suspension (D9: returned only after correct password)
   if (found.user.status === "suspended") {
-    await retryOnceOnConnectStall(() =>
-      writeAuditEvent(db, {
-        eventType: "auth.sign_in",
-        outcome: "failure",
-        subjectUserId: found.user.id,
-        ipAddress: input.ipAddress,
-        userAgent: input.userAgent,
-        requestId: input.requestId,
-        identifierHmac,
-        metadata: { reason: "suspended" },
-      })
-    )
+    await writeAuditEvent(db, {
+      eventType: "auth.sign_in",
+      outcome: "failure",
+      subjectUserId: found.user.id,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      requestId: input.requestId,
+      identifierHmac,
+      metadata: { reason: "suspended" },
+    })
     return fail({
       error: AuthErrorCode.ACCOUNT_SUSPENDED,
       msg: "Account is suspended",
@@ -316,7 +310,7 @@ async function signInWithinBudget(
   }
 
   // 5. Update last sign-in
-  await retryOnceOnConnectStall(() => updateUserLastSignIn(db, found.user.id))
+  await updateUserLastSignIn(db, found.user.id)
 
   // 6. Create session and tokens
   const refreshToken = generateRefreshToken()
@@ -325,17 +319,15 @@ async function signInWithinBudget(
     now + Math.min(config.REFRESH_TOKEN_TTL, config.SESSION_ABSOLUTE_TTL) * 1000
   )
 
-  const session = await retryOnceOnConnectStall(() =>
-    createSession(db, {
-      userId: found.user.id,
-      refreshTokenHash,
-      platform: input.platform,
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      deviceName: input.deviceName,
-      expiresAt,
-    })
-  )
+  const session = await createSession(db, {
+    userId: found.user.id,
+    refreshTokenHash,
+    platform: input.platform,
+    ipAddress: input.ipAddress,
+    userAgent: input.userAgent,
+    deviceName: input.deviceName,
+    expiresAt,
+  })
 
   const { accessToken, accessTokenExpiresAt } = signAccessToken({
     sub: found.user.id,
@@ -343,19 +335,17 @@ async function signInWithinBudget(
   })
 
   // 7. Write audit event
-  await retryOnceOnConnectStall(() =>
-    writeAuditEvent(db, {
-      eventType: "auth.sign_in",
-      outcome: "success",
-      subjectUserId: found.user.id,
-      sessionId: session.id,
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      requestId: input.requestId,
-      identifierHmac,
-      metadata: { platform: input.platform },
-    })
-  )
+  await writeAuditEvent(db, {
+    eventType: "auth.sign_in",
+    outcome: "success",
+    subjectUserId: found.user.id,
+    sessionId: session.id,
+    ipAddress: input.ipAddress,
+    userAgent: input.userAgent,
+    requestId: input.requestId,
+    identifierHmac,
+    metadata: { platform: input.platform },
+  })
 
   return ok({
     data: {

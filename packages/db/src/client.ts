@@ -66,26 +66,18 @@ const localWsPort = (): number | undefined => {
 }
 
 /**
- * Ceiling on one database round trip, in milliseconds.
- *
- * #1734 introduced this bound at 10 s, which was the wrong size for the request that needed it: a
- * production sign-in spent 10 000 ms and 13 011 ms wall before answering 500, so the ceiling and the
- * platform's own cut-off were the same order of magnitude and the ceiling never produced a retry
- * (#2220). It comes down to 4 s here, and the request budget in `deadline.ts` is what actually bounds
- * a request: a single call can no longer consume the whole of one, and six sequential calls cannot
- * add up past the budget.
- *
- * 4 s rather than a tighter number on purpose. This ceiling is global - every query in the server -
- * and the tail of real statement durations was not measured from this seat before it shipped (no
- * observability access here). A cap below a legitimately slow report or export would turn it into a
- * 500 found by a customer; so it ships higher than the ideal and comes down when someone with the
- * telemetry can name the slowest real statement and the routes that exceed it. That is the ruling
- * recorded on #2220, and it is why the number is a compromise rather than a measurement.
- *
- * `DB_FETCH_TIMEOUT_MS` raises or lowers it per environment and is clamped to a range where it
+ * Ceiling on one database round trip, in milliseconds. The production sign-in that motivated #1734
+ * spent about 2.9 s waiting and still answered 200, so the default sits well above a slow but working
+ * query; `DB_FETCH_TIMEOUT_MS` raises or lowers it per environment and is clamped to a range where it
  * cannot be set to something useless.
+ *
+ * #2220 deliberately leaves this number alone. Its first draft lowered it globally, and two reviewers
+ * were right to refuse that: the ceiling applies to every query in the server, the tail of real
+ * statement durations was never measured, and a cap under a legitimately slow report would be a 500
+ * found by a customer. What bounds a sign-in is the per-request budget in `deadline.ts`, which only
+ * a request that opts into it feels.
  */
-export const DB_FETCH_TIMEOUT_MS_DEFAULT = 4_000
+export const DB_FETCH_TIMEOUT_MS_DEFAULT = 10_000
 const DB_FETCH_TIMEOUT_MS_MIN = 500
 const DB_FETCH_TIMEOUT_MS_MAX = 60_000
 
