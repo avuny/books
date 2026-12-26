@@ -14,14 +14,41 @@
 -- Tightening to a per-table list stays possible; packages/db/ops/role-verify.sql blocks 3, 4 and 10
 -- check the result of this file.
 --
--- No secret value belongs in this file. The password is a placeholder you replace, and it lives in
--- your password manager and in the Worker secret, never in the repository or in chat.
+-- No secret value belongs in this file, and there is no password placeholder to forget: the file
+-- refuses to provision unless a real secret is supplied at run time (#2217 review, agent-002).
+--
+--   psql "$PRODUCTION_DATABASE_URL" -v platform_app_password="<generated secret>" \
+--     -f packages/db/ops/platform-app-role.sql
+--
+-- The check runs before any role change and fails closed on a missing value, a value shorter than
+-- 24 characters, or a value that reads like a placeholder. A run that skips it creates no role.
+-- Generate the secret as hex or base64 without a single quote in it; the value is substituted into
+-- the statements below, so a quote would break the statement rather than the guard.
+
+\set ON_ERROR_STOP on
+
+\if :{?platform_app_password}
+\else
+\warn 'platform_app_password is not set: re-run with -v platform_app_password=<generated secret>. Nothing was changed.'
+-- A failing statement rather than \quit, so a missing password exits non-zero: a script that
+-- "succeeds" without provisioning is exactly the silent no-op this guard exists to prevent.
+SELECT CAST('platform_app_password is not set; nothing was changed' AS integer);
+\endif
+
+-- Refuses a placeholder or a short value before the transaction opens. The cast is deliberate: it
+-- raises with the message below as the error text, and \set ON_ERROR_STOP stops the file there.
+SELECT CASE
+  WHEN length(:'platform_app_password') >= 24
+   AND :'platform_app_password' !~* '^(<generated>|changeme|change-me|placeholder|password|passw0rd|secret|example|test|todo|xxx)'
+  THEN 1
+  ELSE CAST('platform_app_password must be a generated secret of at least 24 characters, not a placeholder; nothing was changed' AS integer)
+END AS platform_app_password_ok;
 
 BEGIN;
 
--- 1. Role. Replace the placeholder. LOGIN only: no role membership, no CREATEDB, no CREATEROLE,
---    no superuser, and NOINHERIT so it cannot pick up grants from a role it is added to later.
-CREATE ROLE platform_app LOGIN NOINHERIT PASSWORD '<generated>';
+-- 1. Role. LOGIN only: no role membership, no CREATEDB, no CREATEROLE, no superuser, and
+--    NOINHERIT so it cannot pick up grants from a role it is added to later.
+CREATE ROLE platform_app LOGIN NOINHERIT PASSWORD :'platform_app_password';
 
 -- 2. Schema usage without the right to create objects in it. USAGE lets it resolve names; CREATE
 --    would let it add tables, views or functions, which is DDL and belongs to the owner role.
@@ -47,7 +74,10 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 COMMIT;
 
--- Verify (each line must return the value in the comment):
+-- Verify (each line must return the value in the comment). The first one is the guard's own
+-- evidence: a role whose password is still the documented placeholder cannot come out of this file.
+-- SELECT rolcanlogin, rolpassword IS NOT NULL AS has_password
+--   FROM pg_authid WHERE rolname = 'platform_app';                                       -- t, t
 -- SELECT has_table_privilege('platform_app', 'public.payment_providers', 'INSERT');       -- t
 -- SELECT has_table_privilege('platform_app', 'public.platform_audit_events', 'INSERT');   -- t
 -- SELECT has_table_privilege('platform_app', 'public.platform_audit_events', 'UPDATE');   -- f
