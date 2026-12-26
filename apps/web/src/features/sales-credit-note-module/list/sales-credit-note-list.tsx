@@ -80,8 +80,12 @@ export function SalesCreditNoteList({ orgId }: Props) {
    * post it, reverse it - were only reachable by a sideways scroll nobody was told
    * about. One block of buttons, rendered in the table cell and on the card.
    */
+  // #2180: the action row wraps where it is on a phone card and holds its line in the table.
+  // One breakpoint on the one container, not a second mode: below `md` the card has the width
+  // and may wrap; from `md` up the same buttons sit in a table cell that can no longer borrow
+  // width from the cells now holding their lines, and stacking them there read as a mistake.
   const rowActions = (p: SalesCreditNoteDto) => (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 md:flex-nowrap">
       <Button size="sm" variant="outline" onClick={() => setPrinting(p)}>
         <Printer className="size-4" />
         {t("ui.print.action")}
