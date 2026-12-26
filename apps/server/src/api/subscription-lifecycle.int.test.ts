@@ -1,13 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import {
   getEntitlementSnapshot,
+  recomputeEntitlements,
   transitionSubscription,
 } from "@avuny/entitlements"
-import { plans, subscriptions } from "@avuny/db"
+import { planVersions, plans, subscriptions } from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
+  setModuleOverride,
+  type TestApp,
 } from "./test-support/index.js"
 
 const day = (n: number) => new Date(Date.UTC(2026, 10, n))
@@ -15,6 +18,7 @@ const day = (n: number) => new Date(Date.UTC(2026, 10, n))
 /** S5-01: lifecycle events persist, derive the access state and bump the snapshot (R5). */
 describe("subscription lifecycle (real database)", () => {
   let db: typeof import("./db.js").db
+  let app: TestApp
   let orgId: string
   let subId: string
 
@@ -26,7 +30,7 @@ describe("subscription lifecycle (real database)", () => {
     (await getEntitlementSnapshot(db, orgId)).accessState
 
   beforeAll(async () => {
-    const app = await createTestApp()
+    app = await createTestApp()
     db = (await import("./db.js")).db
     orgId = (await createUserWithOrganization(app.app)).org.id
     const [plan] = await db
@@ -118,5 +122,122 @@ describe("subscription lifecycle (real database)", () => {
     const r = await go({ type: "period_ended", at: day(60) })
     expect(r).toMatchObject({ ok: true, status: "canceled" })
     expect(r.ok && r.effects).toContain("downgrade_to_default_plan")
+  })
+  /**
+   * SPEC 3.2 and R8: an expired or canceled subscription falls back to the default plan, and the
+   * organization is `restricted` only for what exceeds it. Nothing computed "exceeds it" before
+   * #2139, so every canceled organization resolved to `full`, and `full` locks the modules it no
+   * longer has instead of winding them down — the customer loses the read and export the same rule
+   * promises. These two cases state the rule in both directions.
+   */
+  it("an organization above the fallback plan goes read only when its period ends", async () => {
+    const created = await createUserWithOrganization(app.app)
+    const [existing] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.orgId, created.org.id))
+
+    // A paid period, so the cancel has a period to run to, and a module the organization actually
+    // uses, so the wind-down has something to keep readable.
+    await db
+      .update(subscriptions)
+      .set({
+        status: "active",
+        currentPeriodStart: day(1),
+        currentPeriodEnd: day(30),
+      })
+      .where(eq(subscriptions.id, existing!.id))
+    await setModuleOverride(
+      created.org.id,
+      "module.sales",
+      true,
+      "fallback-plan test"
+    )
+    await recomputeEntitlements(db, created.org.id, { cause: "fallback-plan test" })
+    expect((await getEntitlementSnapshot(db, created.org.id)).modules.sales.state).toBe(
+      "enabled"
+    )
+
+    // Cancelling keeps access to the end of the paid period.
+    expect(
+      await transitionSubscription(
+        db,
+        existing!.id,
+        { type: "cancel_requested", at: day(40) },
+        { policy: { graceDays: 7 } }
+      )
+    ).toMatchObject({ ok: true, status: "canceling", accessState: "full" })
+
+    // The period ends: the plan the organization is losing grants more than the fallback plan, so
+    // access becomes read only rather than full.
+    expect(
+      await transitionSubscription(
+        db,
+        existing!.id,
+        { type: "period_ended", at: day(60) },
+        { policy: { graceDays: 7 } }
+      )
+    ).toMatchObject({ ok: true, status: "canceled", accessState: "restricted" })
+
+    const after = await getEntitlementSnapshot(db, created.org.id)
+    // One comparison, so a red run reports the actual state beside the expected one.
+    expect({
+      accessState: after.accessState,
+      sales: after.modules.sales.state,
+    }).toEqual({ accessState: "restricted", sales: "winding_down" })
+  })
+
+  it("an organization on the fallback plan itself stays full", async () => {
+    const created = await createUserWithOrganization(app.app)
+    const [free] = await db
+      .select()
+      .from(plans)
+      .where(eq(plans.code, "free"))
+    expect(free).toBeDefined()
+    const [version] = await db
+      .select({ id: planVersions.id })
+      .from(planVersions)
+      .where(
+        and(eq(planVersions.planId, free!.id), eq(planVersions.status, "published"))
+      )
+    expect(version).toBeDefined()
+
+    // Put the organization on the fallback plan itself, and resolve its snapshot from it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, created.org.id))
+    const [onFree] = await db
+      .insert(subscriptions)
+      .values({
+        orgId: created.org.id,
+        planId: free!.id,
+        planVersionId: version!.id,
+        status: "active",
+        currentPeriodStart: day(1),
+        currentPeriodEnd: day(30),
+      })
+      .returning()
+    await recomputeEntitlements(db, created.org.id, { cause: "fallback-plan test" })
+
+    expect(
+      await transitionSubscription(
+        db,
+        onFree!.id,
+        { type: "cancel_requested", at: day(40) },
+        { policy: { graceDays: 7 } }
+      )
+    ).toMatchObject({ ok: true, status: "canceling" })
+
+    // Nothing above the fallback plan is being taken away, so there is nothing to restrict.
+    expect(
+      await transitionSubscription(
+        db,
+        onFree!.id,
+        { type: "period_ended", at: day(60) },
+        { policy: { graceDays: 7 } }
+      )
+    ).toMatchObject({ ok: true, status: "canceled", accessState: "full" })
+
+    expect(
+      (await getEntitlementSnapshot(db, created.org.id)).accessState
+    ).toBe("full")
   })
 })
