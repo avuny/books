@@ -12,6 +12,7 @@ import {
   unphotographedFrom,
 } from "../src/lib/capture-coverage.ts"
 import {
+  EMPTY_STATE_SIBLINGS,
   EXTRA_CAPTURES,
   GROUP_SCREENS,
   LOCALE_PROBE_COMBOS,
@@ -109,6 +110,36 @@ describe("the capture list as it is written today", () => {
     expect(new Set(grouped).size, "a screen is captured by two groups").toBe(
       grouped.length
     )
+  })
+
+  /**
+   * #2185: #2178 moved the five sales-document lists onto an organization seeded with one of each
+   * document, so each was photographed populated and never empty - and a change to an empty state
+   * had no picture. The artifact stayed green through all of it. This holds the pair as the unit:
+   * the populated screen, its `-empty` sibling, and that sibling on the default organization, which
+   * is the one kept empty on purpose. An `orgId` on an `-empty` screen would photograph the seeded
+   * organization again and prove nothing, so that is asserted too rather than left to review.
+   */
+  it("photographs every sales-document list empty as well as populated (#2185)", () => {
+    const slugs = SCREENS.map((screen) => screen.slug)
+    for (const [populated, empty] of Object.entries(EMPTY_STATE_SIBLINGS)) {
+      expect(slugs, `${populated} must be photographed`).toContain(populated)
+      expect(slugs, `${empty} must be declared`).toContain(empty)
+      expect(
+        [...GROUP_SCREENS.documents],
+        `${empty} must be in the documents group, or nothing shoots it`
+      ).toContain(empty)
+      const screen = SCREENS.find((candidate) => candidate.slug === empty)
+      expect(
+        screen?.orgId,
+        `${empty} must default to the empty organization`
+      ).toBeUndefined()
+      // Eight files per screen: en/ar x light/dark x desktop/mobile.
+      expect(
+        expectedFiles.filter((file) => file.endsWith(`-${empty}.png`)),
+        `${empty} must produce its full combination set`
+      ).toHaveLength(8)
+    }
   })
 
   it("keeps the locale probe able to prove a locale fix (#1756)", () => {
