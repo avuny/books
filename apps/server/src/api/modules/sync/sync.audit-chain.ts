@@ -1,4 +1,5 @@
 import type { SyncAuditChainEntry, Tx } from "@avuny/db"
+import { isUniqueViolation } from "../shared/pg-errors.js"
 import type { SyncRepository } from "./sync.types.js"
 
 /**
@@ -54,10 +55,24 @@ export async function computeChainEntryHash(
 }
 
 /**
+ * How many times an append re-reads the chain after losing the seq race. Three appends landing
+ * on one org inside one read is already unusual; a budget this small still turns a collision
+ * into a lost event only when the contention is pathological.
+ */
+export const SYNC_AUDIT_CHAIN_APPEND_ATTEMPTS = 4
+
+/**
  * Append one entry, chaining onto the latest entry for the org.
  * Best-effort by callers: wrap in try/catch and never let a chain
  * failure fail the audited operation. When `tx` is supplied the
  * append runs inside it (same transaction as the audited write).
+ *
+ * The read-then-insert is a race: two appends that read the same
+ * latest compute the same `seq`, and `ux_sync_audit_chain_org_seq`
+ * lets exactly one land. The loser re-reads and retries, so the
+ * second event is recorded rather than dropped from the chain (#2146).
+ * Inside a caller's transaction a unique violation has already aborted
+ * it, so there is nothing to retry: that error surfaces.
  */
 export async function appendChainEntry(
   repo: SyncRepository,
@@ -69,27 +84,41 @@ export async function appendChainEntry(
   },
   tx?: Tx
 ): Promise<SyncAuditChainEntry> {
-  const latest = await repo.latestAuditChainEntry(input.orgId, tx)
-  const prevHash = latest?.entryHash ?? null
-  const seq = (latest?.seq ?? 0) + 1
-  const payload = {
-    event: input.event,
-    resourceId: input.resourceId ?? null,
-    ...input.payload,
-  }
-  const entryHash = await computeChainEntryHash(prevHash, payload)
-  return repo.appendAuditChainEntry(
-    {
-      orgId: input.orgId,
-      seq,
-      prevHash,
-      entryHash,
+  const attempts = tx ? 1 : SYNC_AUDIT_CHAIN_APPEND_ATTEMPTS
+  for (let attempt = 1; ; attempt++) {
+    const latest = await repo.latestAuditChainEntry(input.orgId, tx)
+    const prevHash = latest?.entryHash ?? null
+    const seq = (latest?.seq ?? 0) + 1
+    const payload = {
       event: input.event,
       resourceId: input.resourceId ?? null,
-      payload,
-    },
-    tx
-  )
+      ...input.payload,
+    }
+    const entryHash = await computeChainEntryHash(prevHash, payload)
+    try {
+      return await repo.appendAuditChainEntry(
+        {
+          orgId: input.orgId,
+          seq,
+          prevHash,
+          entryHash,
+          event: input.event,
+          resourceId: input.resourceId ?? null,
+          payload,
+        },
+        tx
+      )
+    } catch (error) {
+      // Another append took this seq between the read and the insert. Re-read and chain onto
+      // what actually landed; anything else (or a spent budget) is the caller's to handle.
+      if (
+        attempt >= attempts ||
+        !isUniqueViolation(error, "ux_sync_audit_chain_org_seq")
+      ) {
+        throw error
+      }
+    }
+  }
 }
 
 export interface AuditChainVerification {
