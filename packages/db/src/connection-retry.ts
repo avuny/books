@@ -72,7 +72,48 @@ const connectionLevelSqlstates = new Set<string>(CONNECTION_LEVEL_SQLSTATES)
  * chain (drivers wrap). Anything else - a query error, a constraint violation, an abort - is not
  * a dropped connection and is never retried.
  */
+const TIMEOUT_ABORT_CODE = 23 // DOMException.TIMEOUT_ERR
+
+/**
+ * Whether a failure is the driver's bounded-fetch timeout, down its `cause`/`sourceError` chain.
+ *
+ * This is the shape the recorded stall actually arrives in, and it carries no SQLSTATE at all. The
+ * locked driver (`@neondatabase/serverless` 0.10.4) turns a rejected fetch into a `NeonDbError`
+ * whose `code` is `undefined` and whose `sourceError` is the `TimeoutError` our own
+ * `AbortSignal.timeout` raised; `cause` is not used. Measured rather than read: a client built with
+ * `withBoundedFetch(300, fetch)` pointed at a socket that accepts and never answers threw
+ * `NeonDbError: Error connecting to database: The operation was aborted due to timeout`, `code`
+ * undefined, `sourceError.name === "TimeoutError"`, `sourceError.code === 23`.
+ *
+ * A SQLSTATE-only test called that failure "not a dropped connection" and never retried it, so the
+ * change would have been inert for exactly the stall it was written for (#2223, caught by agent-002
+ * at head `94039575`). A timeout abort is still only permission to consider a retry: the
+ * declaration gate below decides, because an aborted fetch does not prove the statement never ran.
+ */
+const isTimeoutAbort = (error: unknown): boolean => {
+  let current: unknown = error
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (typeof current !== "object" || current === null) return false
+    const { name, code, cause, sourceError } = current as {
+      name?: unknown
+      code?: unknown
+      cause?: unknown
+      sourceError?: unknown
+    }
+    if (name === "TimeoutError" || name === "AbortError") return true
+    if (code === TIMEOUT_ABORT_CODE) return true
+    current = sourceError ?? cause
+  }
+  return false
+}
+
+/**
+ * Whether a failure is connection-level: a connection SQLSTATE, or the driver's own timeout abort,
+ * on the error itself or down its `cause`/`sourceError` chain (drivers wrap). Anything else - a
+ * query error, a constraint violation - is the server's answer and is never retried.
+ */
 export const isConnectionLevelFailure = (error: unknown): boolean => {
+  if (isTimeoutAbort(error)) return true
   let current: unknown = error
   for (let depth = 0; depth < 5; depth += 1) {
     if (typeof current !== "object" || current === null) return false

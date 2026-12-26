@@ -21,9 +21,25 @@ import { createTestApp, createUser } from "../../test-support/index.js"
 import { writeAuditEvent } from "../audit/index.js"
 import { createSession } from "./shell/auth.repo.js"
 
-/** The driver's connect-stage failure, which is what a lost response looks like to the caller. */
+/**
+ * The driver's real stall shape, as measured against the locked `@neondatabase/serverless` 0.10.4
+ * with our bounded fetch: a `NeonDbError` with **no SQLSTATE** whose `sourceError` is the
+ * `TimeoutError` the deadline raised. Using the measured shape rather than a synthetic `08006` is
+ * the point - a synthetic code would have proved the retry against an error production never emits.
+ */
 const lostConnection = () =>
-  Object.assign(new Error("Error connecting to database"), { code: "08006" })
+  Object.assign(
+    new Error(
+      "Error connecting to database: The operation was aborted due to timeout"
+    ),
+    {
+      name: "NeonDbError",
+      sourceError: new DOMException(
+        "The operation was aborted due to timeout",
+        "TimeoutError"
+      ),
+    }
+  )
 
 /**
  * A database whose **first write** executes and then loses its response.

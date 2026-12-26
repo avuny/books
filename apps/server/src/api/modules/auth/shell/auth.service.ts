@@ -349,12 +349,13 @@ async function signInWithinBudget(
     }
   }
 
-  // 5. Update last sign-in. Idempotent on its own - it sets a timestamp, so running it twice lands
-  // where running it once lands - which is why it needs no request id to be safe to repeat (#2223).
-  await retryOnceOnConnectionFailure(
-    () => updateUserLastSignIn(db, found.user.id),
-    { idempotent: true }
-  )
+  // 5. Update last sign-in. Deliberately NOT retried (#2223, agent-002's review at `94039575`): the
+  // repository computes a fresh timestamp per call and writes it to both last-sign-in and
+  // last-active, so a second attempt would stamp a later time over state a concurrent request may
+  // already have moved. Repeating it is only idempotent if the value is captured once and the write
+  // cannot overwrite newer state, which is a change to that repository and not to this issue. Left
+  // as it was: a stall here still fails the sign-in visibly.
+  await updateUserLastSignIn(db, found.user.id)
 
   // 6. Create session and tokens
   const refreshToken = generateRefreshToken()

@@ -166,6 +166,49 @@ describe("the one connection-level retry", () => {
     expect(calls).toBe(2)
   })
 
+  it("retries the driver's real stall shape, which carries no SQLSTATE at all (#2223)", async () => {
+    // Measured against the locked driver, not guessed: `@neondatabase/serverless` 0.10.4 with
+    // `withBoundedFetch(300, fetch)` pointed at a socket that accepts and never answers rejects with
+    // a `NeonDbError` whose `code` is undefined and whose `sourceError` is the `TimeoutError` our own
+    // deadline raised - `cause` is not used. A SQLSTATE-only predicate called that "not a dropped
+    // connection" and never retried it, so the retry was inert for exactly the stall #2220 recorded.
+    const driverStall = () =>
+      Object.assign(
+        new Error(
+          "Error connecting to database: The operation was aborted due to timeout"
+        ),
+        {
+          name: "NeonDbError",
+          sourceError: new DOMException(
+            "The operation was aborted due to timeout",
+            "TimeoutError"
+          ),
+        }
+      )
+
+    expect(isConnectionLevelFailure(driverStall())).toBe(true)
+
+    let calls = 0
+    const write = () => {
+      calls += 1
+      return calls === 1
+        ? Promise.reject(driverStall())
+        : Promise.resolve("landed")
+    }
+
+    await expect(
+      retryOnceOnConnectionFailure(write, { idempotent: true })
+    ).resolves.toBe("landed")
+    expect(calls).toBe(2)
+
+    // ...and a failure that is neither a timeout nor a connection SQLSTATE still is not retried.
+    expect(
+      isConnectionLevelFailure(
+        Object.assign(new Error("bad query"), { name: "NeonDbError" })
+      )
+    ).toBe(false)
+  })
+
   it("names only connection-level failures as such", () => {
     expect(isConnectionLevelFailure(dropped())).toBe(true)
     expect(
