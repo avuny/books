@@ -3,6 +3,7 @@ import { eq } from "@avuny/db"
 import { platformAdmins, platformAuditEvents } from "@avuny/db"
 import { db } from "../../db.js"
 import { exportPlatformAudit, listPlatformAudit } from "./platform-audit.service.js"
+import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 
 /**
  * A7-01b audit export. The export reads whole tables under the list's filters, so the assertions
@@ -135,5 +136,41 @@ describe("exportPlatformAudit", () => {
     expect(exported.success).toBe(true)
     if (!exported.success) return
     expect(exported.data.rowCount).toBe(2)
+  })
+})
+
+/**
+ * #2142 (BKS-04): the masking lives in the writer now, so this reads the row back
+ * from the database rather than trusting the value the writer was handed. The table
+ * is append-only, so the row stays behind its own resource tag like the rest.
+ */
+describe("writePlatformAudit", () => {
+  const writeResource = `platform-audit-write-${tag}`
+  const secret = "sk_live_51H8xQ2neverstorethis"
+
+  it("stores a secret-shaped snapshot masked, not as passed", async () => {
+    await writePlatformAudit(db, {
+      adminId,
+      action: "updated",
+      resource: writeResource,
+      resourceId: `res-${tag}`,
+      before: { gateway: { apiKey: secret, region: "eu" }, name: "Pro" },
+      after: { gateway: { apiKey: `${secret}rotated`, region: "eu" }, name: "Max" },
+      ipAddress: "203.0.113.7",
+    })
+
+    const [row] = await db
+      .select()
+      .from(platformAuditEvents)
+      .where(eq(platformAuditEvents.resource, writeResource))
+
+    expect(row).toBeTruthy()
+    expect(row!.before).toEqual({ gateway: { apiKey: "***", region: "eu" }, name: "Pro" })
+    expect(row!.after).toEqual({ gateway: { apiKey: "***", region: "eu" }, name: "Max" })
+    expect(JSON.stringify(row)).not.toContain(secret)
+    // Ordinary content survives, so the row still says what the action did.
+    expect(JSON.stringify(row)).toContain("Max")
+    // And so does the identifier it acted on: a masked organization id would make the row useless.
+    expect(row!.resourceId).toBe(`res-${tag}`)
   })
 })
