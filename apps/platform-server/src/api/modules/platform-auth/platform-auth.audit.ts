@@ -1,3 +1,4 @@
+import { SECRET_REF_PATTERN } from "@avuny/contracts/platform-admin"
 import { platformAuditEvents, type Database } from "@avuny/db"
 
 export interface PlatformAuditEntry {
@@ -36,6 +37,27 @@ const SECRET_KEY = /(secret|token|passw|credential|private|apikey|api_key|hmac|b
 const SECRET_VALUE =
   /^(?:[sprk]k_(?:live|test)_|AKIA[0-9A-Z]{16}$|gh[pousr]_[A-Za-z0-9]{20,}$|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.|Bearer\s+\S+$|-----BEGIN [A-Z ]*PRIVATE KEY-----)/
 
+/**
+ * Keys whose value is a *reference* to a secret rather than a secret (#2226).
+ * `secretRef` names an environment variable; the contract validates it against
+ * `SECRET_REF_PATTERN` and rejects reserved names, so its value cannot be the
+ * credential itself. Masking it left the row saying a secret reference changed
+ * but not which one, which is the one question the row exists to answer.
+ */
+const SECRET_REF_KEY = /^secret_?ref$/i
+
+/**
+ * True only for a value that is provably an environment-variable name: it matches
+ * the pattern the contract enforces and is not credential-shaped itself. An AWS
+ * key id pasted into the field also satisfies that pattern, so the second test
+ * keeps it masked rather than letting this rule become a hole in the first.
+ */
+const isSecretReference = (key: string, value: unknown): boolean =>
+  SECRET_REF_KEY.test(key) &&
+  typeof value === "string" &&
+  SECRET_REF_PATTERN.test(value) &&
+  !SECRET_VALUE.test(value)
+
 const maskValue = (value: unknown, depth = 0): unknown => {
   if (depth > 8) return MASK
   if (Array.isArray(value)) return value.map((item) => maskValue(item, depth + 1))
@@ -43,7 +65,11 @@ const maskValue = (value: unknown, depth = 0): unknown => {
     return Object.fromEntries(
       Object.entries(value as Record<string, unknown>).map(([key, item]) => [
         key,
-        SECRET_KEY.test(key) ? MASK : maskValue(item, depth + 1),
+        isSecretReference(key, item)
+          ? item
+          : SECRET_KEY.test(key)
+            ? MASK
+            : maskValue(item, depth + 1),
       ])
     )
   }

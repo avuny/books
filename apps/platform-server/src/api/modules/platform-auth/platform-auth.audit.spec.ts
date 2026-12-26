@@ -107,3 +107,75 @@ describe("writePlatformAudit keeps what makes the row an audit", () => {
     expect(row.after).toEqual({ amountMinor: 120000, currency: "EGP", status: "active" })
   })
 })
+
+/**
+ * Issue #2226: `secretRef` names an environment variable, so masking it made the
+ * row unable to say which secret an admin wired. The rule is narrow on purpose —
+ * only a value that satisfies the same pattern the contract enforces gets through,
+ * and anything credential-shaped stays masked even under that key.
+ */
+describe("writePlatformAudit keeps a secret reference readable (#2226)", () => {
+  it("shows an environment-variable name under secretRef in both snapshots", async () => {
+    const row = await write({
+      before: { code: "paymob", secretRef: "PAYMOB_TEST" },
+      after: { code: "paymob", secretRef: "PAYMOB_LIVE", isEnabled: true },
+    })
+    expect(row.before).toEqual({ code: "paymob", secretRef: "PAYMOB_TEST" })
+    expect(row.after).toEqual({ code: "paymob", secretRef: "PAYMOB_LIVE", isEnabled: true })
+  })
+
+  it("still masks a secretRef that is not an environment-variable name", async () => {
+    const pasted = ["sk", "live", "51H8xQ2abc"].join("_")
+    const row = await write({
+      after: { secretRef: pasted, note: "paymob_live" },
+    })
+    expect(row.after).toEqual({ secretRef: "***", note: "paymob_live" })
+    expect(JSON.stringify(row)).not.toContain(pasted)
+  })
+
+  it("masks a credential-shaped value that happens to fit the env-name pattern", async () => {
+    const awsKeyId = "AKIAIOSFODNN7EXAMPLE"
+    const row = await write({ after: { secretRef: awsKeyId } })
+    expect(row.after).toEqual({ secretRef: "***" })
+    expect(JSON.stringify(row)).not.toContain(awsKeyId)
+  })
+
+  it("leaves every other credential-named key masked", async () => {
+    const row = await write({
+      after: {
+        apiKey: "PAYMOB_TEST",
+        token: "PAYMOB_TEST",
+        password: "PAYMOB_TEST",
+        secret: "PAYMOB_TEST",
+        secretRef: "PAYMOB_TEST",
+      },
+    })
+    expect(row.after).toEqual({
+      apiKey: "***",
+      token: "***",
+      password: "***",
+      secret: "***",
+      secretRef: "PAYMOB_TEST",
+    })
+  })
+
+  it("applies at depth, so a nested provider snapshot keeps its reference", async () => {
+    const row = await write({
+      after: {
+        provider: { secretRef: "PAYMOB_TEST", config: { apiKey: "PAYMOB_TEST" } },
+        history: [{ secretRef: "QA_DUMMY_SECRET_NAME" }],
+      },
+    })
+    expect(row.after).toEqual({
+      provider: { secretRef: "PAYMOB_TEST", config: { apiKey: "***" } },
+      history: [{ secretRef: "QA_DUMMY_SECRET_NAME" }],
+    })
+  })
+
+  it("masks a non-string secretRef rather than passing it through", async () => {
+    const row = await write({
+      after: { secretRef: { name: "PAYMOB_TEST" }, nested: [{ secretRef: 42 }] },
+    })
+    expect(row.after).toEqual({ secretRef: "***", nested: [{ secretRef: "***" }] })
+  })
+})
