@@ -48,6 +48,24 @@ import {
   updateUserPassword,
 } from "./auth.repo.js"
 
+/**
+ * A sign-in write, retried once on a connection-level failure - but only when the request id is
+ * there to make the retry land where one write lands (#2223).
+ *
+ * Without a request id there is no idempotency key, so there is nothing to declare and the write is
+ * attempted once and fails visibly, exactly as #2220 left it. With one, the row's unique index
+ * absorbs the second attempt: the session reconciles to the row the first attempt committed, and the
+ * audit row is simply already there. `requestId()` is mounted on the app, so the fallback should
+ * never be taken in production; it exists so this code cannot claim a guarantee it does not hold.
+ */
+const retrySignInWrite = <T>(
+  operation: () => Promise<T>,
+  signInRequestId: string | undefined
+): Promise<T> =>
+  signInRequestId === undefined
+    ? operation()
+    : retryOnceOnConnectionFailure(operation, { idempotent: true })
+
 export type AuthResponse = z.infer<typeof AuthResponseSchema>
 export type RefreshResponse = z.infer<typeof RefreshResponseSchema>
 
@@ -196,9 +214,16 @@ export async function signIn(
 ): Promise<Result<AuthSuccessData, SignInErrorCode>> {
   // One budget for the whole sign-in (#2220). Six round trips run in sequence here, so a per-call
   // ceiling alone lets the request outlive the platform's wall limit; the budget bounds all six
-  // together. Nothing about a write changes: a stalled write still fails, visibly, because the
-  // driver's message does not prove the statement never ran and a duplicate session or audit row is
-  // worse than a 500. The safe half - retrying declared read-only calls - was already in place.
+  // together.
+  //
+  // Writes are now retried as well (#2223), and only because they can be: each write below either
+  // repeats harmlessly on its own (the last-sign-in timestamp) or carries the request id as an
+  // idempotency key, whose unique index makes the second attempt land where the first one landed.
+  // A retry costs at most one more per-call ceiling, and `perCallCeilingMs` caps every call at half
+  // the budget - so a stall at the ceiling still leaves a full ceiling for its retry, and a write
+  // made late in the request gets a shorter ceiling with a shorter retry behind it. The bound is
+  // unchanged at 8 000 ms worst case; a retry that finds the budget spent fails at once instead of
+  // starting a round trip the request cannot afford.
   return runWithDbRequestDeadline(() => signInWithinBudget(db, input))
 }
 
@@ -212,8 +237,9 @@ async function signInWithinBudget(
 
   // 1. Postgres-backed sign-in throttling (D10)
   // The reads before any write are declared read-only (#1734): a connection dropped under one of
-  // them is retried once, so it is not a failed sign-in. Nothing below that writes is retried -
-  // a SQLSTATE does not prove a write never ran, and a duplicate write is worse than a 500.
+  // them is retried once, so it is not a failed sign-in. The writes below declare `idempotent`
+  // instead, and only where the request id or the write's own shape makes that true (#2223); a
+  // write with neither is still attempted once and fails visibly.
   const windowStart = new Date(now - config.SIGNIN_THROTTLE_WINDOW * 1000)
   const failedByIdentifier = await retryOnceOnConnectionFailure(
     () => countFailedSignInsForIdentifier(db, identifierHmac, windowStart),
@@ -244,15 +270,20 @@ async function signInWithinBudget(
   )
   if (!found) {
     await verifyDummyPassword(input.password)
-    await writeAuditEvent(db, {
-      eventType: "auth.sign_in",
-      outcome: "failure",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      requestId: input.requestId,
-      identifierHmac,
-      metadata: { reason: "not_found" },
-    })
+    await retrySignInWrite(
+      () =>
+        writeAuditEvent(db, {
+          eventType: "auth.sign_in",
+          outcome: "failure",
+          ipAddress: input.ipAddress,
+          userAgent: input.userAgent,
+          requestId: input.requestId,
+          signInRequestId: input.requestId,
+          identifierHmac,
+          metadata: { reason: "not_found" },
+        }),
+      input.requestId
+    )
     return fail({
       error: AuthErrorCode.INVALID_CREDENTIALS,
       msg: "Invalid credentials",
@@ -262,16 +293,21 @@ async function signInWithinBudget(
   // 3. Verify password
   const isMatch = await verifyPassword(input.password, found.user.passwordHash)
   if (!isMatch) {
-    await writeAuditEvent(db, {
-      eventType: "auth.sign_in",
-      outcome: "failure",
-      subjectUserId: found.user.id,
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      requestId: input.requestId,
-      identifierHmac,
-      metadata: { reason: "wrong_password" },
-    })
+    await retrySignInWrite(
+      () =>
+        writeAuditEvent(db, {
+          eventType: "auth.sign_in",
+          outcome: "failure",
+          subjectUserId: found.user.id,
+          ipAddress: input.ipAddress,
+          userAgent: input.userAgent,
+          requestId: input.requestId,
+          signInRequestId: input.requestId,
+          identifierHmac,
+          metadata: { reason: "wrong_password" },
+        }),
+      input.requestId
+    )
     return fail({
       error: AuthErrorCode.INVALID_CREDENTIALS,
       msg: "Invalid credentials",
@@ -280,16 +316,21 @@ async function signInWithinBudget(
 
   // 4. Check account suspension (D9: returned only after correct password)
   if (found.user.status === "suspended") {
-    await writeAuditEvent(db, {
-      eventType: "auth.sign_in",
-      outcome: "failure",
-      subjectUserId: found.user.id,
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      requestId: input.requestId,
-      identifierHmac,
-      metadata: { reason: "suspended" },
-    })
+    await retrySignInWrite(
+      () =>
+        writeAuditEvent(db, {
+          eventType: "auth.sign_in",
+          outcome: "failure",
+          subjectUserId: found.user.id,
+          ipAddress: input.ipAddress,
+          userAgent: input.userAgent,
+          requestId: input.requestId,
+          signInRequestId: input.requestId,
+          identifierHmac,
+          metadata: { reason: "suspended" },
+        }),
+      input.requestId
+    )
     return fail({
       error: AuthErrorCode.ACCOUNT_SUSPENDED,
       msg: "Account is suspended",
@@ -309,8 +350,12 @@ async function signInWithinBudget(
     }
   }
 
-  // 5. Update last sign-in
-  await updateUserLastSignIn(db, found.user.id)
+  // 5. Update last sign-in. Idempotent on its own - it sets a timestamp, so running it twice lands
+  // where running it once lands - which is why it needs no request id to be safe to repeat (#2223).
+  await retryOnceOnConnectionFailure(
+    () => updateUserLastSignIn(db, found.user.id),
+    { idempotent: true }
+  )
 
   // 6. Create session and tokens
   const refreshToken = generateRefreshToken()
@@ -319,15 +364,22 @@ async function signInWithinBudget(
     now + Math.min(config.REFRESH_TOKEN_TTL, config.SESSION_ABSOLUTE_TTL) * 1000
   )
 
-  const session = await createSession(db, {
-    userId: found.user.id,
-    refreshTokenHash,
-    platform: input.platform,
-    ipAddress: input.ipAddress,
-    userAgent: input.userAgent,
-    deviceName: input.deviceName,
-    expiresAt,
-  })
+  // The refresh token is generated once, before the write, so a retried write reconciles to the row
+  // this same token hashes to: the client ends up with one session and one live token (#2223).
+  const session = await retrySignInWrite(
+    () =>
+      createSession(db, {
+        userId: found.user.id,
+        refreshTokenHash,
+        platform: input.platform,
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+        deviceName: input.deviceName,
+        expiresAt,
+        signInRequestId: input.requestId,
+      }),
+    input.requestId
+  )
 
   const { accessToken, accessTokenExpiresAt } = signAccessToken({
     sub: found.user.id,
@@ -335,17 +387,22 @@ async function signInWithinBudget(
   })
 
   // 7. Write audit event
-  await writeAuditEvent(db, {
-    eventType: "auth.sign_in",
-    outcome: "success",
-    subjectUserId: found.user.id,
-    sessionId: session.id,
-    ipAddress: input.ipAddress,
-    userAgent: input.userAgent,
-    requestId: input.requestId,
-    identifierHmac,
-    metadata: { platform: input.platform },
-  })
+  await retrySignInWrite(
+    () =>
+      writeAuditEvent(db, {
+        eventType: "auth.sign_in",
+        outcome: "success",
+        subjectUserId: found.user.id,
+        sessionId: session.id,
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+        requestId: input.requestId,
+        signInRequestId: input.requestId,
+        identifierHmac,
+        metadata: { platform: input.platform },
+      }),
+    input.requestId
+  )
 
   return ok({
     data: {

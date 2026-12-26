@@ -12,6 +12,7 @@ function inetParam(ip: string | undefined | null) {
   return sql`cast(${ip} as inet)`
 }
 import type { Database } from "@avuny/db"
+import { isUniqueViolation } from "@avuny/db"
 import {
   sessions,
   users,
@@ -31,29 +32,68 @@ export interface CreateSessionInput {
   userAgent?: string
   deviceName?: string
   expiresAt: Date
+  /**
+   * The sign-in request writing this row (#2223). When present it is the row's idempotency key: a
+   * second insert for the same request reconciles to the first row instead of creating a session.
+   * Absent on every other caller (sign-up, refresh), which keep the plain insert.
+   */
+  signInRequestId?: string
 }
 
 export async function createSession(
   db: Database,
   input: CreateSessionInput
 ): Promise<Session> {
-  const [row] = await db
-    .insert(sessions)
-    .values({
-      ...(input.id ? { id: input.id } : {}),
-      userId: input.userId,
-      refreshTokenHash: input.refreshTokenHash,
-      platform: input.platform,
-      ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
-      userAgent: input.userAgent,
-      deviceName: input.deviceName,
-      expiresAt: input.expiresAt,
-    })
-    .returning()
-  if (!row) {
-    throw new Error("Failed to insert session")
+  try {
+    const [row] = await db
+      .insert(sessions)
+      .values({
+        ...(input.id ? { id: input.id } : {}),
+        userId: input.userId,
+        refreshTokenHash: input.refreshTokenHash,
+        platform: input.platform,
+        ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
+        userAgent: input.userAgent,
+        deviceName: input.deviceName,
+        expiresAt: input.expiresAt,
+        signInRequestId: input.signInRequestId,
+      })
+      .returning()
+    if (!row) {
+      throw new Error("Failed to insert session")
+    }
+    return row
+  } catch (error) {
+    // #2223: a retry of a write whose first attempt committed - the statement ran and the response
+    // was lost - hits the request id's unique index. That is the retry succeeding, not failing: the
+    // session exists, it is the one the same refresh token hashes to, and handing it back keeps one
+    // sign-in to one live session. Anything else, including a duplicate refresh-token hash from a
+    // different request, is a real fault and keeps failing.
+    if (
+      input.signInRequestId !== undefined &&
+      isUniqueViolation(error, "sessions_sign_in_request_id_uidx")
+    ) {
+      const existing = await findSessionBySignInRequestId(
+        db,
+        input.signInRequestId
+      )
+      if (existing) return existing
+    }
+    throw error
   }
-  return row
+}
+
+/** The session a sign-in request already created, if any (#2223). */
+export async function findSessionBySignInRequestId(
+  db: Database,
+  signInRequestId: string
+): Promise<Session | null> {
+  const [row] = await db
+    .select()
+    .from(sessions)
+    .where(eq(sessions.signInRequestId, signInRequestId))
+    .limit(1)
+  return row ?? null
 }
 
 export async function findSessionById(
@@ -253,12 +293,7 @@ export async function revokeAllSessionsForUser(
       revokedAt: new Date(),
       revokedReason: reason,
     })
-    .where(
-      and(
-        eq(sessions.userId, userId),
-        isNull(sessions.revokedAt)
-      )
-    )
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
 }
 
 export async function updateUserPassword(

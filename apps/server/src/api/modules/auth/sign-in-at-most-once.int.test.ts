@@ -1,0 +1,179 @@
+/**
+ * #2223: a sign-in write that is retried after an ambiguous failure leaves one row, not two.
+ *
+ * #2220 refused to retry the sign-in writes because a connection-level failure does not prove the
+ * statement never ran: the request may have been dispatched, executed, and lost on the way back. The
+ * cure is not a better reading of the error, it is a key - the sign-in request id - with a unique
+ * index behind it, so the second attempt lands where the first one landed.
+ *
+ * These tests force the ambiguous failure the way production produces it: the statement runs and
+ * its **response** is dropped by a wrapper at the call boundary, which then throws a
+ * connection-level error. Nothing here reaches into the driver's internals and nothing mocks the
+ * constraint - the index under test is the one the migration creates, in the real database.
+ */
+import { describe, expect, it } from "vitest"
+import { randomUUID } from "node:crypto"
+import { and, eq, sql } from "@avuny/db"
+import { retryOnceOnConnectionFailure, type Database } from "@avuny/db"
+import { auditEvents, sessions } from "@avuny/db"
+import { db } from "../../db.js"
+import { createTestApp, createUser } from "../../test-support/index.js"
+import { writeAuditEvent } from "../audit/index.js"
+import { createSession } from "./shell/auth.repo.js"
+
+/** The driver's connect-stage failure, which is what a lost response looks like to the caller. */
+const lostConnection = () =>
+  Object.assign(new Error("Error connecting to database"), { code: "08006" })
+
+/**
+ * A database whose **first write** executes and then loses its response.
+ *
+ * Awaiting a write runs it for real, then rejects with a connection-level error - the one case the
+ * retry exists for, and the one case a "did the statement run?" check cannot answer. Every later
+ * write goes through untouched, so the retry that follows is an ordinary attempt on a healthy
+ * connection. Reads are never intercepted: only `insert` is wrapped.
+ */
+const responseLostOnce = (target: Database): Database => {
+  let lossy = true
+  const wrap = <T extends object>(query: T): T =>
+    new Proxy(query, {
+      get(source, key, receiver) {
+        const value = Reflect.get(source, key, receiver)
+        if (typeof value !== "function") return value
+        if (key === "then") {
+          return (
+            resolve: (result: unknown) => void,
+            reject: (error: unknown) => void
+          ) => {
+            const real = value as (
+              onOk: (result: unknown) => void,
+              onFail: (error: unknown) => void
+            ) => void
+            const drop = lossy
+            lossy = false
+            if (!drop) {
+              real.call(source, resolve, reject)
+              return
+            }
+            real.call(source, () => reject(lostConnection()), reject)
+          }
+        }
+        return (...args: unknown[]) =>
+          wrap(Reflect.apply(value, source, args) as object)
+      },
+    })
+
+  return new Proxy(target, {
+    get(source, key, receiver) {
+      if (key !== "insert") return Reflect.get(source, key, receiver)
+      const insert = Reflect.get(source, key, receiver) as (
+        table: unknown
+      ) => object
+      return (table: unknown) => wrap(insert.call(source, table))
+    },
+  }) as Database
+}
+
+const hex = (): string =>
+  randomUUID().replaceAll("-", "").padEnd(64, "0").slice(0, 64)
+
+describe(
+  "at-most-once for the sign-in rows (#2223)",
+  { timeout: 120_000 },
+  () => {
+    it("leaves one session when a session write is retried after its response is lost", async () => {
+      const t = await createTestApp()
+      const user = await createUser(t.app)
+      const signInRequestId = `req-${randomUUID()}`
+      const refreshTokenHash = hex()
+      const input = {
+        userId: user.id,
+        refreshTokenHash,
+        platform: "web" as const,
+        expiresAt: new Date(Date.now() + 60_000),
+        signInRequestId,
+      }
+
+      // The wrapper is built once, outside the retried operation: it drops the response of the first
+      // write only. The retry is then an ordinary insert that hits the request id's unique index. Both
+      // are the same call the auth service makes.
+      const lossy = responseLostOnce(db)
+      const session = await retryOnceOnConnectionFailure(
+        () => createSession(lossy, input),
+        { idempotent: true }
+      )
+
+      const rows = await db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.signInRequestId, signInRequestId))
+
+      expect(rows).toHaveLength(1)
+      expect(session.id).toBe(rows[0]?.id)
+      // The row the retry reconciled to is the row this sign-in's refresh token hashes to, so the
+      // client ends up with one session and one live token rather than two sessions and one token.
+      expect(rows[0]?.refreshTokenHash).toBe(refreshTokenHash)
+      expect(rows[0]?.userId).toBe(user.id)
+    })
+
+    it("leaves one auth.sign_in row when an audit write is retried after its response is lost", async () => {
+      const t = await createTestApp()
+      const user = await createUser(t.app)
+      const signInRequestId = `req-${randomUUID()}`
+
+      const lossy = responseLostOnce(db)
+      await retryOnceOnConnectionFailure(
+        () =>
+          writeAuditEvent(lossy, {
+            eventType: "auth.sign_in",
+            outcome: "success",
+            subjectUserId: user.id,
+            requestId: signInRequestId,
+            signInRequestId,
+            metadata: { platform: "web" },
+          }),
+        { idempotent: true }
+      )
+
+      const rows = await db
+        .select({ id: auditEvents.id })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.eventType, "auth.sign_in"),
+            eq(auditEvents.signInRequestId, signInRequestId)
+          )
+        )
+
+      expect(rows).toHaveLength(1)
+    })
+
+    it("still creates a session per request, so the guarantee is per sign-in and not per user", async () => {
+      const t = await createTestApp()
+      const user = await createUser(t.app)
+      const base = {
+        userId: user.id,
+        platform: "web" as const,
+        expiresAt: new Date(Date.now() + 60_000),
+      }
+
+      const first = await createSession(db, {
+        ...base,
+        refreshTokenHash: hex(),
+        signInRequestId: `req-${randomUUID()}`,
+      })
+      const second = await createSession(db, {
+        ...base,
+        refreshTokenHash: hex(),
+        signInRequestId: `req-${randomUUID()}`,
+      })
+
+      expect(second.id).not.toBe(first.id)
+      const rows = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(sessions)
+        .where(eq(sessions.userId, user.id))
+      expect(rows[0]?.count).toBe(2)
+    })
+  }
+)

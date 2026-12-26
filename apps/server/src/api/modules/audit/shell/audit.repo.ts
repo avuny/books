@@ -1,6 +1,6 @@
 import { sql } from "@avuny/db"
 import type { Database } from "@avuny/db"
-import { auditEvents } from "@avuny/db"
+import { auditEvents, isUniqueViolation } from "@avuny/db"
 import type { WriteAuditEventInput } from "../core/audit.types.js"
 
 /**
@@ -31,16 +31,31 @@ export async function writeAuditEvent(
   db: Database,
   input: WriteAuditEventInput
 ): Promise<void> {
-  await db.insert(auditEvents).values({
-    eventType: input.eventType,
-    outcome: input.outcome,
-    actorUserId: input.actorUserId,
-    subjectUserId: input.subjectUserId,
-    sessionId: input.sessionId,
-    identifierHmac: input.identifierHmac,
-    ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
-    userAgent: input.userAgent,
-    requestId: input.requestId,
-    metadata: input.metadata ?? {},
-  })
+  try {
+    await db.insert(auditEvents).values({
+      eventType: input.eventType,
+      outcome: input.outcome,
+      actorUserId: input.actorUserId,
+      subjectUserId: input.subjectUserId,
+      sessionId: input.sessionId,
+      identifierHmac: input.identifierHmac,
+      ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
+      userAgent: input.userAgent,
+      requestId: input.requestId,
+      signInRequestId: input.signInRequestId,
+      metadata: input.metadata ?? {},
+    })
+  } catch (error) {
+    // #2223: a retried sign-in audit write whose first attempt committed hits the request id's
+    // unique index. The event is recorded once, which is the whole requirement - a second row would
+    // double-count one sign-in in every audit query that reads it. Any other unique violation, or a
+    // violation from another request's key, is a real fault and keeps failing.
+    if (
+      input.signInRequestId !== undefined &&
+      isUniqueViolation(error, "audit_events_sign_in_request_id_uidx")
+    ) {
+      return
+    }
+    throw error
+  }
 }
