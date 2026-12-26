@@ -7,18 +7,15 @@ Two Postgres roles, so a leak of one Worker's `DATABASE_URL` does not give the o
 - Books role: owns the schema, runs migrations (`PRODUCTION_DATABASE_URL`), used by the Books Worker.
 - Platform role: used only by `avuny-platform-api` as its `DATABASE_URL` secret.
 
-Create the platform role once (run as the Books/owner role; choose a strong password and keep it in your password manager, not in chat):
-```sql
-CREATE ROLE platform_app LOGIN PASSWORD '<generated>';
-GRANT USAGE ON SCHEMA public TO platform_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO platform_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO platform_app;
--- Tables added by later migrations (run by the owner role) get the same privileges:
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO platform_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO platform_app;
+Create the platform role once (run as the Books/owner role; choose a strong password and keep it in your password manager, not in chat). The provisioning is one owner-run file, `packages/db/ops/platform-app-role.sql`, so it can be reviewed and run as a unit like the Books role file:
+
+```bash
+# on a Neon branch first, then production, as the schema owner role
+psql "$PRODUCTION_DATABASE_URL" -f packages/db/ops/platform-app-role.sql
 ```
+
+It grants data access only: `USAGE` on the schema with `CREATE` revoked, `SELECT, INSERT, UPDATE, DELETE` on the public tables, `USAGE, SELECT` on the sequences, and the same data access as the default for tables later migrations add. No DDL, no `TRUNCATE`, no role membership (`NOINHERIT`). The file's own footer carries the verify queries.
+
 Why broad: the platform Worker reads and writes plans, subscriptions, invoices, payments and platform tables, and reads organizations and users for the back office. Tightening to a per-table list is possible later; the audit table is already protected by its own database rules (no UPDATE or TRUNCATE).
 
 Check after any migration batch:
