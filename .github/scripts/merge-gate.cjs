@@ -17,6 +17,47 @@
  *
  * Run the tests: node --test .github/scripts/merge-gate.test.mjs
  */
+/**
+ * The paths a pull request body declares under a `Deletes:` line (#2195).
+ *
+ * One path per line, backticks and list bullets allowed, and a blank line, a markdown heading or
+ * another `Word:` heading ends the list. The first token of each line is taken as the path, so a
+ * trailing note after the path does not break the declaration. A path may also be written on the
+ * `Deletes:` line itself, comma-separated.
+ *
+ * Exported for its own tests: the parsing is the part that decides whether a declared deletion
+ * passes, and a rule nobody exercises is the kind of thing that stops working quietly.
+ */
+const declaredDeletions = (body) => {
+  const declared = new Set()
+  const add = (raw) => {
+    const cleaned = String(raw)
+      .replace(/`/g, '')
+      .replace(/^\s*[-*+]\s*/, '')
+      .trim()
+    if (!cleaned) return
+    const first = cleaned.split(/\s+/)[0].replace(/[,;]$/, '')
+    if (/[/.]/.test(first)) declared.add(first)
+  }
+  const lines = String(body ?? '').split(/\r?\n/)
+  let inList = false
+  for (const line of lines) {
+    const header = /^\s*deletes\s*:\s*(.*)$/i.exec(line)
+    if (header) {
+      inList = true
+      for (const part of header[1].split(',')) add(part)
+      continue
+    }
+    if (!inList) continue
+    if (/^\s*$/.test(line) || /^\s*#/.test(line) || /^\s*[A-Za-z][\w /-]*:(\s|$)/.test(line)) {
+      inList = false
+      continue
+    }
+    add(line)
+  }
+  return declared
+}
+
 module.exports = async ({ context, github, core }) => {
   const { owner, repo } = context.repo
   // A dispatch carries the number as an input; a pull request or comment event carries it
@@ -115,22 +156,37 @@ module.exports = async ({ context, github, core }) => {
   const fails = []
   const notes = []
 
-  // 0a. A stale base is only dangerous when it silently reverts landed work (#2162).
+  // 0a. Two rules about files that go missing, both grown from a real near-miss.
   //
-  // Two conditions, and neither one alone: the merge base is behind the base branch's tip at this
-  // moment, AND the head's tree is missing a file the tip has. A branch cut a week ago that removes
-  // nothing new is ordinary staleness and goes Ready as it does today - forcing a rebase on every
-  // stale branch would cost every seat work and buy no safety. A branch cut from a merge point
-  // rather than from the base - #2159 was cut from `71301427` instead of `dev` `68ec88ad` - deletes
-  // whatever landed in between, and every check still passes because the tests for the deleted code
-  // are deleted with it. #2159's diff against `dev` removed the #1904 region guard
-  // (`tax.service.ts`, `TAX_REGION_NOT_USABLE`, its locales and its spec) and nothing in CI said a
-  // word; a reader tracing an unrelated caller found it.
+  // (1) The revert rule (#2162, cured by #2195). A stale base is only dangerous when it silently
+  // reverts landed work. Two conditions, and neither one alone: the merge base is behind the base
+  // branch's tip at this moment, AND the head's tree is missing a file that landed on the tip
+  // after that merge base. A branch cut a week ago that removes nothing new is ordinary staleness
+  // and goes Ready as it does today - forcing a rebase on every stale branch would cost every seat
+  // work and buy no safety. A branch cut from a merge point rather than from the base - #2159 was
+  // cut from `71301427` instead of `dev` `68ec88ad` - deletes whatever landed in between, and every
+  // check still passes because the tests for the deleted code are deleted with it. #2159's diff
+  // against `dev` removed the #1904 region guard (`tax.service.ts`, `TAX_REGION_NOT_USABLE`, its
+  // locales and its spec) and nothing in CI said a word.
+  //
+  // The set is `(tipPaths - mergeBasePaths) - headPaths`, not `tipPaths - headPaths` (#2195). The
+  // first pull request whose purpose was a deletion - #2193 removing two `permission-checker`
+  // files - was named a revert by the older arithmetic, because it could not tell a file the
+  // branch itself deleted from a file that landed after the branch was cut. Subtracting the merge
+  // base excludes exactly the paths the branch was entitled to delete, and leaves the silent
+  // revert shape intact: those files are absent from the merge base by definition.
   //
   // The file is named as a possible revert of landed work, never as a stale base: the second reads
   // as tidiness and the first reads as danger, and a seat reading the refusal needs the second. The
   // refusal also says that a record taken before the rebase is void, because the point of the rule
   // is to stop a record being taken on a head that reverts rather than to scold afterwards.
+  //
+  // (2) The declaration rule (#2195). (1) alone leaves a hole, and it is the more important half:
+  // after any rebase the merge base equals the tip, so (1)'s set is empty and the check skips
+  // entirely. The red then clears because the check stopped running, not because a revert was
+  // resolved. So a head that deletes a file which existed at its merge base has to say so: one path
+  // per line under a `Deletes:` line in the pull request body. A deliberate deletion declares
+  // itself and passes; a silent revert has nothing to declare and fails, rebased or not.
   if (pr.base && pr.base.ref) {
     try {
       const { data: baseRefData } = await github.rest.git.getRef({
@@ -141,28 +197,69 @@ module.exports = async ({ context, github, core }) => {
         owner, repo, base: baseTip, head,
       })
       const mergeBase = comparison.merge_base_commit?.sha
+      const [tipTree, headTree] = await Promise.all([
+        github.rest.git.getTree({ owner, repo, tree_sha: baseTip, recursive: '1' }),
+        github.rest.git.getTree({ owner, repo, tree_sha: head, recursive: '1' }),
+      ])
+      const pathsOf = (tree) =>
+        new Set((tree.data.tree || []).filter((e) => e.type === 'blob').map((e) => e.path))
+      const tipPaths = pathsOf(tipTree)
+      const headPaths = pathsOf(headTree)
+      // The merge base's own tree is read only when it differs from the tip: a head cut from the
+      // tip has the same file set, and reading it twice would be a wasted call on every pull
+      // request. When it is the tip, the two rules below collapse to the same comparison.
+      const mergeBasePaths =
+        mergeBase && mergeBase !== baseTip
+          ? pathsOf(
+              await github.rest.git.getTree({ owner, repo, tree_sha: mergeBase, recursive: '1' })
+            )
+          : tipPaths
+
+      // (1) Files that landed after this branch was cut and are missing from the head: a revert.
       if (mergeBase && mergeBase !== baseTip) {
-        const [tipTree, headTree] = await Promise.all([
-          github.rest.git.getTree({ owner, repo, tree_sha: baseTip, recursive: '1' }),
-          github.rest.git.getTree({ owner, repo, tree_sha: head, recursive: '1' }),
-        ])
-        const pathsOf = (tree) =>
-          new Set((tree.data.tree || []).filter((e) => e.type === 'blob').map((e) => e.path))
-        const tipPaths = pathsOf(tipTree)
-        const headPaths = pathsOf(headTree)
-        const removed = [...tipPaths].filter((path) => !headPaths.has(path)).sort()
+        const removed = [...tipPaths]
+          .filter((path) => !mergeBasePaths.has(path) && !headPaths.has(path))
+          .sort()
         if (removed.length > 0) {
           const shown = removed.slice(0, 10)
           fails.push(
-            `Possible revert of landed work: ${removed.length} file(s) that exist on ` +
-              `\`${pr.base.ref}\` are missing from this head.\n` +
+            `Possible revert of landed work: ${removed.length} file(s) that landed on ` +
+              `\`${pr.base.ref}\` after this branch was cut are missing from this head.\n` +
               `- merge base ${mergeBase.slice(0, 8)} is behind \`${pr.base.ref}\` ${baseTip.slice(0, 8)}\n` +
               `- missing: ${shown.map((path) => `\`${path}\``).join(', ')}` +
               (removed.length > shown.length ? ` and ${removed.length - shown.length} more` : '') +
-              `\n\nA head missing files the base has deletes work that already landed, and the ` +
-              `tests for the deleted code go with it, so every other check still passes. Rebase ` +
-              `onto \`${pr.base.ref}\` ${baseTip.slice(0, 8)} and push. Any record taken before ` +
-              `that rebase is void: a record names an exact head, and this head reverts.`
+              `\n\nA head missing files the base gained after the branch point deletes work that ` +
+              `already landed, and the tests for the deleted code go with it, so every other check ` +
+              `still passes. Rebase onto \`${pr.base.ref}\` ${baseTip.slice(0, 8)} and push. Any ` +
+              `record taken before that rebase is void: a record names an exact head, and this head ` +
+              `reverts.`
+          )
+        }
+      }
+
+      // (2) Files this head deletes that existed at its merge base have to be declared, or a rebased
+      // head can delete landed work in silence - the case (1) cannot see.
+      const deleted = [...mergeBasePaths].filter((path) => !headPaths.has(path)).sort()
+      if (deleted.length > 0) {
+        const declared = declaredDeletions(pr.body)
+        const undeclared = deleted.filter((path) => !declared.has(path))
+        if (undeclared.length > 0) {
+          const shown = undeclared.slice(0, 10)
+          fails.push(
+            `Undeclared deletion: ${undeclared.length} file(s) that exist at this head's merge ` +
+              `base are missing from it and are not declared in the pull request body.\n` +
+              `- missing: ${shown.map((path) => `\`${path}\``).join(', ')}` +
+              (undeclared.length > shown.length ? ` and ${undeclared.length - shown.length} more` : '') +
+              `\n\nA pull request may delete files, but it has to say so: one path per line under ` +
+              `a \`Deletes:\` line in the body, and nothing else on those lines.\n\n` +
+              '```\nDeletes:\n' +
+              `${shown[0]}\n` +
+              '```\n\n' +
+              `A deliberate deletion declares itself and passes. A silent revert has nothing to ` +
+              `declare, and this is the rule that catches one on a head that has already been ` +
+              `rebased, where the revert check above cannot see it. Declaring does not need a new ` +
+              `head - editing the body is enough - but the counted gate has to be dispatched again ` +
+              `afterwards, because the verdict names the body it read.`
           )
         }
       }
@@ -171,8 +268,9 @@ module.exports = async ({ context, github, core }) => {
       // API hiccup - and it does not pass silently, because a revert check that quietly stops
       // checking is the same shape as the failure it exists to catch.
       notes.push(
-        `the stale-base revert check could not run (${error.message}), so this head was not ` +
-          `checked for files that exist on \`${pr.base.ref}\` and are missing here`
+        `the stale-base revert and deletion-declaration checks could not run (${error.message}), so ` +
+          `this head was not checked for files that exist on \`${pr.base.ref}\` and are missing ` +
+          `here, or for deletions it has not declared`
       )
     }
   }
@@ -699,3 +797,5 @@ module.exports = async ({ context, github, core }) => {
   )
   core.info(`#${number} head ${short}: ${notes.join('; ')}`)
 }
+
+module.exports.declaredDeletions = declaredDeletions
