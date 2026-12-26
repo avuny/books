@@ -117,5 +117,10 @@
     "subtitle": "Accounting, inventory, sales and operations for your organization — sign in to continue, or create an account to get started.",
     "signIn": "Sign in",
     "signUp": "Create account"
+  },
+  "billing": {
+    "restricted": "Your subscription has ended",
+    "restrictedDescription": "You can still view and export your data. Renew to start creating and changing records again.",
+    "renew": "Renew"
   }
 }

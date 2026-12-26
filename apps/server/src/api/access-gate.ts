@@ -7,6 +7,7 @@ import type { MiddlewareHandler } from "hono"
 
 import { db } from "./db.js"
 import { entitlementRefusalMessage } from "./entitlement-refusal.js"
+import { hasVerifiableAccessToken } from "./module-gate.js"
 
 /**
  * Access-state gate (#1087, story #1094). When an organization's subscription has ended, its
@@ -25,9 +26,24 @@ import { entitlementRefusalMessage } from "./entitlement-refusal.js"
  * - Always open: `/billing/…` (checkout/resume is what restores access), auth/session routes
  *   (no organization id in the path, never matched), and the session `touch` bookkeeping.
  *
- * `full` and `grace` pass untouched. A failed snapshot read (for example an organization id
- * that does not exist) passes too, so the route's own authentication and organization checks
- * answer it — the same fail-open the module gate uses, for the same reason.
+ * `full` and `grace` pass untouched.
+ *
+ * Two states refuse, and they refuse differently because they are different products:
+ * - `restricted` is a money state. The refusal is **402** with a machine-readable `upgrade`
+ *   payload, because the customer can fix it themselves by paying (#2140 criterion 3).
+ * - `suspended` is an abuse action a platform admin took on the organization. The refusal is
+ *   **403** with its own code and its own words: the restricted message promises that renewing
+ *   restores access, which would be false here, and there is nothing for the tenant to buy.
+ *   Reads, export and `/billing/…` stay open for a suspended organization on purpose — locking a
+ *   tenant out of its own data turns a fraud response into a hostage situation, and if the abuse
+ *   is serious enough to justify that, it is serious enough to justify a human telling them.
+ *
+ * A failed snapshot read **fails closed for writes** (#2140 criterion 2): 503 with
+ * `ENTITLEMENT_UNAVAILABLE`, never the 402, because an error must never tell the customer to do
+ * something that will not help. The read is only attempted for a request carrying a verifiable
+ * access token, the same guard the module gate uses (#2004): a request that will fail its own
+ * authentication is left to answer 401, so this gate is not an unauthenticated way to drive
+ * entitlement reads — and, now that it fails closed, not a way to drive 503s either.
  */
 
 const ORG_PATH = /\/organizations\/([0-9a-f-]{36})(?:\/|$)/i
@@ -63,10 +79,15 @@ export function matchRestrictedWrite(
   return orgId
 }
 
-/** The one 403 body for a restricted write, so every refusal reads the same. */
-export function subscriptionAccessRestricted(c: {
-  json: (body: unknown, status: 403) => Response
-}): Response {
+/**
+ * The one 402 body for a restricted write, so every refusal reads the same. 402 rather than 403
+ * because this refusal has a fix the caller can buy, and `upgrade` is what lets a client offer it
+ * without hard-coding a route (#2140 criterion 3).
+ */
+export function subscriptionAccessRestricted(
+  c: { json: (body: unknown, status: 402) => Response },
+  orgId: string
+): Response {
   return c.json(
     {
       success: false as const,
@@ -78,24 +99,76 @@ export function subscriptionAccessRestricted(c: {
           "you can still view and export your data, but creating or changing " +
           "records is refused. Renewing the subscription restores full access."
       ),
+      upgrade: { path: "/billing", orgId },
+    },
+    402
+  )
+}
+
+/**
+ * The one 403 body for a suspended organization. Not 402 and not the restricted message: there is
+ * nothing to renew, and telling a suspended tenant to pay would be false.
+ */
+export function organizationAccessSuspended(c: {
+  json: (body: unknown, status: 403) => Response
+}): Response {
+  return c.json(
+    {
+      success: false as const,
+      type: "domain",
+      code: EntitlementErrorCode.ORGANIZATION_ACCESS_SUSPENDED,
+      message: entitlementRefusalMessage(
+        EntitlementErrorCode.ORGANIZATION_ACCESS_SUSPENDED,
+        "This organization is suspended, so creating or changing records is " +
+          "refused. You can still view and export your data. Contact support " +
+          "to resolve it."
+      ),
     },
     403
   )
 }
 
+/**
+ * The one 503 body for an access state the gate could not determine. Retry-shaped on purpose: a
+ * failed entitlement read is not a subscription problem, and a 402 here would send a paying
+ * customer to a checkout that cannot fix it (#2140 criterion 2).
+ */
+export function entitlementUnavailable(c: {
+  json: (body: unknown, status: 503) => Response
+}): Response {
+  return c.json(
+    {
+      success: false as const,
+      type: "domain",
+      code: EntitlementErrorCode.ENTITLEMENT_UNAVAILABLE,
+      message: entitlementRefusalMessage(
+        EntitlementErrorCode.ENTITLEMENT_UNAVAILABLE,
+        "This organization's access state could not be determined just now, " +
+          "so the change was not saved. Try again in a moment."
+      ),
+    },
+    503
+  )
+}
+
 export function createAccessGate(
-  port: EntitlementPort = createEntitlementPort(db)
+  port: EntitlementPort = createEntitlementPort(db),
+  isAuthenticated: (c: {
+    req: { header: (name: string) => string | undefined }
+  }) => boolean = hasVerifiableAccessToken
 ): MiddlewareHandler {
   return async (c, next) => {
     const orgId = matchRestrictedWrite(c.req.method, c.req.path)
     if (!orgId) return next()
+    if (!isAuthenticated(c)) return next()
     let accessState: string
     try {
       accessState = (await port.snapshot(orgId)).accessState
     } catch {
-      return next()
+      return entitlementUnavailable(c)
     }
-    if (accessState !== "restricted") return next()
-    return subscriptionAccessRestricted(c)
+    if (accessState === "restricted") return subscriptionAccessRestricted(c, orgId)
+    if (accessState === "suspended") return organizationAccessSuspended(c)
+    return next()
   }
 }

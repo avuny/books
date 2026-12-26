@@ -3,6 +3,8 @@
     "SUBSCRIPTION_ACCESS_RESTRICTED": "This organization's subscription has ended, so it is read-only: you can still view and export your data, but creating or changing records is refused. Renewing the subscription restores full access.",
     "MODULE_NOT_ENABLED": "This module is not enabled for this organization.",
     "FEATURE_OFF": "Multiple warehouses are switched off. Switch the feature on in Settings.",
-    "FEATURE_NOT_IN_PLAN": "Multiple warehouses are not part of your plan."
+    "FEATURE_NOT_IN_PLAN": "Multiple warehouses are not part of your plan.",
+    "ORGANIZATION_ACCESS_SUSPENDED": "This organization is suspended, so creating or changing records is refused. You can still view and export your data. Contact support to resolve it.",
+    "ENTITLEMENT_UNAVAILABLE": "This organization's access state could not be determined just now, so the change was not saved. Try again in a moment."
   }
 }
