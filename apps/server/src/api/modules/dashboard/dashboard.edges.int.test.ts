@@ -275,11 +275,13 @@ describe("dashboard data edges on real rows (integration)", { timeout: 180_000 }
       receipts_not_billed: 1,
     })
 
-    const bill = async (qty: string, netAmountMinor: string) =>
+    // Posting a bill needs the supplier's own invoice number, so each bill carries one.
+    const bill = async (qty: string, netAmountMinor: string, supplierInvoiceNumber: string) =>
       expectOk(
         await owner.api.post<{ id: string }>(`/vendorBill${base}/vendor-bills`, {
           json: {
             partyId: vendor.id,
+            supplierInvoiceNumber,
             invoiceDate: today,
             dueDate: today,
             lines: [{ purchaseReceiptLineId: receiptLineId, billedQty: qty, netAmountMinor }],
@@ -289,7 +291,7 @@ describe("dashboard data edges on real rows (integration)", { timeout: 180_000 }
       )
 
     // A DRAFT bill is not a bill yet: the unbilled row must not move on it.
-    const first = await bill("4", "16000")
+    const first = await bill("4", "16000", "SUP-0001")
     expect(await rows()).toMatchObject({
       purchase_orders_to_receive: 1,
       receipts_not_billed: 1,
@@ -303,7 +305,7 @@ describe("dashboard data edges on real rows (integration)", { timeout: 180_000 }
     })
 
     // Billing the rest clears the receipt row; the order is still four short.
-    const second = await bill("2", "8000")
+    const second = await bill("2", "8000", "SUP-0002")
     expectOk(await owner.api.post(`/vendorBill${base}/vendor-bills/${second.id}/post`, { json: {} }), 200)
     const afterBills = await rows()
     expect(afterBills).toMatchObject({ purchase_orders_to_receive: 1 })
