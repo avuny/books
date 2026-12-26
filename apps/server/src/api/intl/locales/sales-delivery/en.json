@@ -17,6 +17,7 @@
     "SALES_DELIVERY_INSUFFICIENT_STOCK": "Not enough stock to deliver this quantity",
     "SALES_DELIVERY_COST_UNAVAILABLE": "The cost of the delivered goods could not be worked out. Check that the item has stock cost layers",
     "SALES_DELIVERY_ALREADY_INVOICED": "The delivery is already on a posted invoice. Reverse the invoice first",
+    "SALES_DELIVERY_HAS_RETURNS": "A posted return gives goods back from this delivery. Reverse the return first",
     "SALES_DELIVERY_POSTING_FAILED": "Posting the delivery failed. Nothing was changed. Please try again",
     "SALES_DELIVERY_PROJECTION_CONFLICT": "Stock quantities changed while posting. Please try again",
     "SALES_DELIVERY_NUMBER_TAKEN": "Could not allocate a delivery number. Please try again"

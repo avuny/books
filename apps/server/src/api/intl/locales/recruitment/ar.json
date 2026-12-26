@@ -39,6 +39,8 @@
     "HR_OFFER_MODULE_DISABLED": "العروض معطَّلة لهذه المنظمة.",
     "HR_OFFER_NOT_FOUND": "العرض غير موجود.",
     "HR_OFFER_SELF_APPROVAL": "لا يمكنك اعتماد عرض أنشأته بنفسك.",
-    "HR_RECRUITMENT_MODULE_DISABLED": "التوظيف معطَّل لهذه المنظمة."
+    "HR_RECRUITMENT_MODULE_DISABLED": "التوظيف معطَّل لهذه المنظمة.",
+    "HR_RECRUITMENT_HAS_DRAFT_OPENINGS": "لا يمكن تعطيل التوظيف أثناء وجود شواغر وظيفية مسوَّدة.",
+    "HR_RECRUITMENT_HAS_PENDING_OFFERS": "لا يمكن تعطيل التوظيف أثناء وجود عروض معلَّقة."
   }
 }
