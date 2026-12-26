@@ -5043,13 +5043,33 @@ async function expectDialogContentFits(
     box.x + box.width,
     `${label}: dialog right edge inside the viewport`
   ).toBeLessThanOrEqual(vp.width + 0.5)
+  // The dialog itself, first: the body may not overflow its own box. This is the measurement that
+  // catches a content width that does not fit, and it is not fooled by a child that bleeds on
+  // purpose (below).
+  const dialogOverflow = await dialog.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }))
+  console.log(
+    `dialog box ${label}: scrollWidth ${dialogOverflow.scrollWidth} clientWidth ${dialogOverflow.clientWidth}`
+  )
+  expect(
+    dialogOverflow.scrollWidth,
+    `${label}: the dialog does not overflow its own box`
+  ).toBeLessThanOrEqual(dialogOverflow.clientWidth + 1)
   const offenders = await dialog.evaluate((el) =>
     Array.from(el.querySelectorAll<HTMLElement>("*"))
       .filter(
         (c) =>
           c.scrollWidth > c.clientWidth + 1 &&
           getComputedStyle(c).overflowX === "visible" &&
-          c.clientWidth > 0
+          c.clientWidth > 0 &&
+          // `DialogFooter` carries `-mx-4 -mb-4` so its bar bleeds to the dialog's edges: that is
+          // the design, and it makes its parent's scrollWidth 16px wider than its clientWidth by
+          // construction. The first run of this check failed on exactly that and nothing else, so
+          // a negative horizontal margin is excluded here rather than reported as a defect.
+          parseFloat(getComputedStyle(c).marginLeft) >= 0 &&
+          parseFloat(getComputedStyle(c).marginRight) >= 0
       )
       .slice(0, 5)
       .map((c) => ({
