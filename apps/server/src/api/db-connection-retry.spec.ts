@@ -85,11 +85,12 @@ describe("the bounded fetch", () => {
 
 describe("the timeout value", () => {
   it("defaults to a bound well above a slow but working query, and far below the wall limit", () => {
-    // #2220 lowered this from 10 s: a sign-in's six calls together run at p95 5 265 ms, so one call
-    // is under a second when healthy, and the production stalls that answered 500 were cut at
-    // 10 000 ms - the old ceiling and the platform's own limit were the same size, so the ceiling
-    // never produced a retry.
-    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(2_500)
+    // #2220 lowered this from 10 s: the production stalls that answered 500 were cut at 10 000 ms,
+    // so the old ceiling and the platform's own limit were the same size and the ceiling never
+    // produced a retry. It stops at 5 s rather than lower because the ceiling is global and the tail
+    // of real statement durations was not measured before it shipped - a cap under a legitimately
+    // slow report would be a 500 found by a customer. The request budget is the tighter bound.
+    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(5_000)
     expect(fetchTimeoutMs()).toBe(DB_FETCH_TIMEOUT_MS_DEFAULT)
   })
 })
@@ -212,6 +213,28 @@ describe("the connect-stage retry (#2220)", () => {
     expect(
       isConnectStallFailure(new Error("fetch failed", { cause: stalled() }))
     ).toBe(true)
+  })
+
+  it("pins the exact driver wording, so a driver upgrade that rewords it fails this build", () => {
+    // The detector matches Neon's message because the driver exposes no code for "could not get a
+    // connection". That makes the wording load-bearing: if a dependency upgrade changes it, the
+    // retry would silently stop firing and the 500s would come back with nothing red to show it.
+    // This test is the alarm. It asserts the literal text production carried, not the constant the
+    // implementation uses - moving the constant must not move this.
+    const productionMessage =
+      "Error connecting to database: The operation was aborted due to timeout"
+    expect(isConnectStallFailure(new Error(productionMessage))).toBe(true)
+
+    // The bare prefix, as the driver emits it when the connect fails without a timeout under it.
+    expect(
+      isConnectStallFailure(new Error("Error connecting to database"))
+    ).toBe(true)
+
+    // And the shape of a reworded message is not silently accepted: change the wording and this
+    // assertion is what has to change with it, deliberately.
+    expect(
+      isConnectStallFailure(new Error("Error connecting to the database"))
+    ).toBe(false)
   })
 
   it("does not mistake a timeout or a query error for a connect stall", () => {
