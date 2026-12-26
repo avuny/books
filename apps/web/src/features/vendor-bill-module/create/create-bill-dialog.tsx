@@ -118,7 +118,7 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-5xl">
+      <DialogContent className="sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{t("ui.create.title")}</DialogTitle>
           <DialogDescription>
