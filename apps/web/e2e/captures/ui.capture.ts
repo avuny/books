@@ -1312,10 +1312,18 @@ async function captureVendorBillCreateDialog(
           .click()
         const dialog = page.getByRole("dialog")
         await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
-        // Select by id, not by visible label: the three pickers cascade (order is disabled until a
-        // supplier is chosen, receipt until an order), so each option only appears once the one
-        // before it has settled. `selectOption` waits for the option itself.
-        await dialog.locator("#bill-supplier").selectOption(seed.partyId)
+        // The supplier is one combobox now (#2219): a search field and a select became a single
+        // widget, so it is driven the way a person drives it - click it, type the seeded
+        // supplier's name so the list narrows server-side, then pick the option by that name.
+        // The order and the receipt are still native selects and still cascade off this choice,
+        // which is why they keep `selectOption`: it waits for the option itself.
+        const supplierPicker = dialog.locator("#bill-supplier")
+        await supplierPicker.click()
+        await supplierPicker.fill(seed.partyName)
+        await page
+          .getByRole("option", { name: seed.partyName, exact: false })
+          .first()
+          .click()
         await dialog.locator("#bill-order").selectOption(seed.orderId)
         await dialog.locator("#bill-receipt").selectOption(seed.receiptId)
         // The receipt's own line: an empty table would otherwise be a picture of a form.

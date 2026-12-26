@@ -4,6 +4,15 @@ import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import {
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@workspace/ui/components/combobox"
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -134,36 +143,69 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
             >
               {t("ui.create.supplier")}
             </label>
-            <Input
-              id="bill-supplier-search"
-              value={supplierSearch}
-              onChange={(e) => setSupplierSearch(e.target.value)}
-              placeholder={t("ui.create.searchSupplier")}
-              aria-label={t("ui.create.searchSupplier")}
-            />
-            <select
-              id="bill-supplier"
-              className={select}
-              value={partyId}
-              onChange={(e) => {
-                setPartyId(e.target.value)
+            {/* One control for one choice (#2219). This used to be a search input sitting
+                on a supplier select: typing filtered the list server-side and then you chose
+                from the select, so the two steps of one decision read as a doubled field.
+                The house combobox does both in one widget - the same one the organization
+                switcher uses. */}
+            <Combobox
+              items={suppliers.map((s) => s.id)}
+              value={partyId || null}
+              onValueChange={(value) => {
+                if (!value) return
+                setPartyId(value)
                 setOrderId("")
                 setReceiptId("")
                 setRows({})
+                const picked = suppliers.find((s) => s.id === value)
+                if (picked) setSupplierSearch(picked.displayName)
               }}
-              aria-label={t("ui.create.supplier")}
+              inputValue={supplierSearch}
+              onInputValueChange={(value) => setSupplierSearch(value)}
+              itemToStringLabel={(id) =>
+                suppliers.find((s) => s.id === id)?.displayName ?? id
+              }
+              disabled={suppliersLoading}
             >
-              <option value="">
-                {suppliersLoading
-                  ? t("ui.create.loading")
-                  : t("ui.create.pickSupplier")}
-              </option>
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.displayName}
-                </option>
-              ))}
-            </select>
+              <ComboboxInput
+                id="bill-supplier"
+                placeholder={
+                  suppliersLoading
+                    ? t("ui.create.loading")
+                    : t("ui.create.searchSupplier")
+                }
+                showTrigger
+                triggerLabel={t("ui.create.supplier")}
+                className="w-full min-w-0"
+              />
+              <ComboboxContent
+                align="start"
+                className="w-(--anchor-width) max-w-(--available-width)"
+              >
+                <ComboboxEmpty>
+                  {t("ui.create.noSupplierMatch")}
+                </ComboboxEmpty>
+                <ComboboxList>
+                  <ComboboxCollection>
+                    {(id: string) => {
+                      const supplier = suppliers.find((s) => s.id === id)
+                      if (!supplier) return null
+                      return (
+                        <ComboboxItem
+                          key={supplier.id}
+                          value={supplier.id}
+                          className="py-2"
+                        >
+                          <span className="truncate">
+                            {supplier.displayName}
+                          </span>
+                        </ComboboxItem>
+                      )
+                    }}
+                  </ComboboxCollection>
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
           </div>
           <div className="flex flex-col gap-1">
             <label
