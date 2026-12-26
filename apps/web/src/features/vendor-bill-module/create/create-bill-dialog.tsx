@@ -3,15 +3,8 @@ import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
-import {
-  Combobox,
-  ComboboxCollection,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-} from "@workspace/ui/components/combobox"
+import { AsyncCombobox } from "@workspace/ui/blocks/form"
+import type { AsyncOptionsSource } from "@workspace/ui/blocks/form"
 import {
   Dialog,
   DialogContent,
@@ -30,6 +23,7 @@ import {
   useSupplierOrders,
   useVendorSuppliers,
 } from "../vendor-bill-api"
+import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
 import { buildCreateBill, type CreateBillLineInput } from "./build-create-bill"
 
 type Props = {
@@ -67,6 +61,26 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
     orgId,
     supplierSearch
   )
+  const comboboxCopy = useAsyncComboboxCopy()
+  // The supplier list is filtered by the server, not by the combobox: typing sets the search,
+  // the query refetches, and the options are whatever came back. Paging is not offered by this
+  // endpoint, so the source reports one page and the picker never asks for a second.
+  const supplierSource: AsyncOptionsSource = {
+    options: suppliers.map((supplier) => ({
+      id: supplier.id,
+      name: supplier.displayName,
+    })),
+    isLoading: suppliersLoading,
+    isSearching: false,
+    isError: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => {},
+    retry: () => {},
+    search: supplierSearch,
+    onSearchChange: setSupplierSearch,
+    onOpenChange: () => {},
+  }
   const { orders, isLoading: ordersLoading } = useSupplierOrders(
     orgId,
     partyId || null
@@ -146,66 +160,23 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
             {/* One control for one choice (#2219). This used to be a search input sitting
                 on a supplier select: typing filtered the list server-side and then you chose
                 from the select, so the two steps of one decision read as a doubled field.
-                The house combobox does both in one widget - the same one the organization
-                switcher uses. */}
-            <Combobox
-              items={suppliers.map((s) => s.id)}
+                `AsyncCombobox` is the house server-driven picker - the same component the
+                employee pickers use - so the search and the selection are one field, and its
+                open/search handling is the proven one rather than a hand-rolled copy. */}
+            <AsyncCombobox
+              id="bill-supplier"
               value={partyId || null}
               onValueChange={(value) => {
-                if (!value) return
-                setPartyId(value)
+                setPartyId(value ?? "")
                 setOrderId("")
                 setReceiptId("")
                 setRows({})
-                const picked = suppliers.find((s) => s.id === value)
-                if (picked) setSupplierSearch(picked.displayName)
               }}
-              inputValue={supplierSearch}
-              onInputValueChange={(value) => setSupplierSearch(value)}
-              itemToStringLabel={(id) =>
-                suppliers.find((s) => s.id === id)?.displayName ?? id
-              }
+              source={supplierSource}
+              copy={comboboxCopy}
+              placeholder={t("ui.create.searchSupplier")}
               disabled={suppliersLoading}
-            >
-              <ComboboxInput
-                id="bill-supplier"
-                placeholder={
-                  suppliersLoading
-                    ? t("ui.create.loading")
-                    : t("ui.create.searchSupplier")
-                }
-                showTrigger
-                triggerLabel={t("ui.create.supplier")}
-                className="w-full min-w-0"
-              />
-              <ComboboxContent
-                align="start"
-                className="w-(--anchor-width) max-w-(--available-width)"
-              >
-                <ComboboxEmpty>
-                  {t("ui.create.noSupplierMatch")}
-                </ComboboxEmpty>
-                <ComboboxList>
-                  <ComboboxCollection>
-                    {(id: string) => {
-                      const supplier = suppliers.find((s) => s.id === id)
-                      if (!supplier) return null
-                      return (
-                        <ComboboxItem
-                          key={supplier.id}
-                          value={supplier.id}
-                          className="py-2"
-                        >
-                          <span className="truncate">
-                            {supplier.displayName}
-                          </span>
-                        </ComboboxItem>
-                      )
-                    }}
-                  </ComboboxCollection>
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
+            />
           </div>
           <div className="flex flex-col gap-1">
             <label
