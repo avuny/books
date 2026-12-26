@@ -60,7 +60,11 @@ test.describe("data import failures (real browser, real API, real database)", ()
     ).toBeVisible()
   })
 
-  test("a rejected row is skipped and reported, and the valid row is still imported", async ({
+  // DIAGNOSTIC ONLY (#931): the rejected-row test is repeated so a rare first-attempt failure
+  // of its final GET /units lands in this run with the status and body attached. Never Ready,
+  // never merged: this branch is a capture, not a fix.
+  for (let run = 1; run <= 12; run++) {
+  test(`a rejected row is skipped and reported, and the valid row is still imported (run ${run})`, async ({
     signedInPage: page,
     account,
     request,
@@ -111,4 +115,5 @@ test.describe("data import failures (real browser, real API, real database)", ()
     expect(symbols).toContain(good.symbol)
     expect(symbols).not.toContain(bad.symbol)
   })
+  }
 })
