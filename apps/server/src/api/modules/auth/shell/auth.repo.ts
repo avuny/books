@@ -75,10 +75,15 @@ export async function createSession(
     // cannot choose one, but the reconciliation is the one place a key could ever hand back a row
     // that belongs to someone else, so it is also the one place the ownership check belongs: a key
     // that matches a different user's session reconciles to nothing and the insert's error stands.
-    if (
-      input.signInRequestId !== undefined &&
-      isUniqueViolation(error, "sessions_sign_in_request_id_uidx")
-    ) {
+    //
+    // The violating index is deliberately not the discriminator. A retried insert carries the same
+    // refresh-token hash as the first attempt, so Postgres may report
+    // `sessions_refresh_token_hash_uidx` instead of the key's index - which index it names depends
+    // on the order it checks them, not on which one the caller meant. So any unique violation on
+    // this insert is answered the same way: a row already exists for this key and this user (return
+    // it), or it does not (throw). That also keeps a genuine duplicate hash - one from a different
+    // sign-in, with a different key - failing.
+    if (input.signInRequestId !== undefined && isUniqueViolation(error)) {
       const existing = await findSessionBySignInRequestId(
         db,
         input.signInRequestId,

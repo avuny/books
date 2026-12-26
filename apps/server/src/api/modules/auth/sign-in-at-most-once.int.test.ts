@@ -13,7 +13,7 @@
  */
 import { describe, expect, it } from "vitest"
 import { randomUUID } from "node:crypto"
-import { and, eq, sql } from "@avuny/db"
+import { and, eq, inArray, sql } from "@avuny/db"
 import { retryOnceOnConnectionFailure, type Database } from "@avuny/db"
 import { auditEvents, sessions } from "@avuny/db"
 import { db } from "../../db.js"
@@ -185,11 +185,15 @@ describe(
       expect(rows).toHaveLength(1)
       expect(rows[0]?.id).toBe(ownersSession.id)
       expect(rows[0]?.userId).toBe(owner.id)
-      // ...and the second user got nothing: no session of their own under that key.
+      // ...and the second user got nothing under that key. The count is scoped to the key on
+      // purpose: signing up creates a session of its own, so an absolute count for the user would
+      // be asserting the sign-up flow rather than this one.
       const others = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(sessions)
-        .where(eq(sessions.userId, other.id))
+        .where(
+          and(eq(sessions.userId, other.id), eq(sessions.signInRequestId, key))
+        )
       expect(others[0]?.count).toBe(0)
     })
 
@@ -202,22 +206,26 @@ describe(
         expiresAt: new Date(Date.now() + 60_000),
       }
 
+      const firstKey = `req-${randomUUID()}`
+      const secondKey = `req-${randomUUID()}`
       const first = await createSession(db, {
         ...base,
         refreshTokenHash: hex(),
-        signInRequestId: `req-${randomUUID()}`,
+        signInRequestId: firstKey,
       })
       const second = await createSession(db, {
         ...base,
         refreshTokenHash: hex(),
-        signInRequestId: `req-${randomUUID()}`,
+        signInRequestId: secondKey,
       })
 
       expect(second.id).not.toBe(first.id)
+      // Scoped to the two keys: the user already has a session from signing up, which is the sign-up
+      // flow's business and not this guarantee's.
       const rows = await db
         .select({ count: sql<number>`count(*)::int` })
         .from(sessions)
-        .where(eq(sessions.userId, user.id))
+        .where(inArray(sessions.signInRequestId, [firstKey, secondKey]))
       expect(rows[0]?.count).toBe(2)
     })
   }

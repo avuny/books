@@ -53,10 +53,7 @@ export async function writeAuditEvent(
     // "The row is already there" is checked rather than assumed: the existing row has to be this
     // same event about this same subject. A key that lands on anything else is not this request's
     // own earlier attempt, so its violation stands and is thrown.
-    if (
-      input.signInRequestId !== undefined &&
-      isUniqueViolation(error, "audit_events_sign_in_request_id_uidx")
-    ) {
+    if (input.signInRequestId !== undefined && isUniqueViolation(error)) {
       const [existing] = await db
         .select({
           eventType: auditEvents.eventType,
