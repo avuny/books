@@ -101,7 +101,7 @@ describe("dashboard data edges on real rows (integration)", { timeout: 180_000 }
           costPrice: "40",
           sellingPrice: "100",
           reorderPoint: "0", // keeps items_below_reorder out of these assertions
-          openingStock: { lines: [{ locationId: location.id, quantity: "0", cost: "40" }] },
+          openingStock: { lines: [{ locationId: location.id, quantity: "1", cost: "40" }] },
         },
       }),
       201
@@ -204,7 +204,7 @@ describe("dashboard data edges on real rows (integration)", { timeout: 180_000 }
           costPrice: "40",
           sellingPrice: "100",
           reorderPoint: "0",
-          openingStock: { lines: [{ locationId: location.id, quantity: "0", cost: "40" }] },
+          openingStock: { lines: [{ locationId: location.id, quantity: "1", cost: "40" }] },
         },
       }),
       201
@@ -333,7 +333,7 @@ describe("dashboard data edges on real rows (integration)", { timeout: 180_000 }
       .insert(salesOrders)
       .values({
         orgId: org.id,
-        number: "SO-REV-1",
+        number: "SO-000001",
         partyId: customer.id,
         orderDate: "2020-01-01",
         currency: org.defaultCurrency,
@@ -341,7 +341,7 @@ describe("dashboard data edges on real rows (integration)", { timeout: 180_000 }
       .returning()
     await db.insert(salesInvoices).values({
       orgId: org.id,
-      number: "INV-REV-1",
+      number: "INV-000001",
       salesOrderId: order!.id,
       partyId: customer.id,
       invoiceDate: "2020-01-15",
