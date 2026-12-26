@@ -167,10 +167,17 @@ for (const v of variants) {
       await itemSearch.fill(catalog.itemName)
       // Exact: the search is a contains match, so "Widget <tag>" also returns
       // "Collected widget <tag>" — and it sorts first, which would pick the wrong item.
-      await page
-        .getByRole("option", { name: catalog.itemName, exact: true })
-        .first()
-        .click()
+      const pickedItem = page.getByRole("option", {
+        name: catalog.itemName,
+        exact: true,
+      })
+      await pickedItem.first().click()
+      // The picker must report closed before the unit select is clicked, for the same reason
+      // as the collection line below (#2182).
+      await expect(page.locator('[id="lines.0.itemId"]')).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      )
 
       // The location is not picked by hand: choosing the item defaults it to the seeded
       // warehouse's first stockable bin (and submit fills it if still blank). The location
@@ -182,14 +189,20 @@ for (const v of variants) {
       await expect(price).toHaveValue("100")
 
       await page.locator('[id="lines.0.unitId"]').click()
-      const options = page.getByRole("option")
+      // Scope to the unit popup that is open, and assert each unit by name so every read
+      // retries: the list arrives after the click, and a one-shot allTextContents() read
+      // caught it mid-render (#2182).
+      const options = page.locator(
+        '[data-slot="select-content"]:visible [data-slot="select-item"]'
+      )
       await expect(options).toHaveCount(2)
-      const labels = await options.allTextContents()
-      expect(labels[0]).toContain(`Piece ${tag}`)
-      expect(labels[0]).not.toContain(marker)
-      expect(labels[1]).toContain(dozenName)
-      expect(labels[1]).toContain(marker)
-      await options.nth(1).click()
+      const baseUnitOption = options.filter({ hasText: `Piece ${tag}` })
+      const dozenUnitOption = options.filter({ hasText: dozenName })
+      await expect(baseUnitOption).toHaveCount(1)
+      await expect(dozenUnitOption).toHaveCount(1)
+      await expect(baseUnitOption).not.toContainText(marker)
+      await expect(dozenUnitOption).toContainText(marker)
+      await dozenUnitOption.click()
 
       // Prefill is base price x factor, and the field stays editable.
       await expect(price).toHaveValue("1200")
@@ -200,22 +213,38 @@ for (const v of variants) {
       const collectionSearch = page.locator('[id="lines.1.itemId"]')
       await collectionSearch.click()
       await collectionSearch.fill(collectionItemName)
-      await page
-        .getByRole("option", { name: collectionItemName, exact: true })
-        .first()
-        .click()
+      const pickedCollectionItem = page.getByRole("option", {
+        name: collectionItemName,
+        exact: true,
+      })
+      await pickedCollectionItem.first().click()
+      // The item picker has to report closed before the unit select is clicked. With its
+      // popup still mounted the click only dismissed it, and the unscoped option read below
+      // then read the item's option instead of a unit (#2182).
+      await expect(page.locator('[id="lines.1.itemId"]')).toHaveAttribute(
+        "aria-expanded",
+        "false"
+      )
 
       await page.locator('[id="lines.1.unitId"]').click()
-      const collectionOptions = page.getByRole("option")
+      const collectionOptions = page.locator(
+        '[data-slot="select-content"]:visible [data-slot="select-item"]'
+      )
       await expect(collectionOptions).toHaveCount(2)
-      const collectionLabels = await collectionOptions.allTextContents()
-      expect(collectionLabels[0]).toContain(`Piece ${tag}`)
-      expect(collectionLabels[1]).toContain(packName)
-      for (const label of collectionLabels) {
-        expect(label).not.toContain(marker)
-        expect(label).not.toContain(dozenName)
+      const baseCollectionOption = collectionOptions.filter({
+        hasText: `Piece ${tag}`,
+      })
+      const packOption = collectionOptions.filter({ hasText: packName })
+      await expect(baseCollectionOption).toHaveCount(1)
+      await expect(packOption).toHaveCount(1)
+      // Per option, not on the pair: `not.toContainText` on a locator that resolves to two
+      // elements is a strict-mode violation, which is how the first version of this fix failed
+      // the tier at `6a5cf744`.
+      for (const option of [baseCollectionOption, packOption]) {
+        await expect(option).not.toContainText(marker)
+        await expect(option).not.toContainText(dozenName)
       }
-      await collectionOptions.nth(0).click()
+      await baseCollectionOption.click()
 
       await testInfo.attach(`sales-order-global-unit-${v.name}`, {
         body: await page.screenshot({ fullPage: true, animations: "disabled" }),
