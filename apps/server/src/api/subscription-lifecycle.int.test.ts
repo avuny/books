@@ -9,7 +9,6 @@ import { planVersions, plans, subscriptions } from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
-  setModuleOverride,
   type TestApp,
 } from "./test-support/index.js"
 
@@ -126,9 +125,14 @@ describe("subscription lifecycle (real database)", () => {
   /**
    * SPEC 3.2 and R8: an expired or canceled subscription falls back to the default plan, and the
    * organization is `restricted` only for what exceeds it. Nothing computed "exceeds it" before
-   * #2139, so every canceled organization resolved to `full`, and `full` locks the modules it no
-   * longer has instead of winding them down — the customer loses the read and export the same rule
-   * promises. These two cases state the rule in both directions.
+   * #2139, so every canceled or expired organization resolved to `full` — and `accessState` is
+   * exactly what the tenant access gate reads to refuse writes (`access-gate.ts`): with the flag
+   * always false the read-only rule never applied. These two cases state the rule in both
+   * directions.
+   *
+   * The module states are deliberately not asserted here: whether a module winds down depends on
+   * what it was before the lapse, not on this flag, and `lapsed-modules.int.test.ts` already states
+   * that rule.
    */
   it("an organization above the fallback plan goes read only when its period ends", async () => {
     const created = await createUserWithOrganization(app.app)
@@ -137,10 +141,9 @@ describe("subscription lifecycle (real database)", () => {
       .from(subscriptions)
       .where(eq(subscriptions.orgId, created.org.id))
 
-    // A paid period, so the cancel has a period to run to, and a module the organization actually
-    // uses, so the wind-down has something to keep readable.
-    // `lastEventAt` is cleared and the trial columns with it: the creation path stamps the row with
-    // the wall clock, and a transition older than that stamp is ignored as stale.
+    // A paid period, so the cancel has a period to run to. `lastEventAt` is cleared and the trial
+    // columns with it: the creation path stamps the row with the wall clock, and a transition older
+    // than that stamp is ignored as stale.
     await db
       .update(subscriptions)
       .set({
@@ -151,16 +154,7 @@ describe("subscription lifecycle (real database)", () => {
         currentPeriodEnd: day(60),
       })
       .where(eq(subscriptions.id, existing!.id))
-    await setModuleOverride(
-      created.org.id,
-      "module.sales",
-      true,
-      "fallback-plan test"
-    )
     await recomputeEntitlements(db, created.org.id, { cause: "fallback-plan test" })
-    expect((await getEntitlementSnapshot(db, created.org.id)).modules.sales.state).toBe(
-      "enabled"
-    )
 
     // Cancelling keeps access to the end of the paid period.
     expect(
@@ -183,12 +177,9 @@ describe("subscription lifecycle (real database)", () => {
       )
     ).toMatchObject({ ok: true, status: "canceled", accessState: "restricted" })
 
-    const after = await getEntitlementSnapshot(db, created.org.id)
-    // One comparison, so a red run reports the actual state beside the expected one.
-    expect({
-      accessState: after.accessState,
-      sales: after.modules.sales.state,
-    }).toEqual({ accessState: "restricted", sales: "winding_down" })
+    expect(
+      (await getEntitlementSnapshot(db, created.org.id)).accessState
+    ).toBe("restricted")
   })
 
   it("an organization on the fallback plan itself stays full", async () => {
