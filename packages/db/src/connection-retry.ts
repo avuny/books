@@ -35,15 +35,20 @@
  * signal is present would leave that round trip unbounded.
  */
 export const withBoundedFetch =
-  (timeoutMs: number, base: typeof fetch): typeof fetch =>
-  (input, init) =>
-    base(input, {
+  (timeoutMs: number | (() => number), base: typeof fetch): typeof fetch =>
+  (input, init) => {
+    // A function form lets the caller shorten the deadline per call - `client.ts` uses it to keep
+    // every call inside what is left of the request's budget (#2220). `AbortSignal.timeout` needs a
+    // non-negative integer, so a spent budget becomes the shortest possible deadline rather than 0.
+    const ms = typeof timeoutMs === "function" ? timeoutMs() : timeoutMs
+    const deadline = AbortSignal.timeout(Math.max(1, Math.round(ms)))
+    return base(input, {
       ...init,
       signal: init?.signal
-        ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
-        : AbortSignal.timeout(timeoutMs),
+        ? AbortSignal.any([init.signal, deadline])
+        : deadline,
     })
-
+  }
 
 /**
  * SQLSTATEs that name a connection-level failure rather than an answer from the server:
@@ -72,7 +77,8 @@ export const isConnectionLevelFailure = (error: unknown): boolean => {
   for (let depth = 0; depth < 5; depth += 1) {
     if (typeof current !== "object" || current === null) return false
     const { code, cause } = current as { code?: unknown; cause?: unknown }
-    if (typeof code === "string" && connectionLevelSqlstates.has(code)) return true
+    if (typeof code === "string" && connectionLevelSqlstates.has(code))
+      return true
     current = cause
   }
   return false
@@ -84,7 +90,8 @@ export const isConnectionLevelFailure = (error: unknown): boolean => {
  * deliberately no way to ask for a retry without one of these, because the wrapper cannot infer
  * either from an error code.
  */
-export type ConnectionRetryDeclaration = { readOnly: true } | { idempotent: true }
+export type ConnectionRetryDeclaration =
+  { readOnly: true } | { idempotent: true }
 
 /**
  * Run an operation, and on a connection-level failure run it exactly once more.
@@ -94,6 +101,60 @@ export type ConnectionRetryDeclaration = { readOnly: true } | { idempotent: true
  * sleep would only add its length to a request that has already waited. A second failure, and
  * any failure that is not connection-level, reaches the caller unchanged.
  */
+/**
+ * The message Neon's HTTP driver produces when it could not get a connection at all.
+ *
+ * This is the one failure that proves the statement never reached the server: the driver raises it
+ * from its connection-acquisition path, before the SQL is sent, which is why a request that stalls
+ * here leaves no row, no lock and no session behind. Production 2026-12-26 carried it with
+ * `sourceError.retryable: true` and a timeout abort underneath (#2220).
+ */
+export const CONNECT_STAGE_MESSAGE = "Error connecting to database"
+
+/**
+ * Whether a failure happened while getting a connection, rather than while running a statement.
+ *
+ * Walks the `cause` chain and Neon's `sourceError` so a wrapped driver error is still recognised.
+ * A timeout abort on its own is not enough: it says the wait was cut off, not where, and a cut-off
+ * mid-statement is exactly the case that must not be retried.
+ */
+export const isConnectStallFailure = (error: unknown): boolean => {
+  let current: unknown = error
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (typeof current !== "object" || current === null) return false
+    const { message, cause, sourceError } = current as {
+      message?: unknown
+      cause?: unknown
+      sourceError?: unknown
+    }
+    if (typeof message === "string" && message.includes(CONNECT_STAGE_MESSAGE))
+      return true
+    current = cause ?? sourceError
+  }
+  return false
+}
+
+/**
+ * Run an operation, and on a connect-stage stall run it exactly once more.
+ *
+ * This is safe for a write in a way a SQLSTATE never was: the failure says no connection was
+ * obtained, so the statement cannot have run, and repeating it cannot duplicate anything. It is
+ * still bounded to one extra attempt, still immediate (a sleep would only add to a request that has
+ * already waited), and any other failure - a query error, a constraint violation, an abort that did
+ * not come from the connect path - reaches the caller unchanged. Callers use this per statement, so
+ * a retry can never re-run a step that already succeeded.
+ */
+export const retryOnceOnConnectStall = async <T>(
+  operation: () => Promise<T>
+): Promise<T> => {
+  try {
+    return await operation()
+  } catch (error) {
+    if (!isConnectStallFailure(error)) throw error
+    return operation()
+  }
+}
+
 export const retryOnceOnConnectionFailure = async <T>(
   operation: () => Promise<T>,
   declaration: ConnectionRetryDeclaration

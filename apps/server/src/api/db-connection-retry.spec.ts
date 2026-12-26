@@ -3,8 +3,14 @@ import { describe, expect, it } from "vitest"
 import {
   createDbClient,
   DB_FETCH_TIMEOUT_MS_DEFAULT,
+  DB_REQUEST_DEADLINE_MS_DEFAULT,
+  dbRequestDeadlineMs,
   fetchTimeoutMs,
+  isConnectStallFailure,
   isConnectionLevelFailure,
+  remainingDbBudgetMs,
+  retryOnceOnConnectStall,
+  runWithDbRequestDeadline,
   LOCAL_NEON_PROXY_PORT_DEFAULT,
   localNeonProxyPort,
   retryOnceOnConnectionFailure,
@@ -25,7 +31,9 @@ describe("the bounded fetch", () => {
     // A base fetch that never answers on its own and only settles when the signal aborts.
     const hung: typeof fetch = (_input, init) =>
       new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason))
+        init?.signal?.addEventListener("abort", () =>
+          reject(init.signal?.reason)
+        )
       })
     const bounded = withBoundedFetch(20, hung)
 
@@ -42,7 +50,9 @@ describe("the bounded fetch", () => {
     }
     const controller = new AbortController()
 
-    await withBoundedFetch(10_000, base)("https://db.example/sql", { signal: controller.signal })
+    await withBoundedFetch(10_000, base)("https://db.example/sql", {
+      signal: controller.signal,
+    })
 
     // The signal handed to the transport must carry the caller's cancellation, not replace it.
     const signal = seen[0]
@@ -60,7 +70,9 @@ describe("the bounded fetch", () => {
     }
     const controller = new AbortController()
 
-    await withBoundedFetch(20, base)("https://db.example/sql", { signal: controller.signal })
+    await withBoundedFetch(20, base)("https://db.example/sql", {
+      signal: controller.signal,
+    })
 
     // Neither side aborted yet, and the composed signal must still time out on its own.
     const signal = seen[0]
@@ -72,8 +84,12 @@ describe("the bounded fetch", () => {
 })
 
 describe("the timeout value", () => {
-  it("defaults to a bound well above a slow but working query", () => {
-    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(10_000)
+  it("defaults to a bound well above a slow but working query, and far below the wall limit", () => {
+    // #2220 lowered this from 10 s: a sign-in's six calls together run at p95 5 265 ms, so one call
+    // is under a second when healthy, and the production stalls that answered 500 were cut at
+    // 10 000 ms - the old ceiling and the platform's own limit were the same size, so the ceiling
+    // never produced a retry.
+    expect(DB_FETCH_TIMEOUT_MS_DEFAULT).toBe(2_500)
     expect(fetchTimeoutMs()).toBe(DB_FETCH_TIMEOUT_MS_DEFAULT)
   })
 })
@@ -86,7 +102,6 @@ describe("the client that gets built", () => {
   })
 })
 
-
 describe("the one connection-level retry", () => {
   const dropped = () =>
     Object.assign(new Error("server shutting down"), { code: "08P01" })
@@ -95,12 +110,14 @@ describe("the one connection-level retry", () => {
     let calls = 0
     const read = () => {
       calls += 1
-      return calls === 1 ? Promise.reject(dropped()) : Promise.resolve("the user row")
+      return calls === 1
+        ? Promise.reject(dropped())
+        : Promise.resolve("the user row")
     }
 
-    await expect(retryOnceOnConnectionFailure(read, { readOnly: true })).resolves.toBe(
-      "the user row"
-    )
+    await expect(
+      retryOnceOnConnectionFailure(read, { readOnly: true })
+    ).resolves.toBe("the user row")
     expect(calls).toBe(2)
   })
 
@@ -113,9 +130,9 @@ describe("the one connection-level retry", () => {
         : Promise.resolve("landed")
     }
 
-    await expect(retryOnceOnConnectionFailure(write, { idempotent: true })).resolves.toBe(
-      "landed"
-    )
+    await expect(
+      retryOnceOnConnectionFailure(write, { idempotent: true })
+    ).resolves.toBe("landed")
     expect(calls).toBe(2)
   })
 
@@ -124,13 +141,15 @@ describe("the one connection-level retry", () => {
     const read = () => {
       calls += 1
       return Promise.reject(
-        Object.assign(new Error('relation "users" does not exist'), { code: "42P01" })
+        Object.assign(new Error('relation "users" does not exist'), {
+          code: "42P01",
+        })
       )
     }
 
-    await expect(retryOnceOnConnectionFailure(read, { readOnly: true })).rejects.toThrow(
-      'relation "users" does not exist'
-    )
+    await expect(
+      retryOnceOnConnectionFailure(read, { readOnly: true })
+    ).rejects.toThrow('relation "users" does not exist')
     expect(calls).toBe(1)
   })
 
@@ -141,16 +160,18 @@ describe("the one connection-level retry", () => {
       return Promise.reject(dropped())
     }
 
-    await expect(retryOnceOnConnectionFailure(read, { readOnly: true })).rejects.toThrow(
-      "server shutting down"
-    )
+    await expect(
+      retryOnceOnConnectionFailure(read, { readOnly: true })
+    ).rejects.toThrow("server shutting down")
     expect(calls).toBe(2)
   })
 
   it("names only connection-level failures as such", () => {
     expect(isConnectionLevelFailure(dropped())).toBe(true)
     expect(
-      isConnectionLevelFailure(Object.assign(new Error("dup"), { code: "23505" }))
+      isConnectionLevelFailure(
+        Object.assign(new Error("dup"), { code: "23505" })
+      )
     ).toBe(false)
     expect(isConnectionLevelFailure(new Error("plain"))).toBe(false)
     expect(isConnectionLevelFailure(undefined)).toBe(false)
@@ -174,5 +195,116 @@ describe("the local Neon proxy port (#1437)", () => {
     expect(localNeonProxyPort("70000")).toBe(4444)
     expect(localNeonProxyPort("0")).toBe(4444)
     expect(localNeonProxyPort("4445.5")).toBe(4444)
+  })
+})
+
+describe("the connect-stage retry (#2220)", () => {
+  const stalled = () =>
+    Object.assign(
+      new Error(
+        "Error connecting to database: The operation was aborted due to timeout"
+      ),
+      { sourceError: { retryable: true, name: "AbortError" } }
+    )
+
+  it("recognises the driver's connect-stage failure, including a wrapped one", () => {
+    expect(isConnectStallFailure(stalled())).toBe(true)
+    expect(
+      isConnectStallFailure(new Error("fetch failed", { cause: stalled() }))
+    ).toBe(true)
+  })
+
+  it("does not mistake a timeout or a query error for a connect stall", () => {
+    expect(
+      isConnectStallFailure(
+        new Error("The operation was aborted due to timeout")
+      )
+    ).toBe(false)
+    expect(
+      isConnectStallFailure(
+        Object.assign(new Error('relation "users" does not exist'), {
+          code: "42P01",
+        })
+      )
+    ).toBe(false)
+    expect(isConnectStallFailure(undefined)).toBe(false)
+  })
+
+  it("retries a write once on a connect stall, because the statement never ran", async () => {
+    let calls = 0
+    const write = () => {
+      calls += 1
+      return calls === 1
+        ? Promise.reject(stalled())
+        : Promise.resolve("row written")
+    }
+
+    await expect(retryOnceOnConnectStall(write)).resolves.toBe("row written")
+    expect(calls).toBe(2)
+  })
+
+  it("retries at most once, and never retries a query error", async () => {
+    let stalls = 0
+    await expect(
+      retryOnceOnConnectStall(() => {
+        stalls += 1
+        return Promise.reject(stalled())
+      })
+    ).rejects.toThrow("Error connecting to database")
+    expect(stalls).toBe(2)
+
+    let answers = 0
+    await expect(
+      retryOnceOnConnectStall(() => {
+        answers += 1
+        return Promise.reject(
+          Object.assign(new Error("dup"), { code: "23505" })
+        )
+      })
+    ).rejects.toThrow("dup")
+    expect(answers).toBe(1)
+  })
+})
+
+describe("the request budget (#2220)", () => {
+  it("bounds the whole request, not just one call", async () => {
+    const hung: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(init.signal?.reason)
+        )
+      })
+    // A per-call ceiling far above the budget: the budget is what must cut this off.
+    const bounded = withBoundedFetch(
+      () => Math.min(10_000, remainingDbBudgetMs() ?? 10_000),
+      hung
+    )
+
+    const started = Date.now()
+    await expect(
+      runWithDbRequestDeadline(
+        async () => bounded("https://db.example/sql"),
+        40
+      )
+    ).rejects.toThrow()
+    expect(Date.now() - started).toBeLessThan(2_000)
+  })
+
+  it("reports what is left inside a request and nothing outside one", async () => {
+    expect(remainingDbBudgetMs()).toBeUndefined()
+    await runWithDbRequestDeadline(async () => {
+      expect(remainingDbBudgetMs()).toBeGreaterThan(0)
+    }, 5_000)
+    expect(remainingDbBudgetMs()).toBeUndefined()
+  })
+
+  it("defaults to a whole-request bound, and clamps what it is given", () => {
+    expect(DB_REQUEST_DEADLINE_MS_DEFAULT).toBe(8_000)
+    expect(dbRequestDeadlineMs()).toBe(DB_REQUEST_DEADLINE_MS_DEFAULT)
+    expect(dbRequestDeadlineMs("not-a-number")).toBe(
+      DB_REQUEST_DEADLINE_MS_DEFAULT
+    )
+    expect(dbRequestDeadlineMs("10")).toBe(1_000)
+    expect(dbRequestDeadlineMs("600000")).toBe(20_000)
   })
 })

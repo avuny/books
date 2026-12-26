@@ -5,6 +5,7 @@ import type { PgDatabase, PgTransaction } from "drizzle-orm/pg-core"
 import * as schema from "./schema/index.js"
 import { dbTimingEnabled, timed } from "./timing.js"
 import { withBoundedFetch } from "./connection-retry.js"
+import { remainingDbBudgetMs } from "./deadline.js"
 
 /**
  * Database type backed by Neon's HTTP driver.
@@ -54,26 +55,38 @@ export const localNeonProxyPort = (raw?: string): number => {
  * pass-through behaviour.
  */
 const localWsPort = (): number | undefined => {
-  const raw = typeof process !== "undefined" ? process.env?.LOCAL_NEON_WS_PORT : undefined
+  const raw =
+    typeof process !== "undefined" ? process.env?.LOCAL_NEON_WS_PORT : undefined
   const port = raw ? Number(raw) : NaN
   return Number.isInteger(port) && port > 0 ? port : undefined
 }
 
 /**
- * Ceiling on one database round trip, in milliseconds. The production sign-in that motivated #1734
- * spent about 2.9 s waiting and still answered 200, so the default sits well above a slow but working
- * query; `DB_FETCH_TIMEOUT_MS` raises or lowers it per environment and is clamped to a range where it
- * cannot be set to something useless.
+ * Ceiling on one database round trip, in milliseconds.
+ *
+ * #1734 introduced this bound at 10 s, which was the wrong size for the request that needed it: a
+ * production sign-in spent 10 000 ms and 13 011 ms wall before answering 500, so the ceiling and the
+ * platform's own cut-off were the same order of magnitude and the ceiling never produced a retry
+ * (#2220). A healthy sign-in's six round trips together run at p95 5 265 ms, so a single call is
+ * comfortably under a second; 2 500 ms leaves room for a slow but working query while staying far
+ * below the wall limit. `DB_FETCH_TIMEOUT_MS` raises or lowers it per environment and is clamped to
+ * a range where it cannot be set to something useless.
  */
-export const DB_FETCH_TIMEOUT_MS_DEFAULT = 10_000
-const DB_FETCH_TIMEOUT_MS_MIN = 1_000
+export const DB_FETCH_TIMEOUT_MS_DEFAULT = 2_500
+const DB_FETCH_TIMEOUT_MS_MIN = 500
 const DB_FETCH_TIMEOUT_MS_MAX = 60_000
 
 export const fetchTimeoutMs = (): number => {
-  const raw = typeof process !== "undefined" ? process.env?.DB_FETCH_TIMEOUT_MS : undefined
+  const raw =
+    typeof process !== "undefined"
+      ? process.env?.DB_FETCH_TIMEOUT_MS
+      : undefined
   const parsed = raw === undefined ? NaN : Number(raw)
   if (!Number.isFinite(parsed)) return DB_FETCH_TIMEOUT_MS_DEFAULT
-  return Math.min(Math.max(Math.round(parsed), DB_FETCH_TIMEOUT_MS_MIN), DB_FETCH_TIMEOUT_MS_MAX)
+  return Math.min(
+    Math.max(Math.round(parsed), DB_FETCH_TIMEOUT_MS_MIN),
+    DB_FETCH_TIMEOUT_MS_MAX
+  )
 }
 
 const isLocalNeonProxy = (connectionString: string): boolean => {
@@ -86,10 +99,14 @@ const isLocalNeonProxy = (connectionString: string): boolean => {
 
 const configureLocalNeonProxy = () => {
   const port = localNeonProxyPort(
-    typeof process !== "undefined" ? process.env?.LOCAL_NEON_PROXY_PORT : undefined
+    typeof process !== "undefined"
+      ? process.env?.LOCAL_NEON_PROXY_PORT
+      : undefined
   )
   neonConfig.fetchEndpoint = (host) =>
-    host === LOCAL_NEON_PROXY_HOST ? `http://${host}:${port}/sql` : `https://${host}/sql`
+    host === LOCAL_NEON_PROXY_HOST
+      ? `http://${host}:${port}/sql`
+      : `https://${host}/sql`
   neonConfig.useSecureWebSocket = false
   neonConfig.pipelineTLS = false
   neonConfig.pipelineConnect = false
@@ -123,12 +140,16 @@ export const createPoolTransactionRunner =
       const pool = makePool()
       try {
         const pooled = wrap(pool)
-        return await (
+        return (await (
           pooled.transaction as unknown as (
             cb: (tx: Database) => Promise<unknown>,
             c?: unknown
           ) => Promise<unknown>
-        ).call(pooled, run as (tx: Database) => Promise<unknown>, config) as never
+        ).call(
+          pooled,
+          run as (tx: Database) => Promise<unknown>,
+          config
+        )) as never
       } finally {
         await pool.end().catch(() => undefined)
       }
@@ -139,10 +160,18 @@ export const createDbClient = (connectionString: string): Database => {
   const local = isLocalNeonProxy(connectionString)
   if (local) configureLocalNeonProxy()
   // Every Neon HTTP round trip is bounded (#1734): without a signal a hung connect has no ceiling and
-  // consumes the whole request. Composed with the opt-in timing wrapper rather than replacing it.
-  const boundedFetch = withBoundedFetch(fetchTimeoutMs(), fetch)
+  // consumes the whole request. The bound is now the smaller of the per-call ceiling and what is left
+  // of the request's budget (#2220), so six sequential calls cannot add up to a request that outlives
+  // the wall limit. Composed with the opt-in timing wrapper rather than replacing it.
+  const callCeiling = (): number => {
+    const remaining = remainingDbBudgetMs()
+    const perCall = fetchTimeoutMs()
+    return remaining === undefined ? perCall : Math.min(perCall, remaining)
+  }
+  const boundedFetch = withBoundedFetch(callCeiling, fetch)
   neonConfig.fetchFunction = dbTimingEnabled()
-    ? (...args: Parameters<typeof fetch>) => timed("http", () => boundedFetch(...args))
+    ? (...args: Parameters<typeof fetch>) =>
+        timed("http", () => boundedFetch(...args))
     : boundedFetch
 
   const sql = neon(connectionString)
