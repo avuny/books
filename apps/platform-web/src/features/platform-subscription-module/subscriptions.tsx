@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
-import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import {
@@ -23,6 +22,7 @@ import {
   usePlatformResumeSubscription,
 } from "@/api"
 import { useCurrentAdmin } from "@/features/platform-auth-module"
+import { SubscriptionRowHeader, rowControls } from "./subscriptions-row"
 
 const STATUSES = [
   "created",
@@ -33,20 +33,22 @@ const STATUSES = [
   "canceled",
   "expired",
 ] as const
-const LIVE = ["created", "trialing", "active", "past_due", "canceling"]
 
+/** A row on the screen. `source` says whether it is a subscription or the third state (#1446): an
+ * organization with entitlements and no subscription, whose plan, status and id are then absent. */
 interface Sub {
   id: string
   orgName: string
   orgCode: string
-  planName: string
-  planCode: string
-  status: (typeof STATUSES)[number]
+  planName: string | null
+  planCode: string | null
+  status: (typeof STATUSES)[number] | null
   provider: string | null
   trialEndsAt: string | null
   currentPeriodEnd: string | null
   cancelAtPeriodEnd: boolean
   pastDueSince: string | null
+  source: "subscription" | "entitlement"
 }
 
 const day = (v: string | null) => (v ? new Date(v).toLocaleDateString() : "-")
@@ -70,11 +72,11 @@ function SubRow({
   const [reason, setReason] = useState("")
   const [planId, setPlanId] = useState("")
 
-  const live = LIVE.includes(s.status)
-  const canCancel = live && hasPermission("cancel:platform-subscription")
-  const canResume =
-    s.status === "canceling" && hasPermission("resume:platform-subscription")
-  const canChange = live && hasPermission("change:platform-subscription")
+  const { entitlementOnly, canCancel, canResume, canChange } = rowControls(s, {
+    cancel: hasPermission("cancel:platform-subscription"),
+    resume: hasPermission("resume:platform-subscription"),
+    change: hasPermission("change:platform-subscription"),
+  })
   const busy = cancel.isPending || resume.isPending || change.isPending
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
@@ -90,24 +92,21 @@ function SubRow({
 
   return (
     <div className="space-y-2 rounded-md border p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{s.orgName}</span>
-        <span className="font-mono text-xs text-muted-foreground">
-          {s.orgCode}
-        </span>
-        <Badge variant="outline">{s.planName}</Badge>
-        <Badge variant={s.status === "past_due" ? "destructive" : "secondary"}>
-          {t(`subscriptions.status.${s.status}`)}
-        </Badge>
-        {s.provider && <Badge variant="outline">{s.provider}</Badge>}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t("subscriptions.trialEnds")}: {day(s.trialEndsAt)} |{" "}
-        {t("subscriptions.periodEnd")}: {day(s.currentPeriodEnd)}
-        {s.pastDueSince
-          ? ` | ${t("subscriptions.pastDueSince")}: ${day(s.pastDueSince)}`
-          : ""}
-      </p>
+      <SubscriptionRowHeader
+        row={s}
+        statusLabel={s.status ? t(`subscriptions.status.${s.status}`) : ""}
+        entitlementMarker={t("subscriptions.entitlementOnly")}
+      />
+      {/* An entitlement-only row has no trial and no period, so the line would be two dashes. */}
+      {!entitlementOnly && (
+        <p className="text-xs text-muted-foreground">
+          {t("subscriptions.trialEnds")}: {day(s.trialEndsAt)} |{" "}
+          {t("subscriptions.periodEnd")}: {day(s.currentPeriodEnd)}
+          {s.pastDueSince
+            ? ` | ${t("subscriptions.pastDueSince")}: ${day(s.pastDueSince)}`
+            : ""}
+        </p>
+      )}
       {(canCancel || canResume || canChange) && (
         <>
           <Button size="sm" variant="ghost" onClick={() => setOpen((v) => !v)}>

@@ -729,6 +729,7 @@
     "search": "Search organization name or code",
     "allStatuses": "All statuses",
     "none": "No subscriptions found.",
+    "entitlementOnly": "entitlement only, no subscription record",
     "trialEnds": "Trial ends",
     "periodEnd": "Period ends",
     "pastDueSince": "Past due since",
