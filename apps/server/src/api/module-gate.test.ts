@@ -97,6 +97,9 @@ describe("module gate", () => {
       "organizationModule",
       // The workspace routes mount here too; there is no /workspace prefix.
       "organizations",
+      // Branches are a `core` resource (OD-7 on #658): every organization has them, there is no
+      // module to gate them on, and a one-branch organization never turns anything on.
+      "operationalBranch",
       "otp",
       "roles",
       // HR self-service self-gates in its service (dashboard-pattern

@@ -38,6 +38,7 @@ import {
 } from "./organization.repository.js"
 import { toOrganizationDto } from "./organization.mapper.js"
 import { seedInventoryDefaults } from "../warehouse/warehouse.defaults.js"
+import { seedOperationalBranchDefaults } from "../operational-branch/operational-branch.defaults.js"
 import { seedUnitConversionDefaults } from "../unit-conversion/unit-conversion.seed.js"
 import { accountingService } from "../accounting/deps.js"
 import type { OrganizationServiceDeps } from "./organization.types.js"
@@ -277,6 +278,8 @@ export class OrganizationInitializationError extends Error {
 
 const seedOrganizationDefaults = async (tx: Tx, orgId: string) => {
   await seedInventoryDefaults(tx, orgId)
+  // #658 B1: every organization starts with its MAIN branch, in the same transaction.
+  await seedOperationalBranchDefaults(tx, orgId)
   await seedUnitConversionDefaults(tx, orgId)
   const chart = await accountingService.initializeChartOfAccounts(orgId, tx)
   if (!chart.success) {
