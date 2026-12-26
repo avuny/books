@@ -111,6 +111,8 @@
     "src/api/modules/leave/leave.routes.int.test.ts": 82.6,
     "src/api/modules/navigation/navigation.routes.int.test.ts": 28.4,
     "src/api/modules/onboarding/onboarding.int.test.ts": 0.6,
+    "src/api/modules/operational-branch/operational-branch.routes.int.test.ts": 10.2,
+    "src/api/modules/operational-branch/operational-branch.seed.int.test.ts": 10.2,
     "src/api/modules/opportunity/opportunity.routes.int.test.ts": 118.8,
     "src/api/modules/org-structure/org-structure.routes.int.test.ts": 87.5,
     "src/api/modules/organization-feature/organization-feature.routes.int.test.ts": 0.9,
