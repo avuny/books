@@ -263,12 +263,28 @@ export function SalesReturnList({ orgId }: Props) {
               </Badge>
             }
             fields={[
-              { label: t("ui.date"), value: row.original.returnDate, wrap: true },
+              // Identifier-shaped values, kept on one line (#2181). `wrap` renders `break-words`,
+              // and CSS allows a line break after a hyphen, so the date came out as "2026-12-" /
+              // "25" and the delivery number as "DN-" / "000002" at 390px. A document number read
+              // as two lines is a different number. `wrap` stays on so neither value is ever
+              // clipped; both shapes fit the two-column grid at this width.
+              {
+                label: t("ui.date"),
+                value: (
+                  <span className="whitespace-nowrap">
+                    {row.original.returnDate}
+                  </span>
+                ),
+                wrap: true,
+              },
               {
                 label: t("ui.delivery"),
-                value:
-                  row.original.salesDeliveryNumber ??
-                  row.original.salesDeliveryId,
+                value: (
+                  <span className="whitespace-nowrap">
+                    {row.original.salesDeliveryNumber ??
+                      row.original.salesDeliveryId}
+                  </span>
+                ),
                 wrap: true,
               },
               { label: t("ui.lines"), value: row.original.lines.length },
