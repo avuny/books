@@ -37,13 +37,22 @@ const declaredDeletions = (body) => {
       .trim()
     if (!cleaned) return
     const first = cleaned.split(/\s+/)[0].replace(/[,;:]$/, '')
-    // Path-shaped is the test, not "contains a separator" (#2198): `Makefile`, `Dockerfile`,
-    // `LICENSE`, `Procfile` and `CODEOWNERS` are root-level files with no dot and no slash, and a
-    // declaration of one was silently ignored, so the gate refused a pull request for a deletion
-    // it had declared. Over-accepting a prose word is harmless in the direction that matters: the
-    // declared set is only ever compared against paths this head actually deletes, so a stray word
-    // can never declare a deletion nobody wrote.
-    if (/^[\w.@+/-]+$/.test(first)) declared.add(first)
+    // Two ways to be a declaration, as a union and not a replacement (#2198, cured after both
+    // reviewers caught the first attempt as a regression):
+    //
+    // 1. Contains a separator. This is the original test, and it has to stay: Next.js route groups
+    //    and dynamic segments carry brackets and parentheses - `apps/landing/src/app/(frontend)/
+    //    [locale]/[...slug]/page.tsx` - so a predicate written over path *characters* rejects real
+    //    paths that exist on `dev` today. Replacing this test would have reintroduced the very
+    //    failure #2198 exists to cure, on paths that exist rather than on a class nothing triggers.
+    // 2. A bare path-shaped word. `Makefile`, `Dockerfile`, `LICENSE`, `Procfile` and `CODEOWNERS`
+    //    are root-level files with no dot and no slash, and a declaration of one was silently
+    //    ignored before this change.
+    //
+    // Over-accepting a prose word stays harmless in the direction that matters: the declared set is
+    // only ever compared against paths this head actually deletes, so a stray word can never
+    // declare a deletion nobody wrote.
+    if (/[/.]/.test(first) || /^[\w@+-]+$/.test(first)) declared.add(first)
   }
   const lines = String(body ?? '').split(/\r?\n/)
   let inList = false

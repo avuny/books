@@ -1570,3 +1570,20 @@ test("the parser accepts root-level extensionless paths and keeps the rest of it
   // the path the tree carries.
   assert.deepEqual([...declaredDeletions("Deletes:\n./Makefile")], ["./Makefile"])
 })
+
+test("a declared bracketed route path is accepted, as it was before #2198 (#2200 review)", async () => {
+  // Both reviewers caught the first version of this predicate as a regression: a Next.js route
+  // group carries parentheses and brackets, so a predicate written over path characters rejected
+  // paths that exist on `dev` today and the old separator test accepted. Acceptance is a union.
+  const ROUTE = "apps/landing/src/app/(frontend)/[locale]/[...slug]/page.tsx"
+  const out = await run(pull({ body: `Refs #2198\n\nDeletes:\n${ROUTE}` }), {
+    comments: [record()],
+    tipFiles: [ROUTE, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+
+  const { declaredDeletions } = requireFromHere("./merge-gate.cjs")
+  assert.deepEqual([...declaredDeletions(`Deletes:\n${ROUTE}`)], [ROUTE])
+})
