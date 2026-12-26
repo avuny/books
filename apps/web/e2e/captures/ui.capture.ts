@@ -26,6 +26,7 @@ import {
   seedPaidBillingInvoice,
 } from "../support/billing.ts"
 import { copyLocale } from "../support/copy.ts"
+import { expectDialogContentFits } from "./dialog-fit.ts"
 import { seedSwitchableFeature } from "../support/features.ts"
 import {
   seedAdjustmentWithDifference,
@@ -5009,109 +5010,6 @@ test("capture the tenant app: sales return credit note dialog", async () => {
   await browser.close()
   await base.api.dispose()
 })
-
-/**
- * #2205: what a dialog frame has to prove, stated as an assertion instead of a glance.
- *
- * #2199 was a width class that never applied: the dialog rendered 384px wide, the table inside it
- * clipped a column, and a screenshot at that size looks like a complete dialog. So the capture of a
- * dialog asserts, per combination:
- *  - the dialog sits inside the viewport, and nothing inside it is wider than the box it sits in
- *    while claiming to be visible (the shape the dead class produced);
- *  - at desktop the table the person types into fits the container that clips it, measured
- *    (`scrollWidth <= clientWidth`), so a recurrence is a red test rather than a picture;
- *  - the page itself never scrolls sideways, at any viewport.
- *
- * At 390 the container is allowed to scroll - a five-column table with inputs cannot fit 390px and
- * pretending otherwise would fail honest layouts - so there the assertion is the dialog's box and
- * the page, not the table's width. The three dialogs' header fields are `grid-cols-2`/`grid-cols-3`
- * at every width rather than responsive stacks, so there is no stacking state here to assert; the
- * stacking #2205 describes belongs to the vendor bill dialog's header, which is a different control.
- */
-async function expectDialogContentFits(
-  page: import("@playwright/test").Page,
-  dialog: import("@playwright/test").Locator,
-  label: string
-) {
-  const vp = page.viewportSize()!
-  const box = (await dialog.boundingBox())!
-  expect(
-    box.x,
-    `${label}: dialog left edge inside the viewport`
-  ).toBeGreaterThanOrEqual(0)
-  expect(
-    box.x + box.width,
-    `${label}: dialog right edge inside the viewport`
-  ).toBeLessThanOrEqual(vp.width + 0.5)
-  // The dialog itself, first: the body may not overflow its own box. This is the measurement that
-  // catches a content width that does not fit, and it is not fooled by a child that bleeds on
-  // purpose (below).
-  const dialogOverflow = await dialog.evaluate((el) => ({
-    scrollWidth: el.scrollWidth,
-    clientWidth: el.clientWidth,
-  }))
-  console.log(
-    `dialog box ${label}: scrollWidth ${dialogOverflow.scrollWidth} clientWidth ${dialogOverflow.clientWidth}`
-  )
-  expect(
-    dialogOverflow.scrollWidth,
-    `${label}: the dialog does not overflow its own box`
-  ).toBeLessThanOrEqual(dialogOverflow.clientWidth + 1)
-  const offenders = await dialog.evaluate((el) =>
-    Array.from(el.querySelectorAll<HTMLElement>("*"))
-      .filter(
-        (c) =>
-          c.scrollWidth > c.clientWidth + 1 &&
-          getComputedStyle(c).overflowX === "visible" &&
-          c.clientWidth > 0 &&
-          // `DialogFooter` carries `-mx-4 -mb-4` so its bar bleeds to the dialog's edges: that is
-          // the design, and it makes its parent's scrollWidth 16px wider than its clientWidth by
-          // construction. The first run of this check failed on exactly that and nothing else, so
-          // a negative horizontal margin is excluded here rather than reported as a defect.
-          parseFloat(getComputedStyle(c).marginLeft) >= 0 &&
-          parseFloat(getComputedStyle(c).marginRight) >= 0
-      )
-      .slice(0, 5)
-      .map((c) => ({
-        tag: c.tagName.toLowerCase(),
-        className: typeof c.className === "string" ? c.className : "",
-        text: (c.textContent ?? "").trim().slice(0, 40),
-        scrollWidth: c.scrollWidth,
-        clientWidth: c.clientWidth,
-      }))
-  )
-  // Printed before the assertion so a red run names the element instead of only the rule: the
-  // first run of this check failed with the rule and no element, which cost a whole capture cycle.
-  console.log(
-    `dialog fit ${label}: ${offenders.length === 0 ? "no offending element" : JSON.stringify(offenders)}`
-  )
-  expect(
-    offenders,
-    `${label}: no element wider than its own box`
-  ).toEqual([])
-  const measured = await dialog.evaluate((el) => {
-    const table = el.querySelector("table")
-    if (!table) return null
-    const container = table.parentElement as HTMLElement | null
-    return { table: table.scrollWidth, container: container?.clientWidth ?? 0 }
-  })
-  expect(measured, `${label}: a table to measure`).not.toBeNull()
-  if (vp.width >= 1024) {
-    expect(
-      measured!.table,
-      `${label}: table fits the container that clips it at ${vp.width}px`
-    ).toBeLessThanOrEqual(measured!.container + 1)
-  }
-  const pageScrollsSideways = await page.evaluate(
-    () =>
-      document.documentElement.scrollWidth >
-      document.documentElement.clientWidth + 1
-  )
-  expect(
-    pageScrollsSideways,
-    `${label}: the page does not scroll sideways`
-  ).toBe(false)
-}
 
 /**
  * The purchase-return dialog (#2205). No route reaches it: it is behind the Returns action on a

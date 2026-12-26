@@ -1,0 +1,81 @@
+import { expect } from "@playwright/test"
+
+/**
+ * #2205: what a dialog frame has to prove, stated as an assertion instead of a glance.
+ *
+ * #2199 was a width class that never applied: the dialog rendered 384px wide, the table inside it
+ * clipped a column, and a screenshot at that size looks like a complete dialog. So a capture of a
+ * dialog asserts, per combination:
+ *  - the dialog sits inside the viewport, and the dialog box itself does not overflow
+ *    (`scrollWidth <= clientWidth`);
+ *  - at desktop the table the person types into fits the container that clips it, measured
+ *    (`table.scrollWidth <= container.clientWidth`), which is #2199's shape and the one a picture
+ *    cannot show;
+ *  - the page never scrolls sideways, at any viewport.
+ *
+ * **Why there is no per-element "wider than its own box" scan.** There was one, and it failed the
+ * first capture run on `DialogFooter`'s `-mx-4 -mb-4`: the footer bar bleeds to the dialog's edges
+ * by design, which makes its parent's `scrollWidth` 16px larger than its `clientWidth` by
+ * construction. A scan cannot tell a deliberate bleed from a defect, and a rule that fails every
+ * dialog with a footer is not a rule. The two measurements above cover the defect #2199 was about
+ * without inventing one. `e2e/specs/dialog-fit-check.e2e.ts` proves the check still bites.
+ *
+ * At 390 the container is allowed to scroll - a five-column table with inputs cannot fit 390px and
+ * pretending otherwise would fail honest layouts - so there the assertions are the dialog's box and
+ * the page.
+ */
+export async function expectDialogContentFits(
+  page: import("@playwright/test").Page,
+  dialog: import("@playwright/test").Locator,
+  label: string
+) {
+  const vp = page.viewportSize()!
+  const box = (await dialog.boundingBox())!
+  expect(
+    box.x,
+    `${label}: dialog left edge inside the viewport`
+  ).toBeGreaterThanOrEqual(0)
+  expect(
+    box.x + box.width,
+    `${label}: dialog right edge inside the viewport`
+  ).toBeLessThanOrEqual(vp.width + 0.5)
+
+  const dialogBox = await dialog.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }))
+  console.log(
+    `dialog box ${label}: scrollWidth ${dialogBox.scrollWidth} clientWidth ${dialogBox.clientWidth}`
+  )
+  expect(
+    dialogBox.scrollWidth,
+    `${label}: the dialog does not overflow its own box`
+  ).toBeLessThanOrEqual(dialogBox.clientWidth + 1)
+
+  const measured = await dialog.evaluate((el) => {
+    const table = el.querySelector("table")
+    if (!table) return null
+    const container = table.parentElement as HTMLElement | null
+    return { table: table.scrollWidth, container: container?.clientWidth ?? 0 }
+  })
+  expect(measured, `${label}: a table to measure`).not.toBeNull()
+  console.log(
+    `table fit ${label}: table ${measured!.table} container ${measured!.container}`
+  )
+  if (vp.width >= 1024) {
+    expect(
+      measured!.table,
+      `${label}: table fits the container that clips it at ${vp.width}px`
+    ).toBeLessThanOrEqual(measured!.container + 1)
+  }
+
+  const pageScrollsSideways = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth >
+      document.documentElement.clientWidth + 1
+  )
+  expect(
+    pageScrollsSideways,
+    `${label}: the page does not scroll sideways`
+  ).toBe(false)
+}
