@@ -182,6 +182,42 @@ describe("subscription lifecycle (real database)", () => {
     ).toBe("restricted")
   })
 
+  it("dunning that gives up leaves the organization read only too", async () => {
+    const created = await createUserWithOrganization(app.app)
+    const [existing] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.orgId, created.org.id))
+    // The dunning path: a failed payment puts the row in `past_due`, and `expire` is what the sweep
+    // applies once the grace window has run out. The row is still live when the access state is
+    // computed, which is the ordering the flag depends on.
+    await db
+      .update(subscriptions)
+      .set({
+        status: "past_due",
+        trialEndsAt: null,
+        lastEventAt: null,
+        currentPeriodStart: day(1),
+        currentPeriodEnd: day(30),
+        pastDueSince: day(40),
+      })
+      .where(eq(subscriptions.id, existing!.id))
+    await recomputeEntitlements(db, created.org.id, { cause: "fallback-plan test" })
+
+    expect(
+      await transitionSubscription(
+        db,
+        existing!.id,
+        { type: "expire", at: day(70) },
+        { policy: { graceDays: 7 } }
+      )
+    ).toMatchObject({ ok: true, status: "expired", accessState: "restricted" })
+
+    expect(
+      (await getEntitlementSnapshot(db, created.org.id)).accessState
+    ).toBe("restricted")
+  })
+
   it("an organization on the fallback plan itself stays full", async () => {
     const created = await createUserWithOrganization(app.app)
     const [free] = await db

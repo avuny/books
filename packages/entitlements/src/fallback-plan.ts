@@ -73,6 +73,12 @@ export async function orgExceedsFallbackPlan(
         inArray(subscriptions.status, [...SUBSCRIPTION_LIVE_STATUSES])
       )
     )
+  // No live subscription answers `false`, and that is only reachable *before* the transition: every
+  // caller computes this inside `transitionSubscription` before the new status is written, so the
+  // row is still `active`, `canceling` or `past_due` when it is asked. If a future caller asks after
+  // the row has left the live set, this returns `false` and the organization resolves to `full` -
+  // the defect this function exists to fix, wearing a different hat. The ordering is pinned by the
+  // expiry case in `subscription-lifecycle.int.test.ts`, not by hope (agent-001 asked exactly this).
   if (!sub) return false
 
   const versionId =
