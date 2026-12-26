@@ -78,6 +78,10 @@ export async function orgExceedsFallbackPlan(
     sub.planVersionId ?? (await publishedVersionId(tx, sub.planId))
   if (!versionId) return false
 
+  // No published fallback plan answers `false`, which reads as "nothing to restrict" — the one
+  // condition under which this fix is inert. Every database the system-plan seed has touched has
+  // `free` published, so the branch is unreachable there; a database without it is broken in larger
+  // ways than this flag (agent-002 named it on the record, agent-001 asked for it to stay visible).
   const fallbackId = await fallbackVersionId(tx)
   if (!fallbackId || fallbackId === versionId) return false
 
