@@ -22,7 +22,8 @@
   "outsideMode": "Not in an app mode",
   "outsideModeAria": "App mode: none. This page is not in an app mode. Switch mode",
   "shellSection": "Organization",
-  "noModeSection": "This page is not part of any app mode available to you.",
+  "noModeSelected": "No app mode selected",
+  "noModeHint": "Choose a mode in your workspace to see its navigation.",
   "noModeTitle": "This page is not in an app mode",
   "noModeBody": "The page you opened does not belong to any app mode available to you. Choose a mode to continue, or go to your workspace.",
   "noModeBack": "Go to workspace"
