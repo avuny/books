@@ -41,8 +41,15 @@ const toDto = (r: Row, has: SecretPresence): PaymentProvider => ({
 /**
  * Audit snapshots carry settings only, never a secret value. `config` is included with credential-like
  * values masked, so a config change leaves a before and after record.
+ *
+ * `secretRef` is the reference the admin wired, and `secretStatus` is whether that name resolved at the
+ * moment of the write (#2226). The two are separate facts on purpose: what an admin did does not change
+ * when a variable is set or unset later, so presence is recorded beside the reference rather than used
+ * to decide whether the reference may be recorded at all. The disclosure itself is declared by
+ * `referenceFields` at the write sites below, and the audit writer still requires the contract's
+ * `SecretRefSchema` to accept the value and the credential-shape test to reject it.
  */
-const snapshot = (r: Row) => ({
+const snapshot = (r: Row, has: SecretPresence) => ({
   code: r.code,
   environment: r.environment,
   isEnabled: r.isEnabled,
@@ -50,6 +57,7 @@ const snapshot = (r: Row) => ({
   countries: r.countries,
   currencies: r.currencies,
   secretRef: r.secretRef,
+  secretStatus: r.secretRef && has(r.secretRef) ? "configured" : "missing",
   config: maskGatewayConfig(r.config),
 })
 
@@ -91,7 +99,7 @@ export async function createPaymentProvider(
       action: PLATFORM_AUDIT_ACTIONS.PAYMENT_PROVIDER_CREATED,
       resource: "payment-provider",
       resourceId: row!.id,
-      after: snapshot(row!),
+      after: snapshot(row!, has),
       // `secretRef` is an environment-variable name the contract validated on the way in
       // and the database check repeats (#2226). Declared here, where its origin is known,
       // rather than inferred by the generic masker from the key name or the value's shape.
@@ -130,8 +138,8 @@ export async function updatePaymentProvider(
       action: PLATFORM_AUDIT_ACTIONS.PAYMENT_PROVIDER_UPDATED,
       resource: "payment-provider",
       resourceId: providerId,
-      before: snapshot(before),
-      after: { ...snapshot(row!), reason: reason ?? null },
+      before: snapshot(before, has),
+      after: { ...snapshot(row!, has), reason: reason ?? null },
       referenceFields: ["secretRef"],
       ipAddress: ctx.ipAddress,
     })
