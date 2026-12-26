@@ -162,7 +162,7 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
         enableSorting: false,
         cell: ({ row }) => (
           <span className="text-muted-foreground tabular-nums">
-            {row.original.requestedDeliveryDate ?? "—"}
+            {formatDateOnly(row.original.requestedDeliveryDate, i18n.language)}
           </span>
         ),
       },
@@ -341,7 +341,10 @@ export function SalesOrderList({ orgId, onViewOrder, createAction }: Props) {
               },
               {
                 label: t("table.expectedDelivery"),
-                value: row.original.requestedDeliveryDate ?? "—",
+                value: formatDateOnly(
+                  row.original.requestedDeliveryDate,
+                  i18n.language
+                ),
               },
               {
                 label: t("table.total"),

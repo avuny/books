@@ -82,11 +82,7 @@ export function SalesCreditNoteList({ orgId }: Props) {
    */
   const rowActions = (p: SalesCreditNoteDto) => (
     <div className="flex flex-wrap gap-2">
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => setPrinting(p)}
-      >
+      <Button size="sm" variant="outline" onClick={() => setPrinting(p)}>
         <Printer className="size-4" />
         {t("ui.print.action")}
       </Button>
@@ -97,9 +93,7 @@ export function SalesCreditNoteList({ orgId }: Props) {
           variant="outline"
           disabled={postMutation.isPending}
           onClick={() =>
-            run(() =>
-              postMutation.mutateAsync({ orgId, id: p.id })
-            )
+            run(() => postMutation.mutateAsync({ orgId, id: p.id }))
           }
         >
           {t("ui.post")}
@@ -112,20 +106,14 @@ export function SalesCreditNoteList({ orgId }: Props) {
           variant="outline"
           disabled={deleteMutation.isPending}
           onClick={() =>
-            run(() =>
-              deleteMutation.mutateAsync({ orgId, id: p.id })
-            )
+            run(() => deleteMutation.mutateAsync({ orgId, id: p.id }))
           }
         >
           {t("ui.delete")}
         </Button>
       ) : null}
       {p.status === "POSTED" && abilities.canReverseNote ? (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => setReversing(p)}
-        >
+        <Button size="sm" variant="outline" onClick={() => setReversing(p)}>
           {t("ui.reverse")}
         </Button>
       ) : null}
@@ -153,56 +141,62 @@ export function SalesCreditNoteList({ orgId }: Props) {
       ) : (
         <>
           <div className="hidden overflow-x-auto rounded-md border md:block">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground">
-              <tr>
-                {[
-                  t("ui.number"),
-                  t("ui.customer"),
-                  t("ui.date"),
-                  t("ui.invoice"),
-                  t("ui.reason"),
-                  t("ui.amount"),
-                  t("ui.status"),
-                  "",
-                ].map((h, i) => (
-                  <th key={i} className="px-3 py-2 text-start font-medium">
-                    {h}
-                  </th>
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
+                <tr>
+                  {[
+                    t("ui.number"),
+                    t("ui.customer"),
+                    t("ui.date"),
+                    t("ui.invoice"),
+                    t("ui.reason"),
+                    t("ui.amount"),
+                    t("ui.status"),
+                    "",
+                  ].map((h, i) => (
+                    <th key={i} className="px-3 py-2 text-start font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {notes.length === 0 ? (
+                  <tr className="border-t">
+                    <td
+                      colSpan={8}
+                      className="px-3 py-6 text-center text-muted-foreground"
+                    >
+                      {t("ui.none")}
+                    </td>
+                  </tr>
+                ) : null}
+                {notes.map((p) => (
+                  <tr key={p.id} className="border-t">
+                    <td className="px-3 py-2 font-medium whitespace-nowrap">
+                      {p.number}
+                    </td>
+                    <td className="px-3 py-2">{p.customerName ?? ""}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {p.creditDate}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {p.salesInvoiceNumber ?? p.salesInvoiceId}
+                    </td>
+                    <td className="px-3 py-2">{p.reason}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {formatMinorAmount(p.total, p.currency, i18n.language)}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {t(`labels.status.${p.status}`)}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {rowActions(p)}
+                    </td>
+                  </tr>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {notes.length === 0 ? (
-                <tr className="border-t">
-                  <td
-                    colSpan={8}
-                    className="px-3 py-6 text-center text-muted-foreground"
-                  >
-                    {t("ui.none")}
-                  </td>
-                </tr>
-              ) : null}
-              {notes.map((p) => (
-                <tr key={p.id} className="border-t">
-                  <td className="px-3 py-2 font-medium">{p.number}</td>
-                  <td className="px-3 py-2">{p.customerName ?? ""}</td>
-                  <td className="px-3 py-2">{p.creditDate}</td>
-                  <td className="px-3 py-2">
-                    {p.salesInvoiceNumber ?? p.salesInvoiceId}
-                  </td>
-                  <td className="px-3 py-2">{p.reason}</td>
-                  <td className="px-3 py-2">
-                    {formatMinorAmount(p.total, p.currency, i18n.language)}
-                  </td>
-                  <td className="px-3 py-2">
-                    {t(`labels.status.${p.status}`)}
-                  </td>
-                  <td className="px-3 py-2">{rowActions(p)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
           </div>
           {/* #2173: at 390px a card per note, carrying every column and the same actions. */}
           <div className="flex flex-col divide-y rounded-md border md:hidden">
@@ -230,7 +224,11 @@ export function SalesCreditNoteList({ orgId }: Props) {
                     { label: t("ui.reason"), value: p.reason, wide: true },
                     {
                       label: t("ui.amount"),
-                      value: formatMinorAmount(p.total, p.currency, i18n.language),
+                      value: formatMinorAmount(
+                        p.total,
+                        p.currency,
+                        i18n.language
+                      ),
                       wide: true,
                     },
                   ]}
