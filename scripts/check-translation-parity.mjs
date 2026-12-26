@@ -34,6 +34,35 @@ export const BASE_LOCALE = "en"
 export const COMPARED_LOCALES = ["ar"]
 
 /**
+ * The API does not read the contracts locale files. Each server module keeps its own copy of the
+ * `errors` block, copied by hand — `AGENTS.md:241` documents the command — and nothing compared the
+ * two until this guard. On 26 Dec 2026 the Arabic copy of `sales-order` still said "أوامر الشراء"
+ * (purchase orders) after #2183 and #2187 fixed exactly those strings in contracts: the fix shipped,
+ * every check passed, and no user saw it (#2189).
+ *
+ * What this compares: for each module under the server intl directory, its `errors` block against the
+ * contracts `errors` block for the same module, keys **and** values, both directions, with strict
+ * string equality. No trimming, no normalisation, no tolerance for punctuation: these files are
+ * defined as copies, so a difference is drift by definition and never a judgement call about copy.
+ */
+export const SERVER_INTL_DIR = "apps/server/src/api/intl/locales"
+
+/**
+ * Server modules that have no contracts `errors` block to copy from. Every entry is a real exemption
+ * with its reason written here rather than implied by a path filter, so a reader can audit the list.
+ * A module that gains a contracts block must be removed from this list in the same pull request, and
+ * the guard fails until it is.
+ */
+export const SERVER_COPY_EXEMPT = {
+  admin: "platform-admin refusals, served by the platform app; no contracts namespace of this name ships an errors block",
+  auth: "auth refusals, served before any module copy exists; no contracts namespace of this name ships an errors block",
+  entitlement: "entitlement refusals; no contracts namespace of this name ships an errors block",
+  otp: "one-time-code refusals; no contracts namespace of this name ships an errors block",
+  sidebar: "ships an empty errors block today and has no contracts counterpart; an emptied copy is caught by the missing-key rule the moment contracts gains one",
+  users: "user-admin refusals, served by the platform app; no contracts namespace of this name ships an errors block",
+}
+
+/**
  * Leaf key paths of a locale document, dot-joined, e.g. `errors.TAX_CODE_NOT_FOUND`.
  * A leaf is anything that is not a plain object, so a translated string that happens to be an
  * array still counts as one key.
@@ -195,20 +224,191 @@ export function summarizeFindings(finding) {
   return lines
 }
 
+/** Every server intl module directory that ships a base-locale file, sorted by name. */
+export function discoverServerCopyModules(root, serverIntlDir = SERVER_INTL_DIR) {
+  const dir = path.join(root, serverIntlDir)
+  if (!fs.existsSync(dir)) return []
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => fs.existsSync(path.join(dir, name, `${BASE_LOCALE}.json`)))
+    .sort()
+}
+
+/** The `errors` block of a locale document, or an empty block when the file or the block is absent. */
+export function readErrorsBlock(file) {
+  if (!fs.existsSync(file)) return { file, exists: false, errors: {} }
+  const document = JSON.parse(fs.readFileSync(file, "utf8"))
+  const errors = document?.errors
+  const usable = errors !== null && typeof errors === "object" && !Array.isArray(errors)
+  return { file, exists: true, errors: usable ? errors : {} }
+}
+
+/**
+ * Differences between a contracts `errors` block and the server copy of it.
+ *
+ * `missing` is a key the copy lacks, `extra` a key it carries that contracts does not, and
+ * `differing` a key present on both sides whose strings are not strictly equal. All three are drift:
+ * a missing key is a refusal with no message, an extra key is a message the module still sends, and
+ * a differing value is the shape that let a wrong noun survive a green build.
+ */
+export function compareErrorCopies(contractsErrors, serverErrors) {
+  const contractsKeys = Object.keys(contractsErrors).sort()
+  const serverKeys = Object.keys(serverErrors).sort()
+  const { missing, extra } = compareKeys(contractsKeys, serverKeys)
+  const differing = contractsKeys.filter(
+    (key) => Object.hasOwn(serverErrors, key) && serverErrors[key] !== contractsErrors[key],
+  )
+  return { missing, extra, differing }
+}
+
+/** Compare one module's copy against contracts, both locales, honouring the exemption list. */
+export function checkServerCopies({
+  root,
+  contractsDir = DEFAULT_CONTRACTS_DIR,
+  serverIntlDir = SERVER_INTL_DIR,
+  exempt = SERVER_COPY_EXEMPT,
+}) {
+  const dirExists = fs.existsSync(path.join(root, serverIntlDir))
+  const modules = discoverServerCopyModules(root, serverIntlDir)
+  const results = []
+  const findings = []
+
+  for (const module of modules) {
+    const contractsBase = readErrorsBlock(path.join(root, contractsDir, module, "locales", `${BASE_LOCALE}.json`))
+    const hasContractsBlock = contractsBase.exists && Object.keys(contractsBase.errors).length > 0
+    const isExempt = Object.hasOwn(exempt, module)
+
+    if (isExempt && hasContractsBlock) {
+      findings.push({
+        kind: "exempted-with-contracts",
+        module,
+        locale: BASE_LOCALE,
+        count: Object.keys(contractsBase.errors).length,
+        keys: [],
+      })
+      results.push({ module, status: "fail", missing: 0, extra: 0, differing: 0, exempt: true })
+      continue
+    }
+    if (!isExempt && !hasContractsBlock) {
+      const serverBase = readErrorsBlock(path.join(root, serverIntlDir, module, `${BASE_LOCALE}.json`))
+      findings.push({
+        kind: "unexempted",
+        module,
+        locale: BASE_LOCALE,
+        count: Object.keys(serverBase.errors).length,
+        keys: [],
+      })
+      results.push({ module, status: "fail", missing: 0, extra: 0, differing: 0, exempt: false })
+      continue
+    }
+    if (isExempt) {
+      results.push({ module, status: "exempt", missing: 0, extra: 0, differing: 0, exempt: true })
+      continue
+    }
+
+    for (const locale of [BASE_LOCALE, ...COMPARED_LOCALES]) {
+      const server = readErrorsBlock(path.join(root, serverIntlDir, module, `${locale}.json`))
+      const contracts = readErrorsBlock(path.join(root, contractsDir, module, "locales", `${locale}.json`))
+      if (!server.exists) {
+        findings.push({ kind: "absent", module, locale, count: Object.keys(contracts.errors).length, keys: [] })
+        results.push({
+          module,
+          locale,
+          status: "fail",
+          missing: Object.keys(contracts.errors).length,
+          extra: 0,
+          differing: 0,
+          exempt: false,
+        })
+        continue
+      }
+      const { missing, extra, differing } = compareErrorCopies(contracts.errors, server.errors)
+      for (const [kind, keys] of [["missing", missing], ["extra", extra], ["differing", differing]]) {
+        if (keys.length > 0) findings.push({ kind, module, locale, count: keys.length, keys: keys.slice(0, 5) })
+      }
+      results.push({
+        module,
+        locale,
+        status: missing.length + extra.length + differing.length > 0 ? "fail" : "ok",
+        missing: missing.length,
+        extra: extra.length,
+        differing: differing.length,
+        exempt: false,
+      })
+    }
+  }
+
+  // Only meaningful in a tree that actually ships copies: a partial tree (the unit tests build one)
+  // has no modules at all, and reporting every exemption stale there would be noise, not a finding.
+  const staleExempt = dirExists ? Object.keys(exempt).filter((module) => !modules.includes(module)) : []
+  return { dirExists, modules: modules.length, results, findings, staleExempt }
+}
+
+/** One line per failing copy finding, naming the module, the locale, the kind and the count. */
+export function summarizeCopyFinding(finding) {
+  if (finding.kind === "unexempted") {
+    return [
+      `${finding.module}: the server errors copy has ${finding.count} key(s) and no contracts block to copy from, and it is not on SERVER_COPY_EXEMPT`,
+      `cure: add an entry to SERVER_COPY_EXEMPT with the reason it stands alone, or give ${finding.module} a contracts errors block`,
+    ]
+  }
+  if (finding.kind === "exempted-with-contracts") {
+    return [
+      `${finding.module}: on SERVER_COPY_EXEMPT, but contracts now ships ${finding.count} error key(s) for it`,
+      `cure: remove ${finding.module} from SERVER_COPY_EXEMPT in this pull request and re-copy the block`,
+    ]
+  }
+  if (finding.kind === "absent") {
+    return [
+      `${finding.module}: no ${finding.locale} server copy, while contracts has ${finding.count} error key(s)`,
+      `cure: add ${SERVER_INTL_DIR}/${finding.module}/${finding.locale}.json with the contracts errors block`,
+    ]
+  }
+  const noun = {
+    missing: "missing from",
+    extra: "present only in",
+    differing: "differing in value from",
+  }[finding.kind]
+  const lines = [`${finding.module} [${finding.locale}]: ${finding.count} error key(s) ${noun} the contracts copy`]
+  if (finding.keys.length > 0) lines.push(`first keys: ${finding.keys.join(", ")}`)
+  lines.push(
+    `cure: replace only the errors block in ${SERVER_INTL_DIR}/${finding.module}/${finding.locale}.json with the contracts errors block from packages/contracts/src/${finding.module}/locales/${finding.locale}.json — copy the values in rather than overwriting the file, which carries other blocks this guard does not compare — or add a missing key to contracts first if the server is the only caller`,
+  )
+  return lines
+}
+
 function main() {
   const json = process.argv.includes("--json")
   const root = process.cwd()
   const { results, findings, stale, namespaces } = checkTree({ root })
+  const copies = checkServerCopies({ root })
 
   // A run that inspected nothing is not a pass. Discovery is a directory walk, so a moved
   // contracts directory, a wrong working directory or a changed locales layout yields zero
   // namespaces and zero findings — the same green line as a tree where everything is at parity.
   // This is the shape that let `tsc --noEmit` pass in apps/platform-web with `"files": []`.
   const nothingInspected = namespaces === 0
+  // A tree with no server intl directory at all is a partial checkout (the unit tests build one);
+  // a tree that HAS the directory and yields no module is a moved or emptied copy tree, and that is
+  // the failure the copy half of this guard exists to catch.
+  const noCopiesInspected = copies.dirExists && copies.modules === 0
 
   if (json) {
-    console.log(JSON.stringify({ namespaces, results, findings, stale, nothingInspected }, null, 2))
-    process.exit(findings.length > 0 || stale.length > 0 || nothingInspected ? 1 : 0)
+    console.log(
+      JSON.stringify({ namespaces, results, findings, stale, nothingInspected, copies, noCopiesInspected }, null, 2),
+    )
+    process.exit(
+      findings.length > 0 ||
+        stale.length > 0 ||
+        nothingInspected ||
+        copies.findings.length > 0 ||
+        copies.staleExempt.length > 0 ||
+        noCopiesInspected
+        ? 1
+        : 0,
+    )
   }
 
   for (const result of results) {
@@ -229,6 +429,13 @@ function main() {
     )
   }
 
+  for (const result of copies.results) {
+    if (result.status === "ok") continue
+    if (result.status === "exempt") {
+      console.log(`ok   copy ${result.module}: exempt, no contracts errors block to copy from`)
+    }
+  }
+
   let failed = false
   if (nothingInspected) {
     failed = true
@@ -240,6 +447,21 @@ function main() {
     console.error(`FAIL ${finding.namespace} [${finding.locale}]`)
     for (const line of summarizeFindings(finding)) console.error(`     ${line}`)
   }
+  if (noCopiesInspected) {
+    failed = true
+    console.error(`FAIL nothing was inspected: no module under ${SERVER_INTL_DIR} ships an ${BASE_LOCALE} copy`)
+    console.error(`     cure: run this from the repository root, and check that ${SERVER_INTL_DIR} still holds the module copies`)
+  }
+  for (const finding of copies.findings) {
+    failed = true
+    console.error(`FAIL copy ${finding.module} [${finding.locale}] ${finding.kind}`)
+    for (const line of summarizeCopyFinding(finding)) console.error(`     ${line}`)
+  }
+  for (const module of copies.staleExempt) {
+    failed = true
+    console.error(`FAIL SERVER_COPY_EXEMPT records ${module}, which no longer ships a server ${BASE_LOCALE} copy`)
+    console.error(`     cure: remove it from SERVER_COPY_EXEMPT`)
+  }
   for (const namespace of stale) {
     failed = true
     console.error(`FAIL ${DEFAULT_BASELINE} records ${namespace}, which no longer ships a ${BASE_LOCALE} locale file`)
@@ -248,6 +470,9 @@ function main() {
 
   console.log(
     `${namespaces} namespace(s) compared, ${results.length} locale pair(s), ${findings.length} finding(s)`,
+  )
+  console.log(
+    `${copies.modules} server copy module(s) compared, ${copies.findings.length} copy finding(s), ${Object.keys(SERVER_COPY_EXEMPT).length} exempt`,
   )
   process.exit(failed ? 1 : 0)
 }

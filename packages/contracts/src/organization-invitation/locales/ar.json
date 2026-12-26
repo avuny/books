@@ -14,7 +14,9 @@
     "ORGANIZATION_INVITATION_USERNAME_REQUIRED": "اختر اسم مستخدم للانضمام إلى هذه المؤسسة.",
     "ORGANIZATION_INVITATION_USERNAME_TAKEN": "اسم المستخدم مستخدم بالفعل في المؤسسة.",
     "ORGANIZATION_INVITATION_IDENTITY_MISMATCH": "أُرسلت هذه الدعوة إلى بريد إلكتروني موثّق مختلف.",
-    "ORGANIZATION_INVITATION_ROLE_NOT_FOUND": "الدور المحدد غير موجود."
+    "ORGANIZATION_INVITATION_ROLE_NOT_FOUND": "الدور المحدد غير موجود.",
+    "ORGANIZATION_INVITATION_CHANNEL_NOT_ALLOWED": "قناة الدعوة هذه غير متاحة في باقتك.",
+    "ORGANIZATION_INVITATION_MEMBER_TYPE_CONFLICT": "لديك بالفعل نوع عضوية مختلف في هذه المؤسسة."
   },
   "labels": {
     "pending": "معلّقة",
