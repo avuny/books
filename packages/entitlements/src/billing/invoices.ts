@@ -403,3 +403,64 @@ export async function failPayment(
     .where(eq(payments.id, paymentId))
   return { changed: true }
 }
+
+/**
+ * A gateway reported a refund against a settled payment. Ledger only, the same convention as the
+ * platform refund (A5-01): the payment moves `succeeded` -> `refunded` and `meta.refund` records
+ * the reason, the idempotency key, when, by whom and how much. The invoice and the subscription
+ * are not moved (S6-03: refunds are money records, not subscription state). A partial refund
+ * (less than the payment) is recorded in `meta.refund` with `partial: true` and the payment
+ * stays `succeeded`, because only a full refund settles the payment as refunded. The gateway's
+ * amount and currency are checked against the payment before any write, so a refund that does
+ * not match the money it claims to return fails visibly instead of recording. Replaying the
+ * same key, or refunding a payment that never succeeded, changes nothing.
+ */
+export async function refundPayment(
+  tx: Exec,
+  paymentId: string,
+  opts: {
+    now?: Date
+    amountMinor: number
+    currency: string
+    /** Same key on retry means the same refund (PA-R12). */
+    key: string
+    reason: string
+    by: string
+  }
+) {
+  const now = opts.now ?? new Date()
+  const [p] = await tx
+    .select()
+    .from(payments)
+    .where(eq(payments.id, paymentId))
+    .for("update")
+  if (!p) throw new InvoiceError("PAYMENT_NOT_FOUND")
+  const recorded = p.meta.refund as { key?: string } | undefined
+  if (recorded?.key === opts.key) return { changed: false }
+  if (p.status !== "succeeded") return { changed: false }
+  if (opts.currency !== p.currency)
+    throw new InvoiceError("PAYMENT_CURRENCY_MISMATCH")
+  if (opts.amountMinor <= 0 || opts.amountMinor > p.amountMinor)
+    throw new InvoiceError("PAYMENT_AMOUNT_MISMATCH")
+  const full = opts.amountMinor === p.amountMinor
+  await tx
+    .update(payments)
+    .set({
+      status: full ? "refunded" : p.status,
+      updatedAt: now,
+      meta: {
+        ...p.meta,
+        refund: {
+          reason: opts.reason,
+          key: opts.key,
+          at: now.toISOString(),
+          by: opts.by,
+          amountMinor: opts.amountMinor,
+          currency: opts.currency,
+          ...(full ? {} : { partial: true }),
+        },
+      },
+    })
+    .where(eq(payments.id, paymentId))
+  return { changed: true }
+}

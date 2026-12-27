@@ -186,12 +186,15 @@ export const createPaymobGateway = (
         occurredAt: obj.created_at ? new Date(obj.created_at) : new Date(),
       }
       if (obj.is_refunded) {
-        // A refund is a money record: the ledger records it (S6-03), subscription
-        // state is not moved by it.
+        // A refund is a money record: ingestion records it against the payment
+        // (S6-03), subscription state is not moved by it. Its event id carries a
+        // `_refund` suffix so it cannot collide with the payment event on the
+        // same transaction, which the ledger would drop as a duplicate.
         return [
           {
             type: "refund_succeeded",
             ...base,
+            eventId: `txn_${obj.id}_refund`,
             amountMinor: obj.amount_cents ?? 0,
             currency: obj.currency ?? "",
           },

@@ -169,7 +169,8 @@ describe("paymob adapter", () => {
     expect(events).toEqual([
       expect.objectContaining({
         type: "refund_succeeded",
-        eventId: "txn_9001",
+        // Distinct from the payment's `txn_9001`, or ingestion drops it as a duplicate.
+        eventId: "txn_9001_refund",
         providerPaymentRef: "inv-abc-1",
         amountMinor: 90000,
         currency: "EGP",
