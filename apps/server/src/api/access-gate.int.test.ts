@@ -201,7 +201,12 @@ describe("access gate judges the request by the subscription, not only the snaps
     ) as { code?: string }
     expect(refused.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
 
-    // Reads stay open: the customer can still see what it has.
+    // Reads stay open: the customer can still see what it has. This holds because the change
+    // refuses the write at the request path and writes nothing, so the snapshot and the module
+    // states are exactly as they were. It does **not** cover the state a lifecycle sweep creates:
+    // once the sweep stores `restricted`, a module that was live resolves `winding_down`,
+    // `isModuleEffective` calls that `frozen`, and the module gate refuses reads too. That read
+    // path is its own defect (#2239's remaining half) and this change neither causes nor fixes it.
     const list = expectOk(
       await owner.api.get(base, {
         query: { role: "CUSTOMER", page: 1, pageSize: 20 },

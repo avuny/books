@@ -49,10 +49,6 @@ const INFRA_DIRS = new Set([
   "auth",
   // Platform billing for the organization itself (plans, invoices, transfers), not a switchable product module.
   "billing",
-  // Subscription lifecycle sweep on the books worker (#2239): platform plumbing for the
-  // organization's own subscription and trial, like `billing`. Owns no product data and
-  // switches nothing; it only runs the sweep the platform worker already runs.
-  "entitlement-lifecycle",
   // Read only home page: gates every widget by permission and entitlement itself.
   "dashboard",
   "geo",
