@@ -1,6 +1,6 @@
 import { sql } from "@avuny/db"
 import type { Database } from "@avuny/db"
-import { auditEvents } from "@avuny/db"
+import { auditEvents, eq, isUniqueViolation } from "@avuny/db"
 import type { WriteAuditEventInput } from "../core/audit.types.js"
 
 /**
@@ -31,16 +31,42 @@ export async function writeAuditEvent(
   db: Database,
   input: WriteAuditEventInput
 ): Promise<void> {
-  await db.insert(auditEvents).values({
-    eventType: input.eventType,
-    outcome: input.outcome,
-    actorUserId: input.actorUserId,
-    subjectUserId: input.subjectUserId,
-    sessionId: input.sessionId,
-    identifierHmac: input.identifierHmac,
-    ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
-    userAgent: input.userAgent,
-    requestId: input.requestId,
-    metadata: input.metadata ?? {},
-  })
+  try {
+    await db.insert(auditEvents).values({
+      eventType: input.eventType,
+      outcome: input.outcome,
+      actorUserId: input.actorUserId,
+      subjectUserId: input.subjectUserId,
+      sessionId: input.sessionId,
+      identifierHmac: input.identifierHmac,
+      ipAddress: inetParam(input.ipAddress) as unknown as string | undefined,
+      userAgent: input.userAgent,
+      requestId: input.requestId,
+      signInRequestId: input.signInRequestId,
+      metadata: input.metadata ?? {},
+    })
+  } catch (error) {
+    // #2223: a retried sign-in audit write whose first attempt committed hits the key's unique
+    // index. The event is recorded once, which is the whole requirement - a second row would
+    // double-count one sign-in in every audit query that reads it.
+    //
+    // "The row is already there" is checked rather than assumed: the existing row has to be this
+    // same event about this same subject. A key that lands on anything else is not this request's
+    // own earlier attempt, so its violation stands and is thrown.
+    if (input.signInRequestId !== undefined && isUniqueViolation(error)) {
+      const [existing] = await db
+        .select({
+          eventType: auditEvents.eventType,
+          subjectUserId: auditEvents.subjectUserId,
+        })
+        .from(auditEvents)
+        .where(eq(auditEvents.signInRequestId, input.signInRequestId))
+        .limit(1)
+      const sameEvent = existing?.eventType === input.eventType
+      const sameSubject =
+        (existing?.subjectUserId ?? null) === (input.subjectUserId ?? null)
+      if (sameEvent && sameSubject) return
+    }
+    throw error
+  }
 }

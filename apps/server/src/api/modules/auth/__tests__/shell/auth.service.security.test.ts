@@ -204,6 +204,7 @@ describe("auth.service - Slice 2 Security: Password & Sessions", () => {
           refreshTokenHash: "hash1",
           previousRefreshTokenHash: null,
           userAgent: null,
+          signInRequestId: null,
         },
         {
           id: "sess-2",
@@ -220,6 +221,7 @@ describe("auth.service - Slice 2 Security: Password & Sessions", () => {
           refreshTokenHash: "hash2",
           previousRefreshTokenHash: null,
           userAgent: null,
+          signInRequestId: null,
         },
       ])
 
