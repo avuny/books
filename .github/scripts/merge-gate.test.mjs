@@ -607,7 +607,11 @@ test("queued jobs are told to wait, and missing or cancelled ones are told to di
     comments: [record()],
     checkRuns: withCheck(e2eCheck(2), { status: "in_progress", conclusion: null }),
   })
-  assert.equal(waiting.conclusion, "failure")
+  // #2231: a suite that is still running is not a failed suite. The row is neutral, says so in its
+  // title, and does not fail the job - a red here trained readers to ignore red.
+  assert.equal(waiting.conclusion, "neutral", waiting.text)
+  assert.match(waiting.title, /still running, not yet evaluated/)
+  assert.equal(waiting.failed, false, "a suite that has not finished must not fail the gate job")
   assert.match(waiting.text, /wait for the run to finish and re-run the gate/)
   assert.doesNotMatch(waiting.text, /Dispatch the workflow again/)
 
@@ -617,6 +621,56 @@ test("queued jobs are told to wait, and missing or cancelled ones are told to di
   })
   assert.equal(broken.conclusion, "failure")
   assert.match(broken.text, /Dispatch the workflow again/)
+})
+
+test("a job absent while Change tier is still queued is waiting, not broken (#2231)", async () => {
+  // The worst shape of the artefact: the tier job has not run, so every tier-gated job has no run
+  // at all and the row lists a dozen jobs as missing. Nothing is wrong with the head.
+  const tierQueued = [
+    { name: "Change tier", status: "queued", conclusion: null, app: ACTIONS_APP },
+    // Everything the tier gates is absent, which is what a queued tier produces; the jobs that
+    // are not tier-gated have run and passed, and Change tier is supplied queued above.
+    ...greenChecks.filter(
+      (check) =>
+        check.name !== "Change tier" &&
+        !REQUIRED.some((r) => r.tierGated && r.name === check.name)
+    ),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: tierQueued })
+  assert.equal(out.conclusion, "neutral", out.text)
+  assert.match(out.text, /not started \(waiting for Change tier\)/)
+  assert.doesNotMatch(out.text, /no run on this head/)
+  assert.match(out.text, /wait for the run to finish and re-run the gate/)
+  assert.equal(out.failed, false)
+})
+
+test("a job absent after Change tier succeeded is still a failure (#2231 does not weaken it)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck(e2eCheck(2), null),
+  })
+  assert.equal(out.conclusion, "failure", out.text)
+  assert.ok(out.text.includes(`${e2eCheck(2)} - no run on this head`), out.text)
+  assert.doesNotMatch(out.text, /waiting for Change tier/)
+})
+
+test("a real failure beside a still-running suite still publishes as a failure (#2231)", async () => {
+  // The neutral path must never swallow a genuine problem: a missing record keeps the row red even
+  // when every job that is absent is only waiting.
+  const tierQueued = [
+    { name: "Change tier", status: "queued", conclusion: null, app: ACTIONS_APP },
+    // Everything the tier gates is absent, which is what a queued tier produces; the jobs that
+    // are not tier-gated have run and passed, and Change tier is supplied queued above.
+    ...greenChecks.filter(
+      (check) =>
+        check.name !== "Change tier" &&
+        !REQUIRED.some((r) => r.tierGated && r.name === check.name)
+    ),
+  ]
+  const out = await run(pull(), { checkRuns: tierQueued })
+  assert.equal(out.conclusion, "failure", out.text)
+  assert.match(out.text, /No review record on head/)
+  assert.equal(out.failed, true)
 })
 
 test("a docs-tier head satisfies the matrix names with the skipped template runs GitHub publishes", async () => {

@@ -161,6 +161,26 @@ Reviews and comments are read with `github.paginate`. A single page of a hundred
 newest comment on a busy pull request, because `listComments` returns oldest first, and the newest
 record is the one that counts.
 
+## A neutral row is never a pass (#2231)
+
+The gate publishes three conclusions, and only one of them is a pass:
+
+- **`success`** means every rule held on that exact head. This is the only row a press may rest on.
+- **`failure`** means something the gate checked is wrong on that head, and the summary names it.
+- **`neutral`** means the gate did not reach a verdict. Two cases publish it: a draft, where the
+  gate does not apply, and a head whose suite is still running, where the missing jobs are only
+  queued or in flight. A neutral row is not a soft pass and not a warning. It says the question is
+  open, and a pull request is pressed on a green row or not at all.
+
+That last case is why the distinction is written down here rather than left to the code. Before
+#2231 a suite still in flight published a **failure** titled `<head> cannot merge`, and a head whose
+`Change tier` job had not run yet reported every job the tier might skip as `no run on this head`.
+Readers learned to explain the red by hand, and a red that has to be explained by hand is one that
+gets waved through on the night nobody explains it. The cure narrows the artefact rather than the
+rule: a cancelled run is still `failure`, an absent job after `Change tier` has succeeded is still
+`failure`, and a genuine failure beside a running suite still publishes `failure`, because the
+incomplete message is held back only when nothing else failed.
+
 ## When it runs, and the trigger that does not
 
 The gate is re-evaluated on a pull request event, on a submitted or dismissed review, and on demand
