@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 
 import { applySubscriptionEvent, type SubscriptionState } from "./subscription-machine.js"
 import { deriveRequestAccessState } from "./request-access.js"
