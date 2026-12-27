@@ -14,6 +14,17 @@ export const PLATFORM_INVITE_TTL_HOURS = 24
 /** Bytes of randomness in invite and session tokens before hashing. */
 export const PLATFORM_TOKEN_BYTES = 32
 
+/**
+ * Audit `resource` values, the column the viewer filters by. The read path keys a resource's declared
+ * reference fields off this value (#2236), so a resource renamed in one place and not the other would
+ * silently go back to masking a reference.
+ */
+export const PLATFORM_AUDIT_RESOURCES = {
+  PAYMENT_PROVIDER: "payment-provider",
+} as const
+export type PlatformAuditResource =
+  (typeof PLATFORM_AUDIT_RESOURCES)[keyof typeof PLATFORM_AUDIT_RESOURCES]
+
 /** Audit actions written to platform_audit_events (PA-R6). Column format: ^[a-z][a-z0-9_.]*$ */
 export const PLATFORM_AUDIT_ACTIONS = {
   ADMIN_INVITED: "invited",

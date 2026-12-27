@@ -59,6 +59,15 @@ const RESERVED_SECRET_PREFIXES = [
 export const isReservedSecretName = (name: string): boolean =>
   RESERVED_SECRET_NAMES.has(name) || RESERVED_SECRET_PREFIXES.some((prefix) => name.startsWith(prefix))
 
+/**
+ * Snapshot fields whose value is the NAME of a secret rather than a secret (#2226, #2236).
+ *
+ * Declared once, here, so the write path and the read path cannot drift apart: `writePlatformAudit`
+ * keeps these values when the caller names them, and the audit reader shows them for the same
+ * resource. Adding a reference field means adding it here, not at each call site.
+ */
+export const PAYMENT_PROVIDER_REFERENCE_FIELDS = ["secretRef"] as const
+
 export const SecretRefSchema = z
   .string()
   .trim()
