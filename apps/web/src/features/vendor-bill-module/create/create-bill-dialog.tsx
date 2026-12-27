@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
+import { AsyncCombobox } from "@workspace/ui/blocks/form"
+import type { AsyncOptionsSource } from "@workspace/ui/blocks/form"
 import {
   Dialog,
   DialogContent,
@@ -21,6 +23,7 @@ import {
   useSupplierOrders,
   useVendorSuppliers,
 } from "../vendor-bill-api"
+import { useAsyncComboboxCopy } from "@/features/lib/options/use-async-combobox-copy"
 import { buildCreateBill, type CreateBillLineInput } from "./build-create-bill"
 
 type Props = {
@@ -58,6 +61,26 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
     orgId,
     supplierSearch
   )
+  const comboboxCopy = useAsyncComboboxCopy()
+  // The supplier list is filtered by the server, not by the combobox: typing sets the search,
+  // the query refetches, and the options are whatever came back. Paging is not offered by this
+  // endpoint, so the source reports one page and the picker never asks for a second.
+  const supplierSource: AsyncOptionsSource = {
+    options: suppliers.map((supplier) => ({
+      id: supplier.id,
+      name: supplier.displayName,
+    })),
+    isLoading: suppliersLoading,
+    isSearching: false,
+    isError: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: () => {},
+    retry: () => {},
+    search: supplierSearch,
+    onSearchChange: setSupplierSearch,
+    onOpenChange: () => {},
+  }
   const { orders, isLoading: ordersLoading } = useSupplierOrders(
     orgId,
     partyId || null
@@ -134,36 +157,26 @@ export function CreateBillDialog({ orgId, onClose, onCreated }: Props) {
             >
               {t("ui.create.supplier")}
             </label>
-            <Input
-              id="bill-supplier-search"
-              value={supplierSearch}
-              onChange={(e) => setSupplierSearch(e.target.value)}
-              placeholder={t("ui.create.searchSupplier")}
-              aria-label={t("ui.create.searchSupplier")}
-            />
-            <select
+            {/* One control for one choice (#2219). This used to be a search input sitting
+                on a supplier select: typing filtered the list server-side and then you chose
+                from the select, so the two steps of one decision read as a doubled field.
+                `AsyncCombobox` is the house server-driven picker - the same component the
+                employee pickers use - so the search and the selection are one field, and its
+                open/search handling is the proven one rather than a hand-rolled copy. */}
+            <AsyncCombobox
               id="bill-supplier"
-              className={select}
-              value={partyId}
-              onChange={(e) => {
-                setPartyId(e.target.value)
+              value={partyId || null}
+              onValueChange={(value) => {
+                setPartyId(value ?? "")
                 setOrderId("")
                 setReceiptId("")
                 setRows({})
               }}
-              aria-label={t("ui.create.supplier")}
-            >
-              <option value="">
-                {suppliersLoading
-                  ? t("ui.create.loading")
-                  : t("ui.create.pickSupplier")}
-              </option>
-              {suppliers.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.displayName}
-                </option>
-              ))}
-            </select>
+              source={supplierSource}
+              copy={comboboxCopy}
+              placeholder={t("ui.create.searchSupplier")}
+              disabled={suppliersLoading}
+            />
           </div>
           <div className="flex flex-col gap-1">
             <label

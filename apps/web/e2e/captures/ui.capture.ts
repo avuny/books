@@ -1312,10 +1312,22 @@ async function captureVendorBillCreateDialog(
           .click()
         const dialog = page.getByRole("dialog")
         await expect(dialog).toBeVisible({ timeout: READY_TIMEOUT_MS })
-        // Select by id, not by visible label: the three pickers cascade (order is disabled until a
-        // supplier is chosen, receipt until an order), so each option only appears once the one
-        // before it has settled. `selectOption` waits for the option itself.
-        await dialog.locator("#bill-supplier").selectOption(seed.partyId)
+        // The supplier is one combobox now (#2219). Five capture runs failed here before the
+        // diagnostic run (52019092849) said why: the input carried role="combobox" with
+        // aria-expanded="false" and no popup in the DOM at all, so the field never opened - the
+        // harness had been clicking the input, and in this dialog the primitive opens from its
+        // trigger button, not from the text field. Click the trigger (by its slot, which does not
+        // change with locale), then pick the option by name.
+        // The trigger renders as the input-group's button: the primitive's `ComboboxTrigger` is
+        // passed through `InputGroupButton`'s `render`, so the button's own `data-slot`
+        // ("input-group-button") wins and there is no `combobox-trigger` slot in the DOM - the
+        // previous head's locator found nothing, which is why it timed out.
+        const supplierTrigger = dialog.locator('[data-slot="input-group-button"]')
+        await supplierTrigger.click()
+        await page
+          .getByRole("option", { name: seed.partyName, exact: false })
+          .first()
+          .click()
         await dialog.locator("#bill-order").selectOption(seed.orderId)
         await dialog.locator("#bill-receipt").selectOption(seed.receiptId)
         // The receipt's own line: an empty table would otherwise be a picture of a form.

@@ -219,6 +219,7 @@
       "description": "Type the supplier's invoice against a posted receipt. The quantities and values are yours to enter; the server checks them against what is still billable.",
       "supplier": "Supplier",
       "searchSupplier": "Search suppliers",
+      "noSupplierMatch": "No supplier matches that search",
       "pickSupplier": "Choose a supplier",
       "order": "Purchase order",
       "pickOrder": "Choose the order",
