@@ -258,3 +258,43 @@ export function buildReconciliation(
   })
   return { from, to, rows, balanced: rows.every((r) => r.matches) }
 }
+
+/* ---------- posted sales returns with no credit note (#2164, option C) ---------- */
+
+/**
+ * A posted sales return with no POSTED credit note against it. Money (revenue, tax, receivable) stays with the
+ * credit note, so such a return has left its output tax where the invoice put it (#2164). This report lists those
+ * returns and counts them. It deliberately reports no amount: computing the unreversed tax needs an allocation
+ * rule between return lines and the invoice's tax snapshot, and that is a policy decision, not a report fact.
+ *
+ * "No POSTED credit note" is narrower on purpose than the sales-return module's live-note check, which counts any
+ * note that is not REVERSED: a DRAFT note has reversed no tax yet, so it does not clear a return here.
+ */
+export const ReturnsWithoutCreditNoteRowSchema = z.object({
+  salesReturnId: z.string().uuid(),
+  number: z.string(),
+  returnDate: dateString,
+  postedAt: z.string().nullable(),
+  customerName: z.string().nullable(),
+  partyId: z.string().uuid(),
+})
+export type ReturnsWithoutCreditNoteRow = z.infer<typeof ReturnsWithoutCreditNoteRowSchema>
+
+export const ReturnsWithoutCreditNoteQuerySchema = z
+  .object({
+    from: dateString,
+    to: dateString,
+    limit: z.coerce.number().int().min(1).max(TAX_REPORT_LINES_MAX_LIMIT).default(TAX_REPORT_LINES_DEFAULT_LIMIT),
+  })
+  .refine((v) => v.from <= v.to, { message: "from must be on or before to", path: ["to"] })
+export type ReturnsWithoutCreditNoteQuery = z.infer<typeof ReturnsWithoutCreditNoteQuerySchema>
+
+export const ReturnsWithoutCreditNoteReportSchema = z.object({
+  from: dateString,
+  to: dateString,
+  /** Posted returns in the period with no POSTED credit note, counted over the whole period, not only over rows. */
+  count: z.number().int(),
+  truncated: z.boolean(),
+  rows: z.array(ReturnsWithoutCreditNoteRowSchema),
+})
+export type ReturnsWithoutCreditNoteReport = z.infer<typeof ReturnsWithoutCreditNoteReportSchema>

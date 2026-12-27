@@ -13,6 +13,7 @@ import {
   salesInvoices,
   vendorBills,
   salesCreditNotes,
+  salesReturns,
   supplierCreditNotes,
   journalEntryLines,
   accountMappings,
@@ -285,6 +286,45 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
           taxMinor: String(r.taxMinor),
         })
       )
+    },
+    /**
+     * #2164 option C: posted sales returns in the period with no POSTED credit note against them. Read only, and
+     * narrower on purpose than the sales-return module's `hasLiveCreditNote`, which counts any note that is not
+     * REVERSED: a DRAFT note has reversed no output tax yet, so it does not clear a return here.
+     */
+    async listPostedReturnsWithoutCreditNote(orgId, from, to, limit, tx) {
+      const withoutPostedNote = sql`not exists (
+        select 1 from ${salesCreditNotes}
+        where ${salesCreditNotes.orgId} = ${salesReturns.orgId}
+          and ${salesCreditNotes.salesReturnId} = ${salesReturns.id}
+          and ${salesCreditNotes.status} = 'POSTED'
+      )`
+      const where = and(
+        eq(salesReturns.orgId, orgId),
+        eq(salesReturns.status, "POSTED"),
+        isNull(salesReturns.reversedAt),
+        gte(salesReturns.returnDate, from),
+        lte(salesReturns.returnDate, to),
+        withoutPostedNote
+      )
+      const [counted] = await ex(tx).select({ total: sql<number>`count(*)::int` }).from(salesReturns).where(where)
+      const rows = await ex(tx)
+        .select({
+          salesReturnId: salesReturns.id,
+          number: salesReturns.number,
+          returnDate: salesReturns.returnDate,
+          postedAt: salesReturns.postedAt,
+          customerName: salesReturns.customerNameSnapshot,
+          partyId: salesReturns.partyId,
+        })
+        .from(salesReturns)
+        .where(where)
+        .orderBy(asc(salesReturns.returnDate), asc(salesReturns.number))
+        .limit(limit)
+      return {
+        count: counted?.total ?? 0,
+        rows: rows.map((r) => ({ ...r, postedAt: r.postedAt?.toISOString() ?? null })),
+      }
     },
     async journalTaxTotals(orgId, from, to, tx) {
       const keys = sql.join(

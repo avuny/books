@@ -6,6 +6,7 @@ import type {
   TaxDocumentType,
   TaxRoundingMode,
   TaxReportLine,
+  ReturnsWithoutCreditNoteRow,
   TaxJournalTotal,
   TaxErrorCode,
   RoleErrorCode,
@@ -121,6 +122,13 @@ export interface TaxRepository {
 
   /** Snapshot lines of posted documents with a tax date in the period (T7). Oldest first. Aggregates pass no limit so totals are never cut short. */
   listReportLines(orgId: string, from: string, to: string, limit?: number, tx?: Tx): Promise<TaxReportLine[]>
+  listPostedReturnsWithoutCreditNote(
+    orgId: string,
+    from: string,
+    to: string,
+    limit: number,
+    tx?: Tx
+  ): Promise<{ count: number; rows: ReturnsWithoutCreditNoteRow[] }>
   /** Net journal amount per tax key over the journal entries of the posted documents in the period (X5). */
   journalTaxTotals(orgId: string, from: string, to: string, tx?: Tx): Promise<TaxJournalTotal[]>
 }

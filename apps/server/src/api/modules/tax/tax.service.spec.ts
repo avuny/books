@@ -723,3 +723,59 @@ describe("ruleCoverage (#1816)", () => {
     expect(r.success).toBe(false)
   })
 })
+
+describe("returns without a credit note (#2164 option C)", () => {
+  const PERSON = "user-1"
+  const ORG = "org-1"
+  const tx = (fn: (t?: unknown) => unknown) => fn(undefined)
+
+  const build = (rows: Row[], count: number, allowed: boolean) => {
+    const repository = {
+      listPostedReturnsWithoutCreditNote: async (_o: string, _f: string, _t: string, limit: number) => ({
+        count,
+        rows: rows.slice(0, limit),
+      }),
+    }
+    return createTaxService({
+      repository: repository as unknown as TaxRepository,
+      transaction: tx,
+      authorize: async () => allowed,
+      activityLog: { record: async () => undefined },
+    })
+  }
+
+  const row = (n: number): Row => ({
+    salesReturnId: `00000000-0000-4000-a000-00000000000${n}`,
+    number: `SR-00000${n}`,
+    returnDate: "2026-12-01",
+    postedAt: null,
+    customerName: null,
+    partyId: "00000000-0000-4000-a000-0000000000ff",
+  })
+
+  it("reports the period count and the rows it lists", async () => {
+    const svc = build([row(1)], 1, true)
+    const res = await svc.returnsWithoutCreditNoteReport(PERSON, ORG, "2026-12-01", "2026-12-31", 100)
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data).toMatchObject({ from: "2026-12-01", to: "2026-12-31", count: 1, truncated: false })
+    expect(res.data.rows).toHaveLength(1)
+  })
+
+  it("says truncated when the period holds more returns than the limit lists", async () => {
+    const svc = build([row(1), row(2), row(3)], 7, true)
+    const res = await svc.returnsWithoutCreditNoteReport(PERSON, ORG, "2026-12-01", "2026-12-31", 3)
+    if (!res.success) throw new Error(res.error)
+    expect(res.data.count).toBe(7)
+    expect(res.data.rows).toHaveLength(3)
+    expect(res.data.truncated).toBe(true)
+  })
+
+  it("refuses without the report permission", async () => {
+    const svc = build([], 0, false)
+    const res = await svc.returnsWithoutCreditNoteReport(PERSON, ORG, "2026-12-01", "2026-12-31", 100)
+    expect(res.success).toBe(false)
+    if (res.success) return
+    expect(res.error).toBe(RoleErrorCode.ROLE_PERMISSION_DENIED)
+  })
+})

@@ -14,6 +14,7 @@ import {
   buildReconciliation,
   buildVatSummary,
   buildWithholdingReport,
+  type ReturnsWithoutCreditNoteReport,
   type TaxLinesReport,
   type TaxReconciliationReport,
   type RuleCoverage,
@@ -731,6 +732,23 @@ export function createTaxService(deps: TaxServiceDeps) {
     return done(buildReconciliation(from, to, lines, journal))
   }
 
+  /**
+   * #2164 option C: posted sales returns in the period with no POSTED credit note. Read only. The count is the
+   * number that decides A versus B; no amount is reported, because the allocation between return lines and the
+   * invoice's tax snapshot is a policy decision.
+   */
+  async function returnsWithoutCreditNoteReport(
+    actorId: string,
+    orgId: string,
+    from: string,
+    to: string,
+    limit: number
+  ): Promise<Result<ReturnsWithoutCreditNoteReport, Code>> {
+    if (!(await can(actorId, orgId, "read:tax-report"))) return forbidden()
+    const { count, rows } = await repo.listPostedReturnsWithoutCreditNote(orgId, from, to, limit)
+    return done({ from, to, count, truncated: count > rows.length, rows })
+  }
+
   async function getPolicy(orgId: string): Promise<{ roundingMode: TaxRoundingMode }> {
     const row = await repo.findPolicy(orgId)
     return { roundingMode: (row?.roundingMode as TaxRoundingMode | undefined) ?? "PER_LINE" }
@@ -1103,6 +1121,7 @@ export function createTaxService(deps: TaxServiceDeps) {
     withholdingReport,
     taxLinesReport,
     reconciliationReport,
+    returnsWithoutCreditNoteReport,
     getCode: (orgId: string, id: string) => repo.findCodeById(orgId, id),
     getGroup: (orgId: string, id: string) => repo.findGroup(orgId, id),
     listCodes: (orgId: string) => repo.listCodes(orgId),

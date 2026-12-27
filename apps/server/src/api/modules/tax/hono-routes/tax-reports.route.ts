@@ -4,6 +4,8 @@ import { createOpenAPIRouter, getRequestLocale, handleResult } from "@avuny/hono
 import { globalErrorResponses } from "@avuny/utils"
 import {
   RoleErrorCode,
+  ReturnsWithoutCreditNoteQuerySchema,
+  ReturnsWithoutCreditNoteReportSchema,
   TaxLinesReportSchema,
   TaxReconciliationReportSchema,
   TaxReportLinesQuerySchema,
@@ -141,6 +143,36 @@ export const taxReportRoutes = ({
     return handleResult({
       c,
       result: await service.reconciliationReport(user.id, orgId, q.from, q.to),
+      successStatus: 200,
+      errorMap: pickTaxErrors(),
+      errorTrans,
+      moduleName: "tax",
+    })
+  })
+
+  const returnsWithoutCreditNoteRoute = createRoute({
+    method: "get",
+    path: "/organizations/{orgId}/tax/reports/returns-without-credit-note",
+    operationId: "getReturnsWithoutCreditNoteReport",
+    tags: ["tax"],
+    summary: "Posted sales returns with no posted credit note (#2164)",
+    middleware: [requireAuth, requirePermission(P.REPORT_READ)] as const,
+    request: { params: orgParam, query: ReturnsWithoutCreditNoteQuerySchema },
+    responses: {
+      200: jsonOk("Posted sales returns with no posted credit note", ReturnsWithoutCreditNoteReportSchema),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      ...globalErrorResponses,
+    },
+  })
+  router.use(honoPath(returnsWithoutCreditNoteRoute.path), requireAuth)
+  router.openapi(returnsWithoutCreditNoteRoute, async (c) => {
+    const errorTrans = trans({ lang: getRequestLocale() })
+    const user = c.get("user")
+    const { orgId } = c.req.valid("param")
+    const q = c.req.valid("query")
+    return handleResult({
+      c,
+      result: await service.returnsWithoutCreditNoteReport(user.id, orgId, q.from, q.to, q.limit),
       successStatus: 200,
       errorMap: pickTaxErrors(),
       errorTrans,
