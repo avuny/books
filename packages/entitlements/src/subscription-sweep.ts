@@ -18,7 +18,11 @@ export interface SweepResult {
  * Time-driven lifecycle jobs (S5-04). Provider-agnostic: a cron trigger, an admin button or a test
  * calls it with a clock. Each subscription moves in its own transaction so one failure never blocks
  * the rest, and a repeat run does nothing (idempotent: it only picks rows whose state is still due).
- *  - a trial past `trialEndsAt` ends (falls back to the default plan);
+ *  - a trial past `trialEndsAt` ends and the organization becomes read only: the machine's
+ *    `trial_ended` case sets `trial_lapsed_at` and the snapshot to `restricted`, so writes are
+ *    refused and the data stays readable. It does not fall back to the default plan - the
+ *    read-only state is the owner's decision of 2026-12-08, recorded in
+ *    `docs/architecture/APP-TYPES-MODES-PLANS.md` section 5;
  *  - a `canceling` subscription past `currentPeriodEnd` ends;
  *  - a `past_due` subscription past its grace window gets its access state stored as `restricted`.
  */
