@@ -107,3 +107,99 @@ describe("writePlatformAudit keeps what makes the row an audit", () => {
     expect(row.after).toEqual({ amountMinor: 120000, currency: "EGP", status: "active" })
   })
 })
+
+/**
+ * Issue #2226: `secretRef` names an environment variable, so masking it made the
+ * row unable to say which secret an admin wired. The first cure let the shared
+ * masker decide from the key name and the value's shape, and the reviewers were
+ * right to refuse it: on an append-only table a wrong inference is a permanent
+ * disclosure, and the shape test is weaker than it looks. The cure is now a
+ * per-call declaration by the write site that knows the field's origin, and the
+ * generic masker stays fail-closed.
+ */
+describe("writePlatformAudit discloses only a declared reference (#2226)", () => {
+  it("masks secretRef when no reference is declared", async () => {
+    const row = await write({ after: { code: "paymob", secretRef: "PAYMOB_TEST" } })
+    expect(row.after).toEqual({ code: "paymob", secretRef: "***" })
+  })
+
+  it("shows a declared reference and keeps every other credential-named key masked", async () => {
+    const row = await write({
+      after: {
+        code: "paymob",
+        secretRef: "PAYMOB_LIVE",
+        apiKey: "PAYMOB_LIVE",
+        token: "PAYMOB_LIVE",
+        config: { password: "PAYMOB_LIVE" },
+      },
+      referenceFields: ["secretRef"],
+    })
+    expect(row.after).toEqual({
+      code: "paymob",
+      secretRef: "PAYMOB_LIVE",
+      apiKey: "***",
+      token: "***",
+      config: { password: "***" },
+    })
+  })
+
+  it("masks a declared value that is not an environment-variable name", async () => {
+    const pasted = ["sk", "live", "51H8xQ2abc"].join("_")
+    const row = await write({
+      after: { secretRef: pasted, lower: "paymob_live" },
+      referenceFields: ["secretRef", "lower"],
+    })
+    expect(row.after).toEqual({ secretRef: "***", lower: "***" })
+    expect(JSON.stringify(row)).not.toContain(pasted)
+  })
+
+  it("masks a declared value that is credential-shaped even when it fits the name pattern", async () => {
+    const awsKeyId = "AKIAIOSFODNN7EXAMPLE"
+    const row = await write({
+      after: { secretRef: awsKeyId },
+      referenceFields: ["secretRef"],
+    })
+    expect(row.after).toEqual({ secretRef: "***" })
+    expect(JSON.stringify(row)).not.toContain(awsKeyId)
+  })
+
+  it("masks a reserved platform name that the contract would reject", async () => {
+    const row = await write({
+      after: { secretRef: "PLATFORM_TOTP_ENC_KEY" },
+      referenceFields: ["secretRef"],
+    })
+    expect(row.after).toEqual({ secretRef: "***" })
+  })
+
+  it("does not reach into nested keys or arrays on a top-level declaration", async () => {
+    const row = await write({
+      after: {
+        secretRef: "PAYMOB_TEST",
+        history: [{ secretRef: "PAYMOB_OTHER" }],
+        nested: { secretRef: "PAYMOB_NESTED" },
+      },
+      referenceFields: ["secretRef"],
+    })
+    expect(row.after).toEqual({
+      secretRef: "PAYMOB_TEST",
+      history: [{ secretRef: "***" }],
+      nested: { secretRef: "***" },
+    })
+  })
+
+  it("discloses a nested reference only when its full path is declared", async () => {
+    const row = await write({
+      after: { history: [{ secretRef: "PAYMOB_OTHER" }] },
+      referenceFields: ["history.0.secretRef"],
+    })
+    expect(row.after).toEqual({ history: [{ secretRef: "PAYMOB_OTHER" }] })
+  })
+
+  it("masks a declared reference that is not a string", async () => {
+    const row = await write({
+      after: { secretRef: { name: "PAYMOB_TEST" }, other: ["PAYMOB_TEST"] },
+      referenceFields: ["secretRef", "other"],
+    })
+    expect(row.after).toEqual({ secretRef: "***", other: "***" })
+  })
+})

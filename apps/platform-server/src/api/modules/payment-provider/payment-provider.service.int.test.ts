@@ -68,6 +68,55 @@ describe("payment providers: secretRef and config safeguards (integration)", () 
     expect((event!.after as { reason: unknown }).reason).toBe("switch host")
   })
 
+  it("records which secret reference was wired, while config credentials stay masked (#2226)", async () => {
+    const admin = await makeAdmin()
+    const created = await createPaymentProvider(
+      db,
+      admin,
+      { code: "paymob", name: "Paymob", environment: "test", sort: 0, countries: [], currencies: [], secretRef: "PAYMOB_TEST", config: { baseUrl: "https://a.example.com", apiKey: "super-secret-value" } },
+      ctx,
+      has
+    )
+    expect(created.success).toBe(true)
+    const id = created.success ? created.data.id : ""
+
+    const [createdEvent] = await auditFor(id, PLATFORM_AUDIT_ACTIONS.PAYMENT_PROVIDER_CREATED)
+    const after = createdEvent!.after as { secretRef: string; refStatus: string; config: Record<string, unknown> }
+    // The reference is the row's answer to "which secret did this admin wire".
+    expect(after.secretRef).toBe("PAYMOB_TEST")
+    // Presence is recorded beside it rather than gating it; this test's `has` returns false.
+    expect(after.refStatus).toBe("missing")
+    // The credential beside it is still masked, in the same snapshot.
+    expect(after.config).toEqual({ baseUrl: "https://a.example.com", apiKey: "***" })
+    expect(JSON.stringify(createdEvent)).not.toContain("super-secret-value")
+
+    const updated = await updatePaymentProvider(db, admin, id, { secretRef: "PAYMOB_LIVE" }, ctx, has)
+    expect(updated.success).toBe(true)
+    const [updatedEvent] = await auditFor(id, PLATFORM_AUDIT_ACTIONS.PAYMENT_PROVIDER_UPDATED)
+    expect((updatedEvent!.before as { secretRef: string }).secretRef).toBe("PAYMOB_TEST")
+    expect((updatedEvent!.after as { secretRef: string }).secretRef).toBe("PAYMOB_LIVE")
+  })
+
+  it("records a configured reference as configured without changing what is disclosed (#2226)", async () => {
+    const admin = await makeAdmin()
+    const configured = (name: string) => name === "PAYMOB_TEST"
+    const created = await createPaymentProvider(
+      db,
+      admin,
+      { code: "paymob2", name: "Paymob 2", environment: "test", sort: 1, countries: [], currencies: [], secretRef: "PAYMOB_TEST", config: { baseUrl: "https://a.example.com" } },
+      ctx,
+      configured
+    )
+    expect(created.success).toBe(true)
+    const id = created.success ? created.data.id : ""
+
+    const [event] = await auditFor(id, PLATFORM_AUDIT_ACTIONS.PAYMENT_PROVIDER_CREATED)
+    const after = event!.after as { secretRef: string; refStatus: string }
+    // Same disclosure, different presence fact: the row varies with the world, not with the action.
+    expect(after.secretRef).toBe("PAYMOB_TEST")
+    expect(after.refStatus).toBe("configured")
+  })
+
   it("masks a credential-like value already stored, in the response and in the audit snapshot", async () => {
     const admin = await makeAdmin()
     const [row] = await db
