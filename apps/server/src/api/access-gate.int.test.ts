@@ -125,3 +125,132 @@ describe("access gate (real database)", () => {
     expect(await partyCount()).toBe(before)
   })
 })
+
+/**
+ * #2239: the state the walk actually found. A trial whose `trial_ends_at` has passed, with the
+ * lifecycle sweep **not** run since, so the stored snapshot still says `full`. Before the request
+ * path read the subscription row, every write here passed while the banner said the trial was over.
+ *
+ * The other two cases in the same block are the ones a gate written against `status === "expired"`
+ * would break: a trial that has not ended must stay writable, and a cancelled paid plan must not be
+ * refused for what the fallback plan still allows.
+ */
+describe("access gate judges the request by the subscription, not only the snapshot (#2239)", () => {
+  let t: TestApp
+  let db: typeof import("./db.js").db
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("./db.js")).db
+  })
+
+  const plan = async () => {
+    const [row] = await db
+      .insert(plans)
+      .values({
+        code: `access_gate_2239_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        name: "Access gate 2239",
+        tier: 1,
+        isPublic: false,
+        isPurchasable: false,
+      })
+      .returning()
+    return row!
+  }
+
+  const orgWith = async (values: {
+    status: "trialing" | "canceled" | "active"
+    trialEndsAt?: Date | null
+    trialLapsedAt?: Date | null
+    canceledAt?: Date | null
+  }) => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const p = await plan()
+    // One live subscription per organisation is a database invariant, and creation already
+    // subscribes the organisation on the shipped default (#1736), so this replaces it.
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, org.id))
+    await db.insert(subscriptions).values({
+      orgId: org.id,
+      planId: p.id,
+      status: values.status,
+      trialEndsAt: values.trialEndsAt ?? null,
+      trialLapsedAt: values.trialLapsedAt ?? null,
+      canceledAt: values.canceledAt ?? null,
+    })
+    return { owner, org }
+  }
+
+  const party = (name: string) => ({
+    partyType: "ORGANIZATION",
+    displayName: name,
+    roles: ["CUSTOMER"],
+  })
+
+  it("refuses the write when the trial has ended and no sweep has run", async () => {
+    const { owner, org } = await orgWith({
+      status: "trialing",
+      trialEndsAt: new Date(Date.now() - 86_400_000),
+    })
+    // The premise of the bug: nothing recomputed, so the stored state is still permissive.
+    expect((await getEntitlementSnapshot(db, org.id)).accessState).toBe("full")
+
+    const base = `/party/organizations/${org.id}/parties`
+    const refused = expectFailure(
+      await owner.api.post(base, { json: party("Too Late Co") }),
+      403
+    ) as { code?: string }
+    expect(refused.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
+
+    // Reads stay open: the customer can still see what it has. This holds because the change
+    // refuses the write at the request path and writes nothing, so the snapshot and the module
+    // states are exactly as they were. It does **not** cover the state a lifecycle sweep creates:
+    // once the sweep stores `restricted`, a module that was live resolves `winding_down`,
+    // `isModuleEffective` calls that `frozen`, and the module gate refuses reads too. That read
+    // path is its own defect (#2239's remaining half) and this change neither causes nor fixes it.
+    const list = expectOk(
+      await owner.api.get(base, {
+        query: { role: "CUSTOMER", page: 1, pageSize: 20 },
+      }),
+      200
+    )
+    expect(list).toBeTruthy()
+
+    // And nothing wrote.
+    expect(
+      (
+        await db
+          .select({ n: count() })
+          .from(parties)
+          .where(eq(parties.orgId, org.id))
+      )[0]!.n
+    ).toBe(0)
+  })
+
+  it("still accepts the write from a trial that has not ended", async () => {
+    const { owner, org } = await orgWith({
+      status: "trialing",
+      trialEndsAt: new Date(Date.now() + 86_400_000),
+    })
+    expectOk(
+      await owner.api.post(`/party/organizations/${org.id}/parties`, {
+        json: party("Still Trialing Co"),
+      }),
+      201
+    )
+  })
+
+  it("does not refuse a cancelled plan that never lapsed a trial", async () => {
+    // Restricted only for what exceeds the default plan, which a fresh organisation does not.
+    const { owner, org } = await orgWith({
+      status: "canceled",
+      canceledAt: new Date(Date.now() - 86_400_000),
+      trialLapsedAt: null,
+    })
+    expectOk(
+      await owner.api.post(`/party/organizations/${org.id}/parties`, {
+        json: party("Fallback Plan Co"),
+      }),
+      201
+    )
+  })
+})

@@ -10,6 +10,7 @@ const base = `/party/organizations/${ORG}/parties`
 const portFor = (accessState: string): EntitlementPort =>
   ({
     snapshot: async () => ({ accessState }),
+    accessStateForRequest: async () => accessState,
   }) as unknown as EntitlementPort
 
 const appWith = (accessState: string) => {
@@ -97,10 +98,49 @@ describe("access gate middleware (#1087)", () => {
       snapshot: async () => {
         throw new Error("no snapshot")
       },
+      accessStateForRequest: async () => {
+        throw new Error("no snapshot")
+      },
     } as unknown as EntitlementPort
     const app = new Hono()
     app.use("/*", createAccessGate(port))
     app.all("/*", (c) => c.json({ ok: true }))
     expect((await app.request(base, { method: "POST" })).status).toBe(200)
+  })
+})
+
+/**
+ * #2239: the gate has to judge the request by the state the subscription says, not only by the
+ * snapshot a job writes. A stored `full` with an ended trial is the exact hole: the row says the
+ * trial has passed, the snapshot has not been recomputed, and every write was passing.
+ */
+describe("access gate reads the request-time state (#2239)", () => {
+  it("refuses a write when the snapshot is stale but the trial has ended", async () => {
+    const app = new Hono()
+    const port = {
+      snapshot: async () => ({ accessState: "full" }),
+      accessStateForRequest: async () => "restricted",
+    } as unknown as EntitlementPort
+    app.use("/*", createAccessGate(port))
+    app.all("/*", (c) => c.json({ ok: true }))
+
+    const res = await app.request(base, { method: "POST" })
+    expect(res.status).toBe(403)
+    expect(await res.json()).toMatchObject({
+      code: "SUBSCRIPTION_ACCESS_RESTRICTED",
+    })
+  })
+
+  it("still lets a read through in that state", async () => {
+    const app = new Hono()
+    const port = {
+      snapshot: async () => ({ accessState: "full" }),
+      accessStateForRequest: async () => "restricted",
+    } as unknown as EntitlementPort
+    app.use("/*", createAccessGate(port))
+    app.all("/*", (c) => c.json({ ok: true }))
+
+    const res = await app.request(base, { method: "GET" })
+    expect(res.status).toBe(200)
   })
 })
