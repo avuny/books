@@ -1,4 +1,7 @@
-import { SecretRefSchema } from "@avuny/contracts/platform-admin"
+import {
+  AUDIT_SECRET_VALUE_PATTERN,
+  isDeclaredSecretReference,
+} from "@avuny/contracts/platform-admin"
 import { platformAuditEvents, type Database } from "@avuny/db"
 
 export interface PlatformAuditEntry {
@@ -44,19 +47,14 @@ const SECRET_KEY = /(secret|token|passw|credential|private|apikey|api_key|hmac|b
  * row. Unstructured high-entropy secrets under an innocuous key are therefore
  * caught by the key rule or not at all; the trade is deliberate.
  */
-const SECRET_VALUE =
-  /^(?:[sprk]k_(?:live|test)_|AKIA[0-9A-Z]{16}$|gh[pousr]_[A-Za-z0-9]{20,}$|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.|Bearer\s+\S+$|-----BEGIN [A-Z ]*PRIVATE KEY-----)/
+const SECRET_VALUE = AUDIT_SECRET_VALUE_PATTERN
 
 /**
- * A declared reference is still shown only if it really is one: the contract's own
- * `SecretRefSchema` must accept it (environment-variable name, not a reserved
- * platform name) and it must not be credential-shaped. Both tests narrow; neither
- * widens what the masker does on its own.
+ * A declared reference is still shown only if it really is one. The predicate lives in
+ * `@avuny/contracts/platform-admin` (`isDeclaredSecretReference`) because the audit READ path has
+ * to ask the same question (#2236): two copies would let the read side answer a weaker one.
  */
-const isDeclaredReference = (value: unknown): boolean =>
-  typeof value === "string" &&
-  SecretRefSchema.safeParse(value).success &&
-  !SECRET_VALUE.test(value)
+const isDeclaredReference = isDeclaredSecretReference
 
 const maskValue = (
   value: unknown,

@@ -174,3 +174,48 @@ describe("writePlatformAudit", () => {
     expect(row!.resourceId).toBe(`res-${tag}`)
   })
 })
+
+/**
+ * #2236: the read path masked `secretRef` on its key name, so the list and the CSV hid the
+ * reference the row holds open. The row is inserted straight into the table, the way the write
+ * path leaves it, and both readers are asserted: the reference is shown, a credential-shaped value
+ * under another key is still masked, and the file agrees with the screen.
+ */
+describe("the read path shows a declared reference (#2236)", () => {
+  const refResource = `platform-audit-ref-${tag}`
+  const secret = "sk_live_51H8xQ2neverstorethis"
+
+  beforeAll(async () => {
+    await insertEvent({
+      occurredAt: NOW,
+      resourceName: refResource,
+      after: {
+        code: "paymob",
+        secretRef: "PAYMOB_TEST",
+        refStatus: "missing",
+        apiKey: secret,
+      },
+    })
+  })
+
+  it("shows secretRef in the list and still masks a credential-shaped value", async () => {
+    const listed = await listPlatformAudit(db, { resource: refResource, limit: 10 })
+    expect(listed.success).toBe(true)
+    if (!listed.success) return
+    const row = listed.data.items[0]!
+    expect(row.after).toMatchObject({
+      code: "paymob",
+      secretRef: "PAYMOB_TEST",
+      refStatus: "missing",
+    })
+    expect(row.after!.apiKey).toBe("***")
+  })
+
+  it("writes the same reference and the same mask into the CSV", async () => {
+    const exported = await exportPlatformAudit(db, { resource: refResource })
+    expect(exported.success).toBe(true)
+    if (!exported.success) return
+    expect(exported.data.content).toContain("PAYMOB_TEST")
+    expect(exported.data.content).not.toContain(secret)
+  })
+})
