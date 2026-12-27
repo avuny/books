@@ -429,6 +429,13 @@ module.exports = async ({ context, github, core }) => {
         `decided from the file list)`
     )
   }
+  // #2231: until `Change tier` has finished successfully, whether a tier-gated job runs at all
+  // is not yet known, so an absent one is `waiting`, not `broken`. The tier job is the thing that
+  // decides, and calling its own queue a broken suite is the most alarming shape the row can take
+  // for the least alarming cause.
+  const tierSettled =
+    Boolean(tierRun) && tierRun.status === 'completed' && tierRun.conclusion === 'success'
+
   // The Web e2e shard count is itself a change a head can carry (#1605): a head that
   // renames the shards from ten to twelve produces only `(N/12)` names, while the
   // policy on `dev` still requires `(N/10)`, so requiring the exact names deadlocks
@@ -462,18 +469,29 @@ module.exports = async ({ context, github, core }) => {
     }
   }
   const incomplete = []
+  // Set when the whole incomplete list is `waiting` (#2231). It publishes as a neutral row rather
+  // than a failing one, and only when nothing else failed.
+  let pendingIncomplete = ''
   if (e2eAlternative) {
     const { requiredTotal, alternativeTotal, alternativeNames } = e2eAlternative
     const alternativeIncomplete = []
     for (const name of alternativeNames) {
       const run = newestByName.get(name)
       if (!run) {
-        alternativeIncomplete.push({
-          kind: 'broken',
-          text: cancelledOnly.has(name)
-            ? `${name} - cancelled, no successful run on this head`
-            : `${name} - no run on this head`,
-        })
+        const cancelled = cancelledOnly.has(name)
+        if (!tierSettled && !cancelled) {
+          alternativeIncomplete.push({
+            kind: 'waiting',
+            text: `${name} - not started (waiting for Change tier)`,
+          })
+        } else {
+          alternativeIncomplete.push({
+            kind: 'broken',
+            text: cancelled
+              ? `${name} - cancelled, no successful run on this head`
+              : `${name} - no run on this head`,
+          })
+        }
       } else if (run.status !== 'completed') {
         alternativeIncomplete.push({ kind: 'waiting', text: `${name} - ${run.status}` })
       } else if (run.conclusion !== 'success') {
@@ -505,12 +523,20 @@ module.exports = async ({ context, github, core }) => {
       }
     }
     if (!run) {
-      incomplete.push({
-        kind: 'broken',
-        text: cancelledOnly.has(req.name)
-          ? `${req.name} - cancelled, no successful run on this head`
-          : `${req.name} - no run on this head`,
-      })
+      const cancelled = cancelledOnly.has(req.name)
+      if (req.tierGated && !tierSettled && !cancelled) {
+        incomplete.push({
+          kind: 'waiting',
+          text: `${req.name} - not started (waiting for Change tier)`,
+        })
+      } else {
+        incomplete.push({
+          kind: 'broken',
+          text: cancelled
+            ? `${req.name} - cancelled, no successful run on this head`
+            : `${req.name} - no run on this head`,
+        })
+      }
     } else if (run.status !== 'completed') {
       incomplete.push({ kind: 'waiting', text: `${req.name} - ${run.status}` })
     } else if (run.conclusion === 'success') {
@@ -533,13 +559,17 @@ module.exports = async ({ context, github, core }) => {
       : `A job that is missing, cancelled or failed is not a pass. Dispatch the workflow ` +
         `again (\`gh workflow run tests.yml --ref <branch>\`) and let it finish, then ` +
         `re-run the gate.`
-    fails.push(
+    const incompleteMessage =
       `The suite is not complete on head ${short}:\n- ${incomplete
         .map((entry) => entry.text)
         .join('\n- ')}\n\n` +
-        `A head merges only when every job in \`tests.yml\` and \`deploy.yml\` that runs ` +
-        `on a pull request has finished successfully on that head. ${remedy}`
-    )
+      `A head merges only when every job in \`tests.yml\` and \`deploy.yml\` that runs ` +
+      `on a pull request has finished successfully on that head. ${remedy}`
+    // #2231: when every entry is `waiting`, this is a timing artefact, not a verdict. Publishing
+    // it as a failure is what trains readers to ignore red, so it is held back and published as a
+    // neutral row below - after any real failure has had its chance to publish instead.
+    if (stillGoing) pendingIncomplete = incompleteMessage
+    else fails.push(incompleteMessage)
   } else {
     notes.push(`${required.length} required check(s) present and successful`)
   }
@@ -802,6 +832,20 @@ module.exports = async ({ context, github, core }) => {
       notes.join('\n')
     )
     core.setFailed(fails.join('\n\n'))
+    return
+  }
+
+  if (pendingIncomplete) {
+    await publish(
+      'neutral',
+      `#${number} head ${short}: suite still running, not yet evaluated`,
+      pendingIncomplete + (uncountedNote ? `\n\n${uncountedNote}` : ''),
+      notes.join('\n')
+    )
+    core.info(
+      `#${number} head ${short}: the suite has not finished, so there is no verdict yet. ` +
+        `This row is not a pass and not a failure.`
+    )
     return
   }
 
