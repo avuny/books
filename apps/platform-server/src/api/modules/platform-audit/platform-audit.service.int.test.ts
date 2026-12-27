@@ -182,40 +182,56 @@ describe("writePlatformAudit", () => {
  * under another key is still masked, and the file agrees with the screen.
  */
 describe("the read path shows a declared reference (#2236)", () => {
-  const refResource = `platform-audit-ref-${tag}`
+  // The exemption is per resource, so this fixture uses the real resource value: a tag-shaped
+  // resource name would prove nothing, because an unlisted resource is meant to get no exemption.
+  // Rows from other runs and other tests share the resource, so every assertion is scoped to this
+  // fixture's own `resource_id`.
+  const resourceId = `ref-${tag}`
   const secret = "sk_live_51H8xQ2neverstorethis"
 
   beforeAll(async () => {
-    await insertEvent({
+    await db.insert(platformAuditEvents).values({
       occurredAt: NOW,
-      resourceName: refResource,
+      adminId,
+      action: "created",
+      resource: "payment-provider",
+      resourceId,
       after: {
         code: "paymob",
         secretRef: "PAYMOB_TEST",
         refStatus: "missing",
         apiKey: secret,
       },
+      ipAddress: "203.0.113.7",
     })
   })
 
   it("shows secretRef in the list and still masks a credential-shaped value", async () => {
-    const listed = await listPlatformAudit(db, { resource: refResource, limit: 10 })
+    const listed = await listPlatformAudit(db, {
+      resource: "payment-provider",
+      limit: 200,
+    })
     expect(listed.success).toBe(true)
     if (!listed.success) return
-    const row = listed.data.items[0]!
-    expect(row.after).toMatchObject({
+    const row = listed.data.items.find((item) => item.resourceId === resourceId)
+    expect(row).toBeTruthy()
+    expect(row!.after).toMatchObject({
       code: "paymob",
       secretRef: "PAYMOB_TEST",
       refStatus: "missing",
     })
-    expect(row.after!.apiKey).toBe("***")
+    expect(row!.after!.apiKey).toBe("***")
   })
 
   it("writes the same reference and the same mask into the CSV", async () => {
-    const exported = await exportPlatformAudit(db, { resource: refResource })
+    const exported = await exportPlatformAudit(db, { resource: "payment-provider" })
     expect(exported.success).toBe(true)
     if (!exported.success) return
-    expect(exported.data.content).toContain("PAYMOB_TEST")
-    expect(exported.data.content).not.toContain(secret)
+    const line = exported.data.content
+      .split("\r\n")
+      .find((row) => row.includes(resourceId))
+    expect(line).toBeTruthy()
+    expect(line).toContain("PAYMOB_TEST")
+    expect(line).not.toContain(secret)
   })
 })

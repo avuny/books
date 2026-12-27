@@ -1,4 +1,5 @@
 import { z } from "@avuny/zod"
+import { PLATFORM_AUDIT_RESOURCES } from "./constants.js"
 import {
   PAYMENT_PROVIDER_REFERENCE_FIELDS,
   SecretRefSchema,
@@ -93,7 +94,9 @@ export const isDeclaredSecretReference = (value: unknown): boolean =>
  * name or from a value's shape on its own, which is the rule the write path already follows.
  */
 export function auditReferenceFieldsFor(resource: string): readonly string[] {
-  return resource === "payment-provider" ? PAYMENT_PROVIDER_REFERENCE_FIELDS : []
+  return resource === PLATFORM_AUDIT_RESOURCES.PAYMENT_PROVIDER
+    ? PAYMENT_PROVIDER_REFERENCE_FIELDS
+    : []
 }
 
 const AUDIT_MASK_MAX_DEPTH = 8

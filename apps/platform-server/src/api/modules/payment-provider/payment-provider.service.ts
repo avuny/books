@@ -3,6 +3,7 @@ import { paymentProviders, type DB, type PlatformAdmin } from "@avuny/db"
 import {
   PAYMENT_PROVIDER_REFERENCE_FIELDS,
   PLATFORM_AUDIT_ACTIONS,
+  PLATFORM_AUDIT_RESOURCES,
   PaymentProviderErrorCode as Code,
   maskGatewayConfig,
   type CreatePaymentProvider,
@@ -102,7 +103,7 @@ export async function createPaymentProvider(
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.PAYMENT_PROVIDER_CREATED,
-      resource: "payment-provider",
+      resource: PLATFORM_AUDIT_RESOURCES.PAYMENT_PROVIDER,
       resourceId: row!.id,
       after: snapshot(row!, has),
       // `secretRef` is an environment-variable name the contract validated on the way in
@@ -141,7 +142,7 @@ export async function updatePaymentProvider(
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.PAYMENT_PROVIDER_UPDATED,
-      resource: "payment-provider",
+      resource: PLATFORM_AUDIT_RESOURCES.PAYMENT_PROVIDER,
       resourceId: providerId,
       before: snapshot(before, has),
       after: { ...snapshot(row!, has), reason: reason ?? null },
