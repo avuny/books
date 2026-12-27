@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { fakeGatewayFactory, hmacSha256Hex } from "./fake-gateway.js"
+import { fakeGatewayFactory } from "./fake-gateway.js"
+import { hmacSha256Hex } from "./crypto.js"
 import { parseSecrets } from "./gateway-factory.js"
 
 const make = (webhookSecret = "s3cret") =>

@@ -1,6 +1,6 @@
 import type { BillingProvider, ProviderEvent } from "./provider-port.js"
 import type { GatewayFactory, GatewayContext } from "./gateway-factory.js"
-import { hmacSha256Hex, timingSafeEqual } from "./fake-gateway.js"
+import { hmacSha256Hex, timingSafeEqual } from "./crypto.js"
 
 /**
  * Stripe adapter: hosted Checkout Session (one-off payment for an invoice), plain REST so it runs on
@@ -46,6 +46,7 @@ export const createStripeGateway = (
 
   return {
     code: "stripe",
+    capabilities: { refund: false },
     async createCheckout(req) {
       if (!secretKey) throw new Error("STRIPE_NOT_CONFIGURED")
       if (!req.amountMinor || !req.invoiceId)
@@ -74,7 +75,9 @@ export const createStripeGateway = (
         headers: {
           Authorization: `Bearer ${secretKey}`,
           "Content-Type": "application/x-www-form-urlencoded",
-          "Idempotency-Key": `checkout-${req.invoiceId}-${req.amountMinor}-${Date.now().toString(36)}`,
+          // Deterministic from the checkout itself: a retry for the same invoice and
+          // amount replays the same Stripe session instead of opening a second one.
+          "Idempotency-Key": `checkout-${req.invoiceId}-${req.amountMinor}`,
         },
         body: form.toString(),
       })

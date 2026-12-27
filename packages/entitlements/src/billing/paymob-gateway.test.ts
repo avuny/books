@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
   createPaymobGateway,
   hmacSha512Hex,
@@ -78,7 +78,7 @@ describe("paymob adapter", () => {
       cancelUrl: "https://books.example/billing",
       invoiceId: "abc",
       amountMinor: 90000,
-      buyer: { name: "Sara Ali", email: "s@x.io" },
+      buyer: { name: "Sara Ali", email: "s@x.io", country: "SA" },
     })
     expect(seen!.url).toBe("https://accept.paymob.com/v1/intention/")
     expect(seen!.auth).toBe("Token sk_test")
@@ -93,6 +93,11 @@ describe("paymob adapter", () => {
       "https://accept.paymob.com/unifiedcheckout/?publicKey=pk_test&clientSecret=cs_1"
     )
     expect(s.providerSessionRef).toMatch(/^inv-abc-/)
+    // Country comes from the buyer's billing data, never hardcoded.
+    expect(
+      (seen!.body.billing_data as Record<string, unknown>).country
+    ).toBe("SA")
+    expect(g.capabilities?.refund).toBe(false)
   })
 
   it("fails clearly when not configured or the gateway errors", async () => {
@@ -147,17 +152,42 @@ describe("paymob adapter", () => {
     ])
   })
 
-  it("maps failure, and ignores pending, refunded and other types", async () => {
+  it("maps failure, and ignores pending and other types", async () => {
     const fail = await signedCallback(obj({ success: false }))
     expect((await gw().parseWebhook(fail.raw, fail.headers))[0]).toMatchObject({
       type: "payment_failed",
     })
-    for (const o of [obj({ pending: true }), obj({ is_refunded: true })]) {
-      const c = await signedCallback(o)
-      expect(await gw().parseWebhook(c.raw, c.headers)).toEqual([])
-    }
+    const pending = await signedCallback(obj({ pending: true }))
+    expect(await gw().parseWebhook(pending.raw, pending.headers)).toEqual([])
     const other = await signedCallback(obj(), "TOKEN")
     expect(await gw().parseWebhook(other.raw, other.headers)).toEqual([])
+  })
+
+  it("handles a refunded callback as a refund_succeeded money record", async () => {
+    const c = await signedCallback(obj({ is_refunded: true }))
+    const events = await gw().parseWebhook(c.raw, c.headers)
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: "refund_succeeded",
+        eventId: "txn_9001",
+        providerPaymentRef: "inv-abc-1",
+        amountMinor: 90000,
+        currency: "EGP",
+      }),
+    ])
+  })
+
+  it("logs a voided callback instead of silently dropping it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const c = await signedCallback(obj({ is_voided: true }))
+      expect(await gw().parseWebhook(c.raw, c.headers)).toEqual([])
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("txn_9001")
+      )
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it("rejects tampered, unsigned and wrongly signed callbacks", async () => {
