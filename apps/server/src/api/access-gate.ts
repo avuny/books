@@ -91,7 +91,7 @@ export function createAccessGate(
     if (!orgId) return next()
     let accessState: string
     try {
-      accessState = (await port.snapshot(orgId)).accessState
+      accessState = await port.accessStateForRequest(orgId)
     } catch {
       return next()
     }
