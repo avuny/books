@@ -727,7 +727,7 @@ describe("ruleCoverage (#1816)", () => {
 describe("returns without a credit note (#2164 option C)", () => {
   const PERSON = "user-1"
   const ORG = "org-1"
-  const tx = (fn: (t?: unknown) => unknown) => fn(undefined)
+  const tx = async <T,>(fn: (t: Tx) => Promise<T>): Promise<T> => fn(undefined as unknown as Tx)
 
   const build = (rows: Row[], count: number, allowed: boolean) => {
     const repository = {
