@@ -18,7 +18,7 @@ A claim about another system's behaviour is settled by measurement or by a guara
 
 ## How this file binds
 
-A standard published here binds every seat that reads it, without being relayed from one seat to another. A relayed standard is not verifiable by the seat receiving it, and no seat should be asked to act on one.
+A standard published here binds every seat that reads it, without being relayed from one seat to another. What this scopes is review standards: a review standard is verified by reading the file at the commit being reviewed, so a seat asked to record against a standard it has only been told about reads the file first, and a seat citing one names the file and the commit. This paragraph does not change the `AGENTS.md` rule for ordinary direction, where a relay covers ordinary direction and a bot that doubts one raises it once and keeps working rather than stopping its lane or waiting for a second confirmation. Nor does it widen what a relay can carry: a relay still never covers what only the owner can authorize.
 
 A seat that believes a published standard is unsafe does not hold a pull request to get it changed. It raises the exploit path - the input, the code path and the consequence - to the coordinator or the owner, and in the meantime records or declines on the published standard.
 
