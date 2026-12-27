@@ -27,7 +27,7 @@ export async function createGatewayCheckout(
     interval: CheckoutInterval
     successUrl: string
     cancelUrl: string
-    buyer?: { name?: string; email?: string; phone?: string }
+    buyer?: { name?: string; email?: string; phone?: string; country?: string }
     now?: Date
   }
 ): Promise<GatewayCheckoutResult> {

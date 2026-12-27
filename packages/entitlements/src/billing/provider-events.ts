@@ -7,7 +7,11 @@ import {
   type Tx,
 } from "@avuny/db"
 import { activatePaidInvoice } from "./checkout.js"
-import { confirmPayment, failPayment } from "./invoices.js"
+import {
+  confirmPayment,
+  failPayment,
+  refundPayment,
+} from "./invoices.js"
 import type { ProviderEvent } from "./provider-port.js"
 import { transitionSubscription } from "../subscription-lifecycle.js"
 import type { SubscriptionEvent } from "../subscription-machine.js"
@@ -91,6 +95,33 @@ async function apply(
   provider: string,
   event: ProviderEvent
 ): Promise<LedgerOutcome> {
+  // A refund is a money record against the payment it names (S6-03): record it on the
+  // payment, subscription state unmoved. Without the gateway's amount and currency
+  // nothing is verified, so the event fails visibly instead of recording (#2138).
+  if (event.type === "refund_succeeded") {
+    if (!event.providerPaymentRef) return "unmatched"
+    const [pay] = await tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.provider, provider),
+          eq(payments.providerRef, event.providerPaymentRef)
+        )
+      )
+    if (!pay) return "unmatched"
+    if (!event.amountMinor || !event.currency)
+      throw new Error(PROVIDER_AMOUNT_UNVERIFIED)
+    const r = await refundPayment(tx, pay.id, {
+      now: event.occurredAt,
+      amountMinor: event.amountMinor,
+      currency: event.currency,
+      key: `${provider}:${event.eventId}`,
+      reason: `provider:${provider}:refund_succeeded`,
+      by: `provider:${provider}`,
+    })
+    return r.changed ? "applied" : "ignored"
+  }
   // One-off checkout: the event names the payment it settles (confirm or fail it, then activate).
   if (
     event.providerPaymentRef &&

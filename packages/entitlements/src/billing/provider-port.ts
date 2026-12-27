@@ -48,7 +48,7 @@ export interface CheckoutRequest {
   amountMinor?: number
   description?: string
   /** Who is paying, for gateways that require billing data. */
-  buyer?: { name?: string; email?: string; phone?: string }
+  buyer?: { name?: string; email?: string; phone?: string; country?: string }
 }
 
 export interface CheckoutSession {
@@ -67,6 +67,11 @@ export interface RefundRequest {
 
 export interface BillingProvider {
   readonly code: string
+  /**
+   * What this adapter can actually do, advertised up front so callers never discover a
+   * missing capability by calling it. Absent means the port's full surface.
+   */
+  readonly capabilities?: { refund: boolean }
   createCheckout(req: CheckoutRequest): Promise<CheckoutSession>
   cancel(providerSubscriptionRef: string, immediately: boolean): Promise<void>
   refund(req: RefundRequest): Promise<{ providerRefundRef: string }>
