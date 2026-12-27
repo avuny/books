@@ -842,9 +842,13 @@ module.exports = async ({ context, github, core }) => {
       pendingIncomplete + (uncountedNote ? `\n\n${uncountedNote}` : ''),
       notes.join('\n')
     )
+    // Written where the next reader of this file will meet it (#2231, and the owner's condition on
+    // it): neutral is never a pass. `success` is the only conclusion a press may rest on. Neutral
+    // means the gate did not reach a verdict - a draft, or a suite still running - so a reader must
+    // not reason it into an approval, and `docs/ops/merge-gate.md` says the same in prose.
     core.info(
       `#${number} head ${short}: the suite has not finished, so there is no verdict yet. ` +
-        `This row is not a pass and not a failure.`
+        `This row is neutral: not a pass, not a failure, and nothing may be pressed on it.`
     )
     return
   }
