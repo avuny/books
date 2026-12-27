@@ -55,6 +55,7 @@
     "src/api/modules/dashboard/dashboard.activity.int.test.ts": 3,
     "src/api/modules/dashboard/dashboard.attention.int.test.ts": 7.6,
     "src/api/modules/dashboard/dashboard.edges.int.test.ts": 6.5,
+    "src/api/modules/dashboard/dashboard.hr-explain.int.test.ts": 6.5,
     "src/api/modules/dashboard/dashboard.isolation.int.test.ts": 4.3,
     "src/api/modules/dashboard/dashboard.layout-latency.int.test.ts": 6.6,
     "src/api/modules/dashboard/dashboard.ledger.int.test.ts": 18.3,
