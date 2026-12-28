@@ -565,11 +565,32 @@ module.exports = async ({ context, github, core }) => {
         .join('\n- ')}\n\n` +
       `A head merges only when every job in \`tests.yml\` and \`deploy.yml\` that runs ` +
       `on a pull request has finished successfully on that head. ${remedy}`
-    // #2231: when every entry is `waiting`, this is a timing artefact, not a verdict. Publishing
-    // it as a failure is what trains readers to ignore red, so it is held back and published as a
-    // neutral row below - after any real failure has had its chance to publish instead.
-    if (stillGoing) pendingIncomplete = incompleteMessage
-    else fails.push(incompleteMessage)
+    // #1377: a ready head on a base other than `dev` or `main` never runs the browser
+    // suite (`scripts/ci-tier.mjs` gives it `e2e: false`), so its shards are missing by
+    // construction, not by breakage. Reporting twelve phantom missing jobs and advising
+    // a re-dispatch that cannot work names neither the state nor the remedy. Name the
+    // unsupported base and the allowed bases instead. This stays a failure - the head
+    // still cannot merge - and it is deliberately not an early return: rule 0 above
+    // (a feature-base head closing an issue) and a stacked head whose suite somehow
+    // completed keep exactly the verdicts they had.
+    const unsupportedBase =
+      pr.base && pr.base.ref && pr.base.ref !== 'dev' && pr.base.ref !== 'main'
+    const e2eIncomplete = incomplete.some((entry) => entry.text.startsWith('Web e2e tests ('))
+    if (unsupportedBase && e2eIncomplete) {
+      fails.push(
+        `#${number} has an unsupported base: \`${pr.base.ref}\`. The browser suite ` +
+          `runs only on a ready head based on \`dev\` or \`main\`, so the Web e2e ` +
+          `shards will never run on this base and this head can never complete the ` +
+          `suite here. Retarget the pull request at \`dev\` (or \`main\` for a ` +
+          `release head); do not dispatch \`tests.yml\` again on this base, it ` +
+          `cannot produce the missing shards.`
+      )
+    } else if (stillGoing) {
+      // #2231: when every entry is `waiting`, this is a timing artefact, not a verdict. Publishing
+      // it as a failure is what trains readers to ignore red, so it is held back and published as a
+      // neutral row below - after any real failure has had its chance to publish instead.
+      pendingIncomplete = incompleteMessage
+    } else fails.push(incompleteMessage)
   } else {
     notes.push(`${required.length} required check(s) present and successful`)
   }

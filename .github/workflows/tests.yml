@@ -168,6 +168,42 @@ jobs:
               },
             })
 
+      # #1377: on a draft head the browser shards are skipped by design, but nothing on
+      # the head said why - the reason lived in this job's summary line, a job log. A
+      # reader could not tell "draft, not evaluated" from "skipped because something
+      # broke". Publish the explanation as its own neutral row on the head, next to the
+      # skipped shards. Neutral, never success: undrafting re-runs the head and the
+      # shards themselves replace this as the evidence.
+      - if: github.event.pull_request.draft == true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url')
+            const { owner, repo } = context.repo
+            const ref = context.payload.pull_request?.head?.sha || context.sha
+            const { publishWithRetry } = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/ci-check-run-publish.mjs`).href
+            )
+            await publishWithRetry({
+              publish: async () => {
+                await github.rest.checks.create({
+                  owner,
+                  repo,
+                  name: 'Browser suite',
+                  head_sha: ref,
+                  status: 'completed',
+                  conclusion: 'neutral',
+                  output: {
+                    title: 'Browser suite not evaluated: this head is a draft',
+                    summary:
+                      'The Web e2e shards are skipped on a draft head by design ' +
+                      '(#1377). Marking the pull request ready re-runs this head ' +
+                      'with the browser suite; this row is not merge evidence.',
+                  },
+                })
+              },
+            })
+
   mirror-test-images:
     name: Mirror the test images
     # Before any job that starts the database (#1751). The images live in this repository's registry

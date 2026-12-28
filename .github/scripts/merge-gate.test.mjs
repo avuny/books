@@ -334,6 +334,28 @@ test("a draft is left alone, and not evaluated reads neutral, never success (#12
   assert.match(out.text, /draft/)
 })
 
+test("a draft head with skipped browser shards is not a failure (#1377)", async () => {
+  const skippedShards = greenChecks.map((check) =>
+    check.name.startsWith("Web e2e tests (") ? { ...check, conclusion: "skipped" } : check
+  )
+  const out = await run(pull({ draft: true }), { checkRuns: skippedShards })
+  assert.equal(out.conclusion, "neutral")
+  assert.match(out.text, /draft/)
+})
+
+test("an unsupported base is named, with the allowed bases, not twelve missing shards (#1377)", async () => {
+  const noShards = greenChecks.filter((check) => !check.name.startsWith("Web e2e tests ("))
+  const out = await run(pull({ base: { ref: "feature/x" } }), {
+    comments: [record()],
+    checkRuns: noShards,
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /unsupported base: `feature\/x`/)
+  assert.match(out.text, /`dev` or `main`/)
+  assert.doesNotMatch(out.text, /no run on this head/)
+  assert.doesNotMatch(out.text, /The suite is not complete/)
+})
+
 test("a follow-up re-review in the agent name posted before the cutoff counts as a record (#1288, #1416)", async () => {
   const reReview = record({
     user: { login: "avuny-agent-008[bot]" },
