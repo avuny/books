@@ -173,7 +173,10 @@ jobs:
       # reader could not tell "draft, not evaluated" from "skipped because something
       # broke". Publish the explanation as its own neutral row on the head, next to the
       # skipped shards. Neutral, never success: undrafting re-runs the head and the
-      # shards themselves replace this as the evidence.
+      # shards themselves replace this as the evidence. The row is named for the draft
+      # state it records, because it stays on the same sha after undrafting
+      # (`ready_for_review` does not replace it) and must not read as a live verdict
+      # beside the real shard results.
       - if: github.event.pull_request.draft == true
         uses: actions/github-script@v7
         with:
@@ -189,7 +192,7 @@ jobs:
                 await github.rest.checks.create({
                   owner,
                   repo,
-                  name: 'Browser suite',
+                  name: 'Browser suite (draft)',
                   head_sha: ref,
                   status: 'completed',
                   conclusion: 'neutral',

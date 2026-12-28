@@ -356,6 +356,37 @@ test("an unsupported base is named, with the allowed bases, not twelve missing s
   assert.doesNotMatch(out.text, /The suite is not complete/)
 })
 
+test("an unsupported base still names a failed non-e2e check beside it (#1377)", async () => {
+  const noShardsFailedUnit = greenChecks
+    .filter((check) => !check.name.startsWith("Web e2e tests ("))
+    .map((check) =>
+      check.name === "Unit tests" ? { ...check, conclusion: "failure" } : check
+    )
+  const out = await run(pull({ base: { ref: "feature/x" } }), {
+    comments: [record()],
+    checkRuns: noShardsFailedUnit,
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /unsupported base: `feature\/x`/)
+  assert.match(out.text, /Unit tests - failure/)
+  assert.doesNotMatch(out.text, /Web e2e tests \(\d+\/\d+\) - no run on this head/)
+})
+
+test("an unsupported base with only waiting e2e entries publishes neutral (#1377, #2231)", async () => {
+  const waitingShards = greenChecks.map((check) =>
+    check.name.startsWith("Web e2e tests (")
+      ? { ...check, status: "in_progress", conclusion: null }
+      : check
+  )
+  const out = await run(pull({ base: { ref: "feature/x" } }), {
+    comments: [record()],
+    checkRuns: waitingShards,
+  })
+  assert.equal(out.conclusion, "neutral", out.text)
+  assert.equal(out.failed, false)
+  assert.doesNotMatch(out.text, /unsupported base/)
+})
+
 test("a follow-up re-review in the agent name posted before the cutoff counts as a record (#1288, #1416)", async () => {
   const reReview = record({
     user: { login: "avuny-agent-008[bot]" },

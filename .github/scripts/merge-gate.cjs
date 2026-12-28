@@ -559,12 +559,13 @@ module.exports = async ({ context, github, core }) => {
       : `A job that is missing, cancelled or failed is not a pass. Dispatch the workflow ` +
         `again (\`gh workflow run tests.yml --ref <branch>\`) and let it finish, then ` +
         `re-run the gate.`
-    const incompleteMessage =
-      `The suite is not complete on head ${short}:\n- ${incomplete
+    const incompleteMessageFor = (entries) =>
+      `The suite is not complete on head ${short}:\n- ${entries
         .map((entry) => entry.text)
         .join('\n- ')}\n\n` +
       `A head merges only when every job in \`tests.yml\` and \`deploy.yml\` that runs ` +
       `on a pull request has finished successfully on that head. ${remedy}`
+    const incompleteMessage = incompleteMessageFor(incomplete)
     // #1377: a ready head on a base other than `dev` or `main` never runs the browser
     // suite (`scripts/ci-tier.mjs` gives it `e2e: false`), so its shards are missing by
     // construction, not by breakage. Reporting twelve phantom missing jobs and advising
@@ -576,7 +577,12 @@ module.exports = async ({ context, github, core }) => {
     const unsupportedBase =
       pr.base && pr.base.ref && pr.base.ref !== 'dev' && pr.base.ref !== 'main'
     const e2eIncomplete = incomplete.some((entry) => entry.text.startsWith('Web e2e tests ('))
-    if (unsupportedBase && e2eIncomplete) {
+    // The named base replaces only the e2e entries: every other incomplete check is still
+    // reported below, or a stacked head with a failed unit test would be told only to retarget
+    // and would meet the failure it was never told about. And while every entry is `waiting`
+    // the #2231 neutral hold below wins: a tier that has not settled is a timing artefact,
+    // not a verdict on the base.
+    if (unsupportedBase && e2eIncomplete && !stillGoing) {
       fails.push(
         `#${number} has an unsupported base: \`${pr.base.ref}\`. The browser suite ` +
           `runs only on a ready head based on \`dev\` or \`main\`, so the Web e2e ` +
@@ -585,6 +591,10 @@ module.exports = async ({ context, github, core }) => {
           `release head); do not dispatch \`tests.yml\` again on this base, it ` +
           `cannot produce the missing shards.`
       )
+      const remaining = incomplete.filter(
+        (entry) => !entry.text.startsWith('Web e2e tests (')
+      )
+      if (remaining.length > 0) fails.push(incompleteMessageFor(remaining))
     } else if (stillGoing) {
       // #2231: when every entry is `waiting`, this is a timing artefact, not a verdict. Publishing
       // it as a failure is what trains readers to ignore red, so it is held back and published as a
