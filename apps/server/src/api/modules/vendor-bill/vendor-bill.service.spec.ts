@@ -133,6 +133,60 @@ describe("vendor bill service", () => {
     expect(res.data.lines.map((l) => l.billedQty)).toEqual(["0.666666"])
   })
 
+  it("bills the exact final remainder when it does not divide evenly (#2066)", async () => {
+    // Same line as the reciprocal test above: 2 base units left at a factor of 3 bill as 0.666666,
+    // and the bill now carries the whole remainder in billedBaseQty instead of stranding 0.000002.
+    const { service, bills } = setup({
+      lines: [
+        receiptLine({
+          line: { ...receiptLine().line, baseUnitFactorSnapshot: "3", acceptedQty: "1", acceptedBaseQty: "3" },
+          billedBaseQty: "1",
+        }),
+      ],
+    })
+    const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.lines[0]?.billedQty).toBe("0.666666")
+    expect([...bills.values()][0].lines[0].billedBaseQty).toBe("2")
+  })
+
+  it("applies exactness to the remainder after returned-unbilled quantities (#2066)", async () => {
+    const { service, bills } = setup({
+      lines: [
+        receiptLine({
+          line: { ...receiptLine().line, baseUnitFactorSnapshot: "3", acceptedQty: "1", acceptedBaseQty: "3" },
+          returnedUnbilledBaseQty: "1",
+        }),
+      ],
+    })
+    const res = await service.create(ACTOR, ORG, {
+      partyId: SUPPLIER,
+      invoiceDate: "2026-11-26",
+      lines: [{ purchaseReceiptLineId: RL1, billedQty: "0.666666", netAmountMinor: "33333", taxRateBps: 0 }],
+    })
+    expect(res.success).toBe(true)
+    expect([...bills.values()][0].lines[0].billedBaseQty).toBe("2")
+  })
+
+  it("still refuses a quantity above the truncated final remainder (#2066)", async () => {
+    const { service } = setup({
+      lines: [
+        receiptLine({
+          line: { ...receiptLine().line, baseUnitFactorSnapshot: "3", acceptedQty: "1", acceptedBaseQty: "3" },
+          billedBaseQty: "1",
+        }),
+      ],
+    })
+    const res = await service.create(ACTOR, ORG, {
+      partyId: SUPPLIER,
+      invoiceDate: "2026-11-26",
+      lines: [{ purchaseReceiptLineId: RL1, billedQty: "0.666667", netAmountMinor: "33333", taxRateBps: 0 }],
+    })
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("VENDOR_BILL_EXCEEDS_UNBILLED")
+  })
+
   it("says nothing to bill when everything is already billed", async () => {
     const { service } = setup({ lines: [receiptLine({ billedBaseQty: "10" })] })
     const res = await service.createFromReceipt(ACTOR, ORG, { purchaseReceiptId: "rc-1", invoiceDate: "2026-11-26" })

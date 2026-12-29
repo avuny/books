@@ -132,8 +132,18 @@ export function createVendorBillService(deps: VendorBillServiceDeps) {
       if (r.receipt.partyId !== partyId) return failWith(Err.VENDOR_BILL_RECEIPT_SUPPLIER_MISMATCH)
       if (!isPositiveQty(input.billedQty)) return failWith(Err.VENDOR_BILL_QUANTITY_NOT_POSITIVE)
       if (BigInt(input.netAmountMinor) <= 0n) return failWith(Err.VENDOR_BILL_AMOUNT_NOT_POSITIVE)
-      const billedBase = mulQty(input.billedQty, r.line.baseUnitFactorSnapshot)
-      if (cmpQty(billedBase, unbilledBaseQty(r)) > 0) return failWith(Err.VENDOR_BILL_EXCEEDS_UNBILLED)
+      const left = unbilledBaseQty(r)
+      const multiplied = mulQty(input.billedQty, r.line.baseUnitFactorSnapshot)
+      if (cmpQty(multiplied, left) > 0) return failWith(Err.VENDOR_BILL_EXCEEDS_UNBILLED)
+      // #2066: the final remainder bills exactly, as on the sales side. A remainder that does not
+      // divide evenly comes back truncated (2 base at a factor of 3 is 0.666666, multiplying back to
+      // 1.999998), so when the quantity is that truncated remainder the line carries the whole
+      // remainder in billedBaseQty and reaches fully billed. The remainder here is accepted minus
+      // billed minus returned-unbilled. No tolerance, no variance line.
+      const isFinalRemainder =
+        cmpQty(multiplied, left) < 0 &&
+        cmpQty(input.billedQty, unitQtyFromBase(left, r.line.baseUnitFactorSnapshot)) === 0
+      const billedBase = isFinalRemainder ? left : multiplied
       currency ||= r.receipt.currency
       // A line carries a tax code or a legacy rate, never both (tax module T1).
       if (input.taxCodeId && input.taxRateBps > 0) return failWith(Err.VENDOR_BILL_TAX_CONFLICT)
