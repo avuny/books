@@ -150,6 +150,14 @@ export const payments = pgTable(
     providerRef: text("provider_ref"),
     status: text("status").notNull().default("pending"),
     amountMinor: money("amount_minor"),
+    /**
+     * Refunded so far, in the payment's own minor units. A refund adds to this only while the sum
+     * stays at or below `amount_minor`, which is what makes partial refunds add up and stops the
+     * ledger from ever returning more than it took (#2139). Zero on a payment nobody refunded.
+     */
+    refundedMinor: bigint("refunded_minor", { mode: "number" })
+      .notNull()
+      .default(0),
     currency: currency(),
     idempotencyKey: text("idempotency_key").notNull(),
     // Proof file key for a manual transfer, reference number the owner typed, and review trail.
@@ -179,6 +187,10 @@ export const payments = pgTable(
       sql`${t.status} in ('pending', 'succeeded', 'failed', 'rejected', 'refunded')`
     ),
     check("payments_amount_chk", sql`${t.amountMinor} > 0`),
+    check(
+      "payments_refunded_minor_chk",
+      sql`${t.refundedMinor} >= 0 and ${t.refundedMinor} <= ${t.amountMinor}`
+    ),
     check("payments_currency_chk", isCurrency(t.currency)),
     check(
       "payments_reject_reason_chk",

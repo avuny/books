@@ -1,0 +1,21 @@
+-- #2139: refunds reserve their amount on the payment, so a partial refund is a fact in the ledger
+-- and not a reading of the status.
+--
+-- Until now a refund was all-or-nothing: the service moved the whole payment to `refunded` and kept
+-- the reason in `meta.refund`, with no amount anywhere. The reconciliation report then had to infer
+-- refunded money from that status, which counts a half-refunded payment as either nothing or
+-- everything and cannot say what was actually returned.
+--
+-- `refunded_minor` is the running total returned against the payment, in the payment's own minor
+-- units. A refund adds to it only while the sum still fits inside `amount_minor` (the guard is in
+-- the UPDATE, under the row lock), and the payment turns `refunded` when the sum reaches what was
+-- taken. The check constraint keeps the invariant in the table as well, so no path can store more
+-- refunded than charged.
+--
+-- Additive and safe on a live table: `ADD COLUMN ... DEFAULT 0 NOT NULL` is a metadata-only change
+-- from Postgres 11 on, every existing row reads 0, and no row is rewritten or backfilled here. A
+-- payment refunded before this column existed still carries 0, so the read treats `refunded` with
+-- 0 as the full amount for that row; that is a read rule in the service and the report, not a data
+-- write in this migration.
+ALTER TABLE "payments" ADD COLUMN "refunded_minor" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "payments" ADD CONSTRAINT "payments_refunded_minor_chk" CHECK ("payments"."refunded_minor" >= 0 and "payments"."refunded_minor" <= "payments"."amount_minor");
