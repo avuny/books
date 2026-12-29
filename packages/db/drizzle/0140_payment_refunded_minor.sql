@@ -17,5 +17,7 @@
 -- payment refunded before this column existed still carries 0, so the read treats `refunded` with
 -- 0 as the full amount for that row; that is a read rule in the service and the report, not a data
 -- write in this migration.
+-- migration-compat: the previous release never writes refunded_minor, so every row it inserts takes
+-- the default 0, and 0 <= amount_minor holds for every row the existing payments_amount_chk allows.
 ALTER TABLE "payments" ADD COLUMN "refunded_minor" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
 ALTER TABLE "payments" ADD CONSTRAINT "payments_refunded_minor_chk" CHECK ("payments"."refunded_minor" >= 0 and "payments"."refunded_minor" <= "payments"."amount_minor");
