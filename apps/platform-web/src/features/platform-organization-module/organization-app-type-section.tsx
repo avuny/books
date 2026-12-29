@@ -97,6 +97,7 @@ export function OrganizationAppTypeSection({
       appTypeId={appTypeId}
       appTypes={appTypesQuery.appTypes}
       applications={applicationsQuery.applications}
+      assignments={assignmentsQuery.assignments}
       assignedApplicationId={primaryAssignedApplicationId(
         assignmentsQuery.assignments
       )}
