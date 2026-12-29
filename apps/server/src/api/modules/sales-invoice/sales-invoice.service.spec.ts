@@ -275,6 +275,70 @@ describe("sales invoice service", () => {
     if (!res.success) expect(res.error).toBe("SALES_INVOICE_EXCEEDS_UNINVOICED")
   })
 
+  it("bills the exact final remainder when it does not divide evenly (#2066)", async () => {
+    // 2 base units left at a factor of 3: the picker supplies 0.666666, which multiplies back to
+    // 1.999998 and used to strand 0.000002 base units forever. The final invoice carries the whole
+    // remainder in baseQuantity, so the line reaches fully invoiced; amounts pro-rate on 2.
+    const { service, invoices } = setup({
+      lines: [
+        deliveryLine({
+          line: { ...deliveryLine().line, baseUnitFactorSnapshot: "3", quantity: "1", baseQuantity: "3" },
+          orderLine: { ...deliveryLine().orderLine, orderedQty: "1", orderedBaseQty: "3" },
+          invoicedBaseQty: "1",
+        }),
+      ],
+    })
+    const res = await service.createFromDelivery(ACTOR, ORG, "dl-1", { invoiceDate: "2026-11-26" })
+    expect(res.success).toBe(true)
+    if (!res.success) return
+    expect(res.data.lines[0]?.quantity).toBe("0.666666")
+    expect([...invoices.values()][0].lines[0].baseQuantity).toBe("2")
+    expect(res.data.subtotal).toBe("60000")
+  })
+
+  it("closes a non-dividing line exactly across two documents (#2066)", async () => {
+    const line = deliveryLine({
+      line: { ...deliveryLine().line, baseUnitFactorSnapshot: "3", quantity: "1", baseQuantity: "3" },
+      invoicedBaseQty: "1",
+    })
+    const { service, invoices } = setup({ lines: [line] })
+    const first = await service.create(ACTOR, ORG, {
+      salesOrderId: SO,
+      invoiceDate: "2026-11-26",
+      lines: [{ salesDeliveryLineId: DL1, quantity: "0.333333" }],
+    })
+    expect(first.success).toBe(true)
+    // A partial quantity bills exactly what it says: no exactness adjustment.
+    expect([...invoices.values()][0].lines[0].baseQuantity).toBe("0.999999")
+    ;(line as any).invoicedBaseQty = "1.999999"
+    const second = await service.create(ACTOR, ORG, {
+      salesOrderId: SO,
+      invoiceDate: "2026-11-26",
+      lines: [{ salesDeliveryLineId: DL1, quantity: "0.333333" }],
+    })
+    expect(second.success).toBe(true)
+    // The final document carries the exact remaining base: 1 + 0.999999 + 1.000001 = 3.
+    expect([...invoices.values()][1].lines[0].baseQuantity).toBe("1.000001")
+  })
+
+  it("still refuses a quantity above the truncated final remainder (#2066)", async () => {
+    const { service } = setup({
+      lines: [
+        deliveryLine({
+          line: { ...deliveryLine().line, baseUnitFactorSnapshot: "3", quantity: "1", baseQuantity: "3" },
+          invoicedBaseQty: "1",
+        }),
+      ],
+    })
+    const res = await service.create(ACTOR, ORG, {
+      salesOrderId: SO,
+      invoiceDate: "2026-11-26",
+      lines: [{ salesDeliveryLineId: DL1, quantity: "0.666667" }],
+    })
+    expect(res.success).toBe(false)
+    if (!res.success) expect(res.error).toBe("SALES_INVOICE_EXCEEDS_UNINVOICED")
+  })
+
   it("blocks a delivery of another order", async () => {
     const other = deliveryLine()
     ;(other.delivery as any).salesOrderId = "so-2"

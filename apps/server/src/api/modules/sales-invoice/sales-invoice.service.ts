@@ -144,8 +144,18 @@ export function createSalesInvoiceService(deps: SalesInvoiceServiceDeps) {
       if (r.delivery.status !== "POSTED") return failWith(Err.SALES_INVOICE_DELIVERY_NOT_POSTED)
       if (r.delivery.salesOrderId !== salesOrderId) return failWith(Err.SALES_INVOICE_DELIVERY_ORDER_MISMATCH)
       if (!isPositiveQty(input.quantity)) return failWith(Err.SALES_INVOICE_QUANTITY_NOT_POSITIVE)
-      const baseQty = mulQty(input.quantity, r.line.baseUnitFactorSnapshot)
-      if (cmpQty(baseQty, uninvoicedBaseQty(r)) > 0) return failWith(Err.SALES_INVOICE_EXCEEDS_UNINVOICED)
+      const left = uninvoicedBaseQty(r)
+      const multiplied = mulQty(input.quantity, r.line.baseUnitFactorSnapshot)
+      if (cmpQty(multiplied, left) > 0) return failWith(Err.SALES_INVOICE_EXCEEDS_UNINVOICED)
+      // #2066: the final remainder bills exactly. A remainder that does not divide evenly comes back
+      // from the picker truncated (2 base at a factor of 3 is 0.666666, multiplying back to 1.999998),
+      // so the exactness lives in baseQuantity: when the quantity is that truncated remainder, the
+      // line carries the whole remainder and reaches fully invoiced. No tolerance, no variance line;
+      // every other quantity keeps the multiplied figure and today's refusals.
+      const isFinalRemainder =
+        cmpQty(multiplied, left) < 0 &&
+        cmpQty(input.quantity, unitQtyFromBase(left, r.line.baseUnitFactorSnapshot)) === 0
+      const baseQty = isFinalRemainder ? left : multiplied
       const o = r.orderLine
       const net = prorateAmount(String(o.lineNetAmount), baseQty, o.orderedBaseQty)
       const discount = prorateAmount(String(o.discountAmount), baseQty, o.orderedBaseQty)
