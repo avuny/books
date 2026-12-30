@@ -15,6 +15,37 @@ The owner settled BA-D1 to BA-D11 on 2026-12-05 (see [the ADR](../../decisions/A
 |---|---|---|
 | BA-D12 | An app type holds applications and an application holds the modes (the middle layer stays); a new organisation starts on General Business, the ERP application, when nothing is configured: the shipped default names it by its stable key, a saved default mode still wins, the assignment grants nothing, and assigning twice writes one row | Owner statement **reported** 2026-12-18, relayed 20:56 and 21:13 EET after his reported objection at 21:12 - not a primary record, provisional until a decision record exists; [ADR-2026-12-18](../../decisions/ADR-2026-12-18-default-application-for-new-organisations.md); #1772, #1785 |
 
+## Resolved
+
+### Assignment carries no entitlement check (#989 slice 3, resolved 2026-12-29)
+
+`setOrganizationAssignment` deliberately has **no plan, entitlement or
+subscription check**, and none is to be added at assignment time. An
+organisation assignment is a catalog fact: it decides what appears, never
+what is entitled. The plan is the only grant point for modules, so an
+application may legitimately be assigned before the organisation's plan
+catches up (pre-provisioning); enforcement stays downstream in the
+entitlement resolver, module switches and per-API entitlement/permission
+checks. Adding a check at assignment time would create a second grant
+point and contradict the decisions below.
+
+- BA-D4 (owner decision 2026-12-05): including a module in a Business
+  Application grants no entitlement, subscription feature or permission;
+  mode access is navigation-only and every API enforces permissions and
+  entitlements itself. See
+  [APP-TYPES-MODES-PLANS.md](../../architecture/APP-TYPES-MODES-PLANS.md).
+- BA-D12 / ADR-2026-12-18 (reported 2026-12-18): "the assignment grants
+  nothing" — it decides what appears, never what is entitled; the plan is
+  the only grant point.
+- Ruling: avuny, board #2243 comment 8200871463 (2026-12-29 23:45 EET),
+  confirming the proposed default in the #989 scoped plan — deliberate
+  catalog fact, no server check; #989 slice 3 records the decision and
+  states it in the platform-web assignment section copy
+  (`organizations.appType.assignmentNote`, en/ar) instead of adding
+  enforcement. Slices 1–2 (assignments list; remove/set-primary) merged
+  before this record; the customer mode switcher (#622) and the admin
+  assignment screen (#1772) had already shipped, so no screen was rebuilt.
+
 ## Rules for closing an item
 
 1. Record the evidence in the same comment or commit that closes it: the test name, the audit row, or the dry-run output.

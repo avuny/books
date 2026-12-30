@@ -584,6 +584,7 @@
       "saveType": "Save app type",
       "inactiveSuffix": "inactive",
       "assignApplication": "Business application",
+      "assignmentNote": "Assigning a business application decides what appears for this organization; it grants no modules. The plan grants modules, so an application can be assigned before the plan catches up.",
       "chooseApplication": "Choose a business application",
       "assign": "Assign",
       "assignedSuffix": "assigned",

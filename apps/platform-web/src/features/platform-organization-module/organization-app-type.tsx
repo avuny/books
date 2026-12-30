@@ -301,6 +301,9 @@ export function OrganizationAppType({
         <Label htmlFor="org-business-application">
           {t("organizations.appType.assignApplication")}
         </Label>
+        <p className="text-xs text-muted-foreground">
+          {t("organizations.appType.assignmentNote")}
+        </p>
         <div className="flex flex-wrap items-end gap-2">
           <NativeSelect
             id="org-business-application"
