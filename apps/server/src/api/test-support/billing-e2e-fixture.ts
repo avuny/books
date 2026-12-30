@@ -27,8 +27,9 @@ const {
   planPrices,
   plans,
   planVersions,
+  subscriptions,
 } = await import("@avuny/db")
-const { and, eq } = await import("drizzle-orm")
+const { and, eq, inArray } = await import("drizzle-orm")
 
 const [plan] = await db
   .insert(plans)
@@ -196,6 +197,46 @@ if (paidInvoiceOrgId) {
   })
   console.log(
     `billing capture paid invoice: ${JSON.stringify({ invoiceId: invoice.id, number })}`
+  )
+}
+
+/**
+ * #2253: the capture organization's subscription put into its trial, so Settings -> Billing can be
+ * photographed with the Trial badge and the trial end date the screen shows for a trialing
+ * subscription. The capture organization is created through the tenant API and lands on the e2e
+ * default Max plan, active rather than trialing, so the ordinary billing capture shows neither -
+ * and no tenant endpoint starts a trial on an organization that already has a live subscription.
+ *
+ * Opt-in by environment, like the paid invoice above: only the billing-trial capture passes an
+ * organization, and the plan is left as it is - a trialing Max plan photographs the same badge and
+ * date a trialing Pro plan would. The live statuses are the partial unique index's set, so this
+ * updates the one live row and never a canceled or expired row kept as history.
+ */
+const trialingOrgId = process.env.CAPTURE_TRIALING_ORG_ID
+if (trialingOrgId) {
+  const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+  const [subscription] = await db
+    .update(subscriptions)
+    .set({ status: "trialing", trialEndsAt, updatedAt: new Date() })
+    .where(
+      and(
+        eq(subscriptions.orgId, trialingOrgId),
+        inArray(subscriptions.status, [
+          "created",
+          "trialing",
+          "active",
+          "past_due",
+          "canceling",
+        ])
+      )
+    )
+    .returning()
+  if (!subscription)
+    throw new Error(
+      `billing capture fixture: no live subscription row for organization ${trialingOrgId} to put on trial`
+    )
+  console.log(
+    `billing capture trialing subscription: ${JSON.stringify({ subscriptionId: subscription.id, trialEndsAt: trialEndsAt.toISOString() })}`
   )
 }
 
