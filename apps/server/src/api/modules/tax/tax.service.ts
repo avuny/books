@@ -315,6 +315,33 @@ export function createTaxService(deps: TaxServiceDeps) {
     })
   }
 
+  /**
+   * Removes one rate row while its code is still DRAFT (#2254): the same-day
+   * correction for a mistaken rate, matching the Draft badge the list shows.
+   * Once the code leaves DRAFT the rate set is part of what documents may have
+   * used, so removal refuses with TAX_CODE_NOT_DRAFT and a correction is a new
+   * row (T5). Deleting a rate from a signed-off draft clears the sign-off,
+   * exactly as adding one does: the reviewed rate set changed.
+   */
+  async function deleteRate(actorId: string, orgId: string, taxCodeId: string, rateId: string): Promise<Result<true, Code>> {
+    if (!(await can(actorId, orgId, "delete:tax-rate"))) return forbidden()
+    return deps.transaction(async (tx) => {
+      const code = await repo.lockCode(orgId, taxCodeId, tx)
+      if (!code) return failWith(Err.TAX_CODE_NOT_FOUND)
+      if (code.status !== "DRAFT") return failWith(Err.TAX_CODE_NOT_DRAFT)
+      const existing = await repo.listRates(orgId, taxCodeId, tx)
+      const rate = existing.find((r) => r.id === rateId)
+      if (!rate) return failWith(Err.TAX_RATE_NOT_FOUND)
+      await repo.deleteRate(orgId, taxCodeId, rateId, tx)
+      if (code.signedOffBy) {
+        await repo.updateCode(orgId, code.id, clearSignOffPatch(code), tx)
+        await audit(orgId, actorId, "tax_code.signoff_cleared", code.id, { reason: "rate_deleted", rateId })
+      }
+      await audit(orgId, actorId, "tax_rate.deleted", rateId, { before: { taxCodeId, rateBps: rate.rateBps, effectiveFrom: rate.effectiveFrom, effectiveTo: rate.effectiveTo } })
+      return done(true)
+    })
+  }
+
   async function getEffectiveRate(orgId: string, taxCodeId: string, taxDate: string): Promise<Result<TaxRate, Code>> {
     const rate = await repo.findEffectiveRate(orgId, taxCodeId, taxDate)
     return rate ? done(rate) : failWith(Err.TAX_RATE_NOT_EFFECTIVE)
@@ -1077,6 +1104,7 @@ export function createTaxService(deps: TaxServiceDeps) {
     updateCode,
     deleteCode,
     createRate,
+    deleteRate,
     getEffectiveRate,
     createGroup,
     updateGroup,

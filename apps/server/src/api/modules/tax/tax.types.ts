@@ -54,6 +54,7 @@ export interface TaxRepository {
   findEffectiveRate(orgId: string, taxCodeId: string, taxDate: string, tx?: Tx): Promise<TaxRate | null>
   insertRate(orgId: string, values: Omit<NewTaxRate, "orgId" | "id">, tx?: Tx): Promise<TaxRate>
   closeRate(orgId: string, rateId: string, effectiveTo: string, tx?: Tx): Promise<void>
+  deleteRate(orgId: string, taxCodeId: string, rateId: string, tx?: Tx): Promise<boolean>
 
   findGroup(orgId: string, id: string, tx?: Tx): Promise<{ group: TaxGroup; members: TaxGroupMember[] } | null>
   listGroups(orgId: string, tx?: Tx): Promise<TaxGroup[]>

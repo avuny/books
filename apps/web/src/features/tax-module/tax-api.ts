@@ -32,6 +32,7 @@ import {
   useDeleteTaxCode,
   useDeleteTaxGroup,
   useDeleteTaxPartyProfile,
+  useDeleteTaxRate,
   useDeleteTaxRule,
   useGetMyPermissions,
   useGetTaxCode,
@@ -83,6 +84,7 @@ export function useTaxAbilities(orgId: string) {
       canCreate: false,
       canUpdate: false,
       canDelete: false,
+      canDeleteRate: false,
       canSignoff: false,
     }
     if (!snapshot) return none
@@ -101,6 +103,7 @@ export function useTaxAbilities(orgId: string) {
       canCreate: hasPermission(normalized, "create:tax-code"),
       canUpdate: hasPermission(normalized, "update:tax-code"),
       canDelete: hasPermission(normalized, "delete:tax-code"),
+      canDeleteRate: hasPermission(normalized, "delete:tax-rate"),
       canSignoff: hasPermission(normalized, "signoff:tax-code"),
     }
   }, [snapshot])
@@ -158,7 +161,10 @@ export function useTaxRateMutations(orgId: string, codeId: string | null) {
       })
     }
   }
-  return { create: useCreateTaxRate({ mutation: { onSuccess: refresh } }) }
+  return {
+    create: useCreateTaxRate({ mutation: { onSuccess: refresh } }),
+    remove: useDeleteTaxRate({ mutation: { onSuccess: refresh } }),
+  }
 }
 
 /* ---------------------------------- groups -------------------------------- */

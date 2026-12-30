@@ -13,6 +13,7 @@ export const TAX_PERMISSIONS = {
   CODE_SIGNOFF: "signoff:tax-code",
   RATE_LIST: "list:tax-rate",
   RATE_CREATE: "create:tax-rate",
+  RATE_DELETE: "delete:tax-rate",
   GROUP_LIST: "list:tax-group",
   GROUP_CREATE: "create:tax-group",
   GROUP_READ: "read:tax-group",

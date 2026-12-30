@@ -19,6 +19,7 @@ export const taxErrorsHttpMap = {
   TAX_CODE_INACTIVE: { statusCode: 422, responseMessage: "This tax code is not active" },
   TAX_RATE_NOT_EFFECTIVE: { statusCode: 422, responseMessage: "The tax code has no rate on the tax date" },
   TAX_RATE_OVERLAP: { statusCode: 409, responseMessage: "The rate period overlaps an existing rate" },
+  TAX_RATE_NOT_FOUND: { statusCode: 404, responseMessage: "Tax rate not found" },
   TAX_SIGNOFF_REQUIRED: { statusCode: 422, responseMessage: "This tax code needs a sign-off before it can be activated" },
   TAX_CURRENCY_UNSUPPORTED: { statusCode: 422, responseMessage: "Tax is not available for this currency yet" },
   TAX_ACCOUNT_MAPPING_MISSING: { statusCode: 422, responseMessage: "A tax account mapping is missing" },

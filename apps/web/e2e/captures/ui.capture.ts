@@ -11,6 +11,7 @@ import {
 import {
   acceptInvitation,
   createActiveTestTaxCode,
+  createDraftTestTaxCode,
   createOrganization,
   createSignedOffActiveTestTaxCode,
   createTestTaxClass,
@@ -4623,8 +4624,8 @@ async function captureTaxRateSignOffWarning(
           .getByRole("button", { name: copyFor("codes.addRate") })
           .click({ timeout: step })
         await rates
-          .getByLabel(copyFor("codes.rateBps"))
-          .fill("1200", { timeout: step })
+          .getByLabel(copyFor("codes.ratePercent"))
+          .fill("12", { timeout: step })
         await rates
           .getByLabel(copyFor("codes.effectiveFrom"))
           .fill("2026-07-01", { timeout: step })
@@ -4746,6 +4747,83 @@ test("capture the tenant app: tax name translations", async () => {
   const base = await arrangeBase()
   const browser = await chromium.launch()
   await captureTaxNameTranslations(browser, base)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * #2254: the rates panel on a DRAFT code carrying a mistaken 0.14% rate, with
+ * the add-rate form open and 14 typed as a percent. One frame per locale: the
+ * percent label is fully visible and the mistaken row offers its delete.
+ */
+async function captureTaxRatePercentEntry(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { api, account, organization } = base
+  const extra = EXTRA_CAPTURES.taxRatePercentEntry
+  const step = STEP_TIMEOUT_MS
+  await createDraftTestTaxCode(api, account, organization.id, "TEST-VAT", 14)
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("tax", locale)
+    const context = await browser.newContext({
+      viewport: VIEWPORTS.desktop,
+      colorScheme: "light",
+      reducedMotion: "reduce",
+      locale: browserContextLocale(locale),
+    })
+    await context.addInitScript(
+      ({ token, lng }) => {
+        localStorage.setItem("accessToken", token)
+        localStorage.setItem("i18nextLng", lng)
+      },
+      { token: account.accessToken, lng: locale }
+    )
+    const page = await context.newPage()
+    console.log(`tax rate percent entry ${locale} light desktop: ${extra.screen}`)
+    await page.goto(`${WEB_URL}/organization/${organization.id}/tax`, {
+      waitUntil: "load",
+    })
+    await page
+      .getByRole("button", { name: copyFor("codes.rates") })
+      .click({ timeout: step })
+    const rates = page.getByTestId("rates-TEST-VAT")
+    await expect(rates).toBeVisible({ timeout: step })
+    await expect(rates).toContainText("0.14%", { timeout: step })
+    await expect(
+      rates.getByRole("button", {
+        name: copyFor("codes.deleteRate").replace("{rate}", "0.14%"),
+      })
+    ).toBeVisible({ timeout: step })
+    await rates
+      .getByRole("button", { name: copyFor("codes.addRate") })
+      .click({ timeout: step })
+    await rates
+      .getByLabel(copyFor("codes.ratePercent"))
+      .fill("14", { timeout: step })
+    await page.waitForTimeout(400)
+    const file = `${locale}-light-desktop-${extra.screen}.png`
+    await rates.screenshot({ path: resolve(OUT, file) })
+    const { size } = await stat(resolve(OUT, file))
+    shots.push({
+      file,
+      screen: extra.screen,
+      locale,
+      scheme: "light",
+      viewport: "desktop",
+      bytes: size,
+    })
+    console.log(`captured ${locale} light desktop ${extra.screen} (${size} bytes)`)
+    await context.close()
+  }
+}
+
+test("capture the tenant app: tax rate percent entry", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  const browser = await chromium.launch()
+  await captureTaxRatePercentEntry(browser, base)
   await browser.close()
   await base.api.dispose()
 })

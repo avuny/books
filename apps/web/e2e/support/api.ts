@@ -782,6 +782,36 @@ export async function createSignedOffActiveTestTaxCode(
   )
 }
 
+/** Arrange helper: a TEST tax code left in DRAFT with one TEST rate (#2254 correction path). */
+export async function createDraftTestTaxCode(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  code: string,
+  rateBps: number
+): Promise<TaxCodeItem> {
+  const created = await post<TaxCodeItem>(
+    request,
+    `/tax/organizations/${orgId}/tax/codes`,
+    {
+      code,
+      nameEn: `TEST ${code}`,
+      nameAr: `اختبار ${code}`,
+      kind: "VAT",
+      direction: "SALES",
+      behavior: "ADDED",
+    },
+    account.accessToken
+  )
+  await post<unknown>(
+    request,
+    `/tax/organizations/${orgId}/tax/rates`,
+    { taxCodeId: created.id, rateBps, effectiveFrom: "2026-01-01" },
+    account.accessToken
+  )
+  return created
+}
+
 /** Reads one tax code back, so a spec can assert the state the UI left behind. */
 export async function getTaxCode(
   request: APIRequestContext,
