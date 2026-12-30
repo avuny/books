@@ -12,6 +12,7 @@ import {
 
 import {
   appTypeChangeState,
+  assignmentActions,
   assignmentSourceKey,
   assignmentStatusKey,
   partitionApplications,
@@ -40,10 +41,14 @@ import {
  * `PUT /platform-organizations/{orgId}/business-applications/{applicationId}`
  * under `update:platform-business-application`.
  *
- * The assignments list (#989 slice 1) is read-only: it renders what
- * `GET .../business-applications` already returns — key, pinned version,
- * status, primary, source, removed assignments as history — which until now
- * only fed the primary id. Remove/set-primary actions are slice 2.
+ * The assignments list (#989 slice 1) renders what
+ * `GET .../business-applications` returns — key, pinned version, status,
+ * primary, source, removed assignments as history. Slice 2 adds the row
+ * actions behind `update:platform-business-application`: make-primary
+ * (`POST .../{applicationId}/primary`) and remove
+ * (`DELETE .../{applicationId}`, two-step confirm, history kept). The
+ * primary cannot be removed while another active assignment exists; the
+ * row says so instead of offering a click the server refuses.
  */
 export function OrganizationAppType({
   appTypeId,
@@ -58,6 +63,8 @@ export function OrganizationAppType({
   errorKey,
   onSetAppType,
   onAssignApplication,
+  onRemoveAssignment,
+  onSetPrimaryAssignment,
 }: {
   /** Organisation detail DTO field; null = not classified yet. */
   appTypeId: string | null
@@ -77,6 +84,8 @@ export function OrganizationAppType({
   errorKey: string | null
   onSetAppType: (appTypeId: string | null) => void
   onAssignApplication: (applicationId: string) => void
+  onRemoveAssignment: (applicationId: string) => void
+  onSetPrimaryAssignment: (applicationId: string) => void
 }) {
   const { t, i18n } = useTranslation("platform-admin")
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en"
@@ -90,6 +99,10 @@ export function OrganizationAppType({
   }
   const appType = appTypes.find((x) => x.id === appTypeId) ?? null
   const [nextApplicationId, setNextApplicationId] = useState("")
+  // Two-step remove: first click arms this row, second confirms (#989 slice 2).
+  const [confirmingRemoveId, setConfirmingRemoveId] = useState<string | null>(
+    null
+  )
 
   const change = appTypeChangeState({
     currentAppTypeId: appTypeId,
@@ -147,6 +160,75 @@ export function OrganizationAppType({
             source: sourceKey ? t(sourceKey as never) : assignment.source,
           })}
         </span>
+        {(() => {
+          const actions = assignmentActions(
+            assignment,
+            assignments,
+            canAssignApplication
+          )
+          if (
+            !actions.canSetPrimary &&
+            !actions.canRemove &&
+            !actions.removeBlockedReasonKey
+          ) {
+            return null
+          }
+          const confirming = confirmingRemoveId === assignment.id
+          return (
+            <span className="flex flex-wrap items-center gap-1">
+              {actions.canSetPrimary && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() =>
+                    onSetPrimaryAssignment(assignment.applicationId)
+                  }
+                >
+                  {t("organizations.appType.assignments.makePrimary")}
+                </Button>
+              )}
+              {actions.canRemove &&
+                (confirming ? (
+                  <>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => {
+                        setConfirmingRemoveId(null)
+                        onRemoveAssignment(assignment.applicationId)
+                      }}
+                    >
+                      {t("organizations.appType.assignments.removeConfirm")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={saving}
+                      onClick={() => setConfirmingRemoveId(null)}
+                    >
+                      {t("organizations.appType.assignments.removeCancel")}
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => setConfirmingRemoveId(assignment.id)}
+                  >
+                    {t("organizations.appType.assignments.remove")}
+                  </Button>
+                ))}
+              {actions.removeBlockedReasonKey && (
+                <span className="text-xs text-muted-foreground">
+                  {t(actions.removeBlockedReasonKey as never)}
+                </span>
+              )}
+            </span>
+          )
+        })()}
       </li>
     )
   }
@@ -161,7 +243,9 @@ export function OrganizationAppType({
           {t("organizations.appType.current")}
         </span>
         {appType ? (
-          <Badge variant="secondary">{resolvedAppTypeName(appType, locale)}</Badge>
+          <Badge variant="secondary">
+            {resolvedAppTypeName(appType, locale)}
+          </Badge>
         ) : (
           <span>{t("organizations.appType.notClassified")}</span>
         )}
@@ -283,12 +367,20 @@ export function OrganizationAppType({
               <li key={application.id}>
                 {reason === "otherType"
                   ? t("organizations.appType.excludedOtherType", {
-                      application: resolvedApplicationLabel(application, locale),
+                      application: resolvedApplicationLabel(
+                        application,
+                        locale
+                      ),
                       type: typeName(application.appTypeId) ?? "",
-                      organizationType: appType ? resolvedAppTypeName(appType, locale) : "",
+                      organizationType: appType
+                        ? resolvedAppTypeName(appType, locale)
+                        : "",
                     })
                   : t("organizations.appType.excludedUnclassified", {
-                      application: resolvedApplicationLabel(application, locale),
+                      application: resolvedApplicationLabel(
+                        application,
+                        locale
+                      ),
                     })}
               </li>
             ))}

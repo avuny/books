@@ -206,6 +206,49 @@ export function partitionAssignments<T extends AssignmentListItem>(
   return { current, history }
 }
 
+export interface AssignmentActions {
+  /** Offer "make primary": an active, non-primary assignment the admin may update. */
+  canSetPrimary: boolean
+  /** Offer "remove": an active assignment the admin may update. */
+  canRemove: boolean
+  /** Why remove is refused for this row, or null when it is not. */
+  removeBlockedReasonKey: string | null
+}
+
+/**
+ * Which actions an assignment row offers (#989 slice 2), mirroring the server
+ * refusals so the screen says why before the admin clicks: removed rows are
+ * history and offer nothing; the primary cannot be removed while another
+ * active assignment exists (server: PRIMARY_REQUIRED — choose a new primary
+ * first), but removing the only active assignment is allowed. The server
+ * stays the authority; `canUpdate` is the cosmetic permission gate
+ * (`update:platform-business-application`).
+ */
+export function assignmentActions(
+  assignment: AssignmentSummary,
+  assignments: readonly AssignmentSummary[],
+  canUpdate: boolean
+): AssignmentActions {
+  if (!canUpdate || assignment.status !== "active") {
+    return {
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    }
+  }
+  const othersActive = assignments.some(
+    (a) => a.applicationId !== assignment.applicationId && a.status === "active"
+  )
+  const removeBlocked = assignment.isPrimary && othersActive
+  return {
+    canSetPrimary: !assignment.isPrimary,
+    canRemove: !removeBlocked,
+    removeBlockedReasonKey: removeBlocked
+      ? "organizations.appType.assignments.removePrimaryBlocked"
+      : null,
+  }
+}
+
 /** Locale key for an assignment status, or null for a value we do not know. */
 export function assignmentStatusKey(status: string): string | null {
   switch (status) {
@@ -261,6 +304,10 @@ export function appTypeErrorKey(code: string | null | undefined): string {
       return "organizations.appType.inactive"
     case "VERSION_NOT_PUBLISHED":
       return "organizations.appType.noPublishedVersion"
+    case "PRIMARY_REQUIRED":
+      return "organizations.appType.assignments.removePrimaryBlocked"
+    case "ORG_ASSIGNMENT_NOT_FOUND":
+      return "organizations.appType.assignments.notFound"
     default:
       return "organizations.appType.failed"
   }

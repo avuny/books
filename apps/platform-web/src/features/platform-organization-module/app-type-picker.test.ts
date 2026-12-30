@@ -5,6 +5,7 @@ import {
   resolvedAppTypeName,
   resolvedApplicationLabel,
   appTypeErrorKey,
+  assignmentActions,
   assignmentSourceKey,
   assignmentStatusKey,
   hasActiveAssignment,
@@ -198,7 +199,12 @@ describe("resolved catalog labels (#2073)", () => {
     expect(resolvedAppTypeName(legacy, "ar")).toBe("تخطيط")
     expect(
       resolvedApplicationLabel(
-        { id: "a", key: "a", label: { en: "App", ar: "تطبيق" }, appTypeId: null },
+        {
+          id: "a",
+          key: "a",
+          label: { en: "App", ar: "تطبيق" },
+          appTypeId: null,
+        },
         "ar"
       )
     ).toBe("تطبيق")
@@ -276,5 +282,72 @@ describe("partitionAssignments (#989 slice 1)", () => {
       "organizations.appType.assignments.source.creation"
     )
     expect(assignmentSourceKey("import")).toBeNull()
+  })
+})
+
+describe("assignmentActions (#989 slice 2)", () => {
+  const summary = (
+    applicationId: string,
+    overrides: Partial<AssignmentListItem> = {}
+  ): AssignmentListItem => ({
+    id: applicationId,
+    applicationId,
+    applicationKey: applicationId,
+    pinnedVersionNumber: 1,
+    status: "active",
+    isPrimary: false,
+    source: "admin",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  })
+  const primary = summary("main", { isPrimary: true })
+  const other = summary("other")
+
+  it("offers make-primary and remove on an active non-primary row", () => {
+    expect(assignmentActions(other, [primary, other], true)).toEqual({
+      canSetPrimary: true,
+      canRemove: true,
+      removeBlockedReasonKey: null,
+    })
+  })
+
+  it("refuses removing the primary while another active assignment exists, with the reason", () => {
+    expect(assignmentActions(primary, [primary, other], true)).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey:
+        "organizations.appType.assignments.removePrimaryBlocked",
+    })
+  })
+
+  it("allows removing the only active assignment, primary or not", () => {
+    expect(assignmentActions(primary, [primary], true).canRemove).toBe(true)
+    const removedOther = summary("other", { status: "removed" })
+    expect(
+      assignmentActions(primary, [primary, removedOther], true).canRemove
+    ).toBe(true)
+  })
+
+  it("offers nothing on removed history rows or without the permission", () => {
+    const removed = summary("gone", { status: "removed" })
+    expect(assignmentActions(removed, [primary, removed], true)).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    })
+    expect(assignmentActions(other, [primary, other], false)).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    })
+  })
+
+  it("maps the slice-2 server refusals to words, not codes", () => {
+    expect(appTypeErrorKey("PRIMARY_REQUIRED")).toBe(
+      "organizations.appType.assignments.removePrimaryBlocked"
+    )
+    expect(appTypeErrorKey("ORG_ASSIGNMENT_NOT_FOUND")).toBe(
+      "organizations.appType.assignments.notFound"
+    )
   })
 })

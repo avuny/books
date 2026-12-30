@@ -16,6 +16,10 @@
 //          version, so the latest published one is resolved from here.
 //   PUT /platform-organizations/{organizationId}/business-applications/{applicationId}
 //       { versionId, makePrimary? } (update:platform-business-application)
+//   DELETE /platform-organizations/{organizationId}/business-applications/{applicationId}
+//       (update:platform-business-application; history is kept, #989 slice 2)
+//   POST /platform-organizations/{organizationId}/business-applications/{applicationId}/primary
+//       (update:platform-business-application, #989 slice 2)
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import type {
@@ -121,6 +125,32 @@ export function useAssignApplicationToOrganization(organizationId: string) {
         data: { versionId },
       })
     },
+    onSuccess: invalidate,
+  })
+}
+
+export function useRemoveApplicationFromOrganization(organizationId: string) {
+  const invalidate = useInvalidateOrganizationAppType(organizationId)
+  return useMutation({
+    mutationFn: (applicationId: string) =>
+      customInstance<unknown>({
+        url: `/api/platform-organizations/${organizationId}/business-applications/${applicationId}`,
+        method: "DELETE",
+      }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetPrimaryApplicationForOrganization(
+  organizationId: string
+) {
+  const invalidate = useInvalidateOrganizationAppType(organizationId)
+  return useMutation({
+    mutationFn: (applicationId: string) =>
+      customInstance<unknown>({
+        url: `/api/platform-organizations/${organizationId}/business-applications/${applicationId}/primary`,
+        method: "POST",
+      }),
     onSuccess: invalidate,
   })
 }
