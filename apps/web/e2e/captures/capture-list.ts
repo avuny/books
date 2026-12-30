@@ -142,6 +142,9 @@ export const SCREENS: CaptureScreen[] = [
     slug: "billing",
     path: ({ orgId }) => `/organization/${orgId}/settings/billing`,
     ready: "h1",
+    // #2253: the trial badge and end date render here; the capture org lands on the default
+    // Pro trial, so this screen photographs them.
+    covers: ["features/billing-module/billing-page.tsx"],
   },
 
   // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
