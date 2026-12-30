@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription } from "@workspace/ui/components/alert"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
+import { ConfirmDialog } from "@workspace/ui/blocks/data-table"
 import { Label } from "@workspace/ui/components/label"
 import {
   NativeSelect,
@@ -12,6 +13,7 @@ import {
 
 import {
   appTypeChangeState,
+  assignmentActionState,
   assignmentSourceKey,
   assignmentStatusKey,
   partitionApplications,
@@ -40,10 +42,15 @@ import {
  * `PUT /platform-organizations/{orgId}/business-applications/{applicationId}`
  * under `update:platform-business-application`.
  *
- * The assignments list (#989 slice 1) is read-only: it renders what
- * `GET .../business-applications` already returns — key, pinned version,
- * status, primary, source, removed assignments as history — which until now
- * only fed the primary id. Remove/set-primary actions are slice 2.
+ * The assignments list (#989 slice 1) renders what
+ * `GET .../business-applications` returns — key, pinned version, status,
+ * primary, source, removed assignments as history. Slice 2 adds the actions
+ * on current rows, both gated on `update:platform-business-application`
+ * (the assign permission, `canAssignApplication`): make-primary on a
+ * non-primary row, and remove behind a confirm (no reason is asked for or
+ * sent). Removing the primary while other active assignments exist is
+ * explained on the row before any click and the button is disabled; the
+ * server refusal (PRIMARY_REQUIRED) still maps to words if it races.
  */
 export function OrganizationAppType({
   appTypeId,
@@ -58,6 +65,9 @@ export function OrganizationAppType({
   errorKey,
   onSetAppType,
   onAssignApplication,
+  onRemoveAssignment,
+  onSetPrimaryAssignment,
+  pendingAssignmentApplicationId,
 }: {
   /** Organisation detail DTO field; null = not classified yet. */
   appTypeId: string | null
@@ -77,6 +87,12 @@ export function OrganizationAppType({
   errorKey: string | null
   onSetAppType: (appTypeId: string | null) => void
   onAssignApplication: (applicationId: string) => void
+  /** DELETE .../business-applications/{applicationId} (#989 slice 2). */
+  onRemoveAssignment: (applicationId: string) => void
+  /** POST .../business-applications/{applicationId}/primary (#989 slice 2). */
+  onSetPrimaryAssignment: (applicationId: string) => void
+  /** Application whose remove/set-primary request is in flight, if any. */
+  pendingAssignmentApplicationId: string | null
 }) {
   const { t, i18n } = useTranslation("platform-admin")
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en"
@@ -90,6 +106,9 @@ export function OrganizationAppType({
   }
   const appType = appTypes.find((x) => x.id === appTypeId) ?? null
   const [nextApplicationId, setNextApplicationId] = useState("")
+  // Explicit open state, never derived from the row (30-web-features rule):
+  // null = no confirm open; a row = that row's remove is being confirmed.
+  const [removing, setRemoving] = useState<AssignmentListItem | null>(null)
 
   const change = appTypeChangeState({
     currentAppTypeId: appTypeId,
@@ -113,6 +132,11 @@ export function OrganizationAppType({
   }
 
   const assignmentRow = (assignment: AssignmentListItem) => {
+    const actions = assignmentActionState({
+      assignment,
+      assignments,
+      canUpdate: canAssignApplication,
+    })
     const statusKey = assignmentStatusKey(assignment.status)
     const sourceKey = assignmentSourceKey(assignment.source)
     return (
@@ -147,6 +171,39 @@ export function OrganizationAppType({
             source: sourceKey ? t(sourceKey as never) : assignment.source,
           })}
         </span>
+        {canAssignApplication && assignment.status === "active" && (
+          <>
+            {actions.canSetPrimary && (
+              <Button
+                variant="outline"
+                size="sm"
+                loading={
+                  pendingAssignmentApplicationId === assignment.applicationId
+                }
+                disabled={saving}
+                onClick={() => onSetPrimaryAssignment(assignment.applicationId)}
+              >
+                {t("organizations.appType.assignments.makePrimary")}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              loading={
+                pendingAssignmentApplicationId === assignment.applicationId
+              }
+              disabled={saving || !actions.canRemove}
+              onClick={() => setRemoving(assignment)}
+            >
+              {t("organizations.appType.assignments.remove")}
+            </Button>
+            {actions.removeBlockedReasonKey && (
+              <span className="text-xs text-muted-foreground">
+                {t(actions.removeBlockedReasonKey as never)}
+              </span>
+            )}
+          </>
+        )}
       </li>
     )
   }
@@ -161,7 +218,9 @@ export function OrganizationAppType({
           {t("organizations.appType.current")}
         </span>
         {appType ? (
-          <Badge variant="secondary">{resolvedAppTypeName(appType, locale)}</Badge>
+          <Badge variant="secondary">
+            {resolvedAppTypeName(appType, locale)}
+          </Badge>
         ) : (
           <span>{t("organizations.appType.notClassified")}</span>
         )}
@@ -283,18 +342,52 @@ export function OrganizationAppType({
               <li key={application.id}>
                 {reason === "otherType"
                   ? t("organizations.appType.excludedOtherType", {
-                      application: resolvedApplicationLabel(application, locale),
+                      application: resolvedApplicationLabel(
+                        application,
+                        locale
+                      ),
                       type: typeName(application.appTypeId) ?? "",
-                      organizationType: appType ? resolvedAppTypeName(appType, locale) : "",
+                      organizationType: appType
+                        ? resolvedAppTypeName(appType, locale)
+                        : "",
                     })
                   : t("organizations.appType.excludedUnclassified", {
-                      application: resolvedApplicationLabel(application, locale),
+                      application: resolvedApplicationLabel(
+                        application,
+                        locale
+                      ),
                     })}
               </li>
             ))}
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={removing !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoving(null)
+        }}
+        title={t("organizations.appType.assignments.removeTitle")}
+        description={
+          removing
+            ? t("organizations.appType.assignments.removeDescription", {
+                application: applicationLabel(removing),
+              })
+            : ""
+        }
+        confirmLabel={t("organizations.appType.assignments.removeConfirm")}
+        cancelLabel={t("organizations.appType.assignments.removeCancel")}
+        isLoading={
+          removing !== null &&
+          pendingAssignmentApplicationId === removing.applicationId
+        }
+        onConfirm={() => {
+          if (!removing) return
+          onRemoveAssignment(removing.applicationId)
+          setRemoving(null)
+        }}
+      />
     </section>
   )
 }

@@ -70,6 +70,11 @@ const waitForAppTypeSection = async (page: Page) => {
     .locator('[data-testid="org-assignment-row"]')
     .first()
     .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
+  // #989 slice 2: a non-primary row's action proves both row kinds rendered.
+  await page
+    .getByRole("button", { name: "Make primary" })
+    .first()
+    .waitFor({ state: "visible", timeout: READY_TIMEOUT_MS })
 }
 
 /**
