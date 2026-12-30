@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { taxDisplayName, taxNameArDraft, taxNamePayload } from "./tax-name"
+import { parseRatePercent } from "./tax-rate-percent"
 import { TAX_STATUTORY_KINDS } from "@avuny/contracts/tax"
 import { parseApiError } from "@workspace/ui/lib/api-error"
 import { Button } from "@workspace/ui/components/button"
@@ -86,12 +87,13 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
   const { t } = useTranslation("tax")
   const abilities = useTaxAbilities(orgId)
   const { rates } = useTaxRates(orgId, code.id)
-  const { create } = useTaxRateMutations(orgId, code.id)
+  const { create, remove } = useTaxRateMutations(orgId, code.id)
   const [draft, setDraft] = useState<{
-    rateBps: string
+    ratePercent: string
     effectiveFrom: string
     note: string
   } | null>(null)
+  const [deletingRateId, setDeletingRateId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const signedOff = code.signedOffBy != null
   // A statutory ACTIVE code is the case that loses its status, not only its sign-off, so the
@@ -109,26 +111,30 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
     setError(null)
     setConfirmingRevoke(false)
     setRevoked(null)
-    setDraft({ rateBps: "", effectiveFrom: "", note: "" })
+    setDraft({ ratePercent: "", effectiveFrom: "", note: "" })
   }
 
   const save = async () => {
     if (!draft) return
     setError(null)
-    const rateBps = Number(draft.rateBps)
+    // Entry is in percent (#2254): 14 means 14%. The contract stays in basis
+    // points, converted here, so the natural reading of a VAT rate can no
+    // longer save as 0.14%.
+    //
     // Validate before asking. The other order opens the revoke question for an entry that could
     // never be saved, which teaches a person to dismiss the one warning that matters (bot-002 on
-    // this PR, 17 Dec).
-    //
-    // Each failure says what is actually wrong (#1768). One shared message named a constraint the
-    // value had not broken: 20000 basis points was refused as "must be a non-negative number",
-    // which tells someone who typed 20000 instead of 2000 nothing about the ceiling they hit.
-    // `Number("")` is 0, so the empty field is its own case rather than reading as a valid zero.
-    if (draft.rateBps.trim() === "" || !Number.isInteger(rateBps)) {
-      return setError(t("codes.rateNotWhole"))
+    // this PR, 17 Dec). Each failure says what is actually wrong (#1768).
+    const parsed = parseRatePercent(draft.ratePercent)
+    if (!parsed.ok) {
+      return setError(
+        parsed.reason === "negative"
+          ? t("codes.rateNegative")
+          : parsed.reason === "aboveCeiling"
+            ? t("codes.rateAboveCeiling")
+            : t("codes.rateInvalidPercent")
+      )
     }
-    if (rateBps < 0) return setError(t("codes.rateNegative"))
-    if (rateBps > 10000) return setError(t("codes.rateAboveCeiling"))
+    const rateBps = parsed.rateBps
     if (!draft.effectiveFrom) return setError(t("codes.rateNeedsDate"))
     // The first press opens the confirmation and writes nothing: a person reads what the save
     // revokes before it is revoked.
@@ -188,14 +194,22 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {draft ? (
         <div className="flex flex-wrap items-end gap-2">
-          <Input
-            className="w-32"
-            value={draft.rateBps}
-            onChange={(e) => setDraft({ ...draft, rateBps: e.target.value })}
-            placeholder={t("codes.rateBps")}
-            aria-label={t("codes.rateBps")}
-            inputMode="numeric"
-          />
+          {/* The percent unit is rendered, not only announced (#2254): the
+              placeholder disappears once a value is typed, so an aria-only
+              label left "14" with no visible unit in the captures. The
+              wrapping label is the input's accessible name. */}
+          <label className="flex items-center gap-2 text-sm">
+            {t("codes.ratePercent")}
+            <Input
+              className="w-32"
+              value={draft.ratePercent}
+              onChange={(e) =>
+                setDraft({ ...draft, ratePercent: e.target.value })
+              }
+              placeholder={t("codes.ratePercentPlaceholder")}
+              inputMode="decimal"
+            />
+          </label>
           <Input
             className="w-40"
             type="date"
@@ -268,6 +282,35 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
               </span>
               {r.note ? (
                 <span className="text-muted-foreground">{r.note}</span>
+              ) : null}
+              {code.status === "DRAFT" && abilities.canDeleteRate ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="ms-auto"
+                  loading={deletingRateId === r.id}
+                  aria-label={t("codes.deleteRate", {
+                    rate: `${(r.rateBps / 100).toFixed(2)}%`,
+                  })}
+                  data-testid={`delete-rate-${r.id}`}
+                  onClick={async () => {
+                    setError(null)
+                    setDeletingRateId(r.id)
+                    try {
+                      await remove.mutateAsync({
+                        orgId,
+                        codeId: code.id,
+                        rateId: r.id,
+                      })
+                    } catch (e) {
+                      setError(parseApiError(e).message || null)
+                    } finally {
+                      setDeletingRateId(null)
+                    }
+                  }}
+                >
+                  {t("common.delete")}
+                </Button>
               ) : null}
             </li>
           ))}

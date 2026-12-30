@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test"
 import { expect, test } from "../fixtures.ts"
 import {
   createActiveTestTaxCode,
+  createDraftTestTaxCode,
   createOrganization,
   createSignedOffActiveTestTaxCode,
   getTaxCode,
@@ -150,12 +151,12 @@ for (const v of variants) {
       await attach(page, testInfo, `tax-rates-signoff-rule-${v.name}`)
 
       await rates.getByRole("button", { name: t("codes.addRate") }).click()
-      await rates.getByLabel(t("codes.rateBps")).fill("1200")
+      await rates.getByLabel(t("codes.ratePercent")).fill("12")
       await rates.getByLabel(t("codes.effectiveFrom")).fill("2026-07-01")
 
       // An entry that could never be saved is refused before the question is asked: a warning
       // shown for a save that was never going to happen is a warning people learn to dismiss.
-      await rates.getByLabel(t("codes.rateBps")).fill("20000")
+      await rates.getByLabel(t("codes.ratePercent")).fill("200")
       await rates.getByRole("button", { name: t("common.save") }).click()
       // The message names the ceiling that was hit, not a constraint the value did not break (#1768).
       await expect(page.getByText(t("codes.rateAboveCeiling"))).toBeVisible()
@@ -164,7 +165,7 @@ for (const v of variants) {
         "an invalid rate never reaches the revoke question"
       ).toHaveCount(0)
       await attach(page, testInfo, `tax-rate-invalid-${v.name}`)
-      await rates.getByLabel(t("codes.rateBps")).fill("1200")
+      await rates.getByLabel(t("codes.ratePercent")).fill("12")
 
       await rates.getByRole("button", { name: t("common.save") }).click()
 
@@ -196,6 +197,51 @@ for (const v of variants) {
       expect(after.signedOffAt, "the sign-off is cleared").toBeNull()
       await expectNoSidewaysScroll(page)
       await attach(page, testInfo, `tax-rate-signoff-revoked-${v.name}`)
+    })
+
+    /**
+     * #2254: rate entry is in percent, and a mistaken rate on a DRAFT code can
+     * be corrected the same day. The arranged code carries 14 bps (0.14%) —
+     * what typing "14" used to save — and the correction deletes that row and
+     * re-enters 14 as a percent on the same effective date.
+     */
+    test("a mistaken draft rate is deleted and re-entered as a percent", async ({
+      signedInPage: page,
+      account,
+      request,
+    }, testInfo) => {
+      const t = copyLocale("tax", v.locale)
+      const org = await createOrganization(request, account)
+      const code = await createDraftTestTaxCode(
+        request,
+        account,
+        org.id,
+        "TEST-VAT",
+        14
+      )
+      expect(code.status, "the arranged code is a draft").toBe("DRAFT")
+
+      await page.goto(`/organization/${org.id}/tax`)
+      await expect(page.getByTestId("tax-page")).toBeVisible()
+      await page.getByRole("button", { name: t("codes.rates") }).click()
+      const rates = page.getByTestId("rates-TEST-VAT")
+      await expect(rates).toContainText("0.14%")
+      await attach(page, testInfo, `tax-rate-mistaken-${v.name}`)
+
+      await rates
+        .getByRole("button", {
+          name: t("codes.deleteRate").replace("{rate}", "0.14%"),
+        })
+        .click()
+      await expect(rates).not.toContainText("0.14%")
+
+      await rates.getByRole("button", { name: t("codes.addRate") }).click()
+      await rates.getByLabel(t("codes.ratePercent")).fill("14")
+      await rates.getByLabel(t("codes.effectiveFrom")).fill("2026-01-01")
+      await rates.getByRole("button", { name: t("common.save") }).click()
+      await expect(rates).toContainText("14.00%")
+      await expectNoSidewaysScroll(page)
+      await attach(page, testInfo, `tax-rate-corrected-${v.name}`)
     })
 
     test("groups, classes, rules, party profiles and policy tabs", async ({

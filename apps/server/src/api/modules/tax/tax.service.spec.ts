@@ -107,6 +107,12 @@ class Fake {
     const r = this.rates.find((x) => x.orgId === o && x.id === id)
     if (r) r.effectiveTo = to
   }
+  async deleteRate(o: string, codeId: string, id: string) {
+    const i = this.rates.findIndex((x) => x.orgId === o && x.taxCodeId === codeId && x.id === id)
+    if (i < 0) return false
+    this.rates.splice(i, 1)
+    return true
+  }
   async findGroup(o: string, id: string) {
     const group = this.groups.find((g) => g.orgId === o && g.id === id)
     return group ? { group, members: this.members.filter((m) => m.groupId === id).sort((a, b) => a.position - b.position) } : null
@@ -150,6 +156,7 @@ describe("tax service", () => {
     "update:tax-code",
     "delete:tax-code",
     "create:tax-rate",
+    "delete:tax-rate",
     "create:tax-group",
     "update:tax-group",
     "delete:tax-group",
@@ -229,6 +236,40 @@ describe("tax service", () => {
     expect(audits).toContain("tax_code.signoff_cleared")
     // Re-activation needs a fresh sign-off of the new rate set.
     expect(code(await svc.activateCode(PERSON, ORG, c.id))).toBe(Err.TAX_SIGNOFF_REQUIRED)
+  })
+
+  it("deletes a mistaken rate while the code is DRAFT, then the same date can be re-entered (#2254)", async () => {
+    const c = await mkCode()
+    const wrong = await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: 14, effectiveFrom: "2026-01-01" })
+    if (!wrong.success) throw new Error(wrong.error)
+    // The trap #2254 reports: a second rate on the same date overlaps, and the
+    // code itself cannot be deleted while it carries the mistaken rate.
+    expect(code(await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: 1400, effectiveFrom: "2026-01-01" }))).toBe(Err.TAX_RATE_OVERLAP)
+    expect(code(await svc.deleteCode(PERSON, ORG, c.id))).toBe(Err.TAX_CODE_NOT_DRAFT)
+    expect((await svc.deleteRate(PERSON, ORG, c.id, wrong.data.id)).success).toBe(true)
+    expect(audits).toContain("tax_rate.deleted")
+    expect((await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: 1400, effectiveFrom: "2026-01-01" })).success).toBe(true)
+  })
+
+  it("refuses to delete a rate once the code leaves DRAFT, and names a missing rate (#2254)", async () => {
+    const c = await mkCode()
+    const r = await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_10, effectiveFrom: "2026-01-01" })
+    if (!r.success) throw new Error(r.error)
+    expect(code(await svc.deleteRate(PERSON, ORG, c.id, "00000000-0000-4000-a000-000000009999"))).toBe(Err.TAX_RATE_NOT_FOUND)
+    await activate(c.id)
+    expect(code(await svc.deleteRate(PERSON, ORG, c.id, r.data.id))).toBe(Err.TAX_CODE_NOT_DRAFT)
+    expect(fake.rates).toHaveLength(1)
+  })
+
+  it("deleting a rate from a signed-off draft clears the sign-off (#2254)", async () => {
+    const c = await mkCode()
+    const r = await svc.createRate(PERSON, ORG, { taxCodeId: c.id, rateBps: TEST_RATE_10, effectiveFrom: "2026-01-01" })
+    if (!r.success) throw new Error(r.error)
+    expect((await svc.signOffCode(PERSON, ORG, c.id)).success).toBe(true)
+    expect((await svc.deleteRate(PERSON, ORG, c.id, r.data.id)).success).toBe(true)
+    const after = fake.codes.find((x) => x.id === c.id)!
+    expect(after.signedOffBy).toBeNull()
+    expect(after.status).toBe("DRAFT")
   })
 
   it("adding a rate to a signed-off non-statutory code clears the sign-off but keeps it ACTIVE", async () => {

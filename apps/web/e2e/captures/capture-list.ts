@@ -809,6 +809,13 @@ export const EXTRA_CAPTURES = {
     screen: "tax-rate-signoff-rule",
     combos: ALL_COMBOS,
   },
+  // #2254: rate entry in percent on a DRAFT code, with the mistaken 0.14% row
+  // carrying its same-day delete. The label and the correction are the change.
+  taxRatePercentEntry: {
+    screen: "tax-rate-percent-entry",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-codes-tab.tsx"],
+  },
   // #2075: tax class/group/code names reading through name_translations, en and ar.
   // The three tabs are the claim; one frame each per locale.
   taxNameTranslationsCodes: {
