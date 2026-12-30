@@ -74,3 +74,59 @@ export const seedPaidBillingInvoice = (
   }
   return parsed
 }
+
+export interface TrialingBillingSeed {
+  subscriptionId: string
+  trialEndsAt: string
+}
+
+/**
+ * This organization's live subscription put into its trial, ending fourteen days out, so Settings ->
+ * Billing renders the Trial badge and the trial end date (#2253).
+ *
+ * The capture organization lands on the e2e default Max plan, active rather than trialing, so the
+ * ordinary billing capture photographs neither - the state this PR is about has no picture until the
+ * row says trialing. Written by the same test-support fixture as `seedPaidBillingInvoice` above,
+ * against the same guarded test database: no tenant endpoint starts a trial on an organization that
+ * already has a live subscription. The plan is left as it is; the fixture prints the row it updated
+ * and this reads that line rather than guessing an id.
+ */
+export const seedTrialingBilling = (orgId: string): TrialingBillingSeed => {
+  const stdout = execFileSync(
+    "pnpm",
+    [
+      "--filter",
+      "@avuny/books-server",
+      "exec",
+      "tsx",
+      "src/api/test-support/billing-e2e-fixture.ts",
+    ],
+    {
+      cwd: REPO_ROOT,
+      stdio: "pipe",
+      env: { ...process.env, CAPTURE_TRIALING_ORG_ID: orgId },
+    }
+  ).toString()
+  const marker = "billing capture trialing subscription: "
+  const line = stdout
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith(marker))
+    .pop()
+  if (!line) {
+    throw new Error(
+      `billing capture fixture printed no trialing subscription line. Output:\n${stdout}`
+    )
+  }
+  const parsed = JSON.parse(line.slice(marker.length)) as TrialingBillingSeed
+  if (
+    !parsed.subscriptionId ||
+    !parsed.trialEndsAt ||
+    Number.isNaN(Date.parse(parsed.trialEndsAt))
+  ) {
+    throw new Error(
+      `billing capture trialing subscription looks wrong: ${line}`
+    )
+  }
+  return parsed
+}

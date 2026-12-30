@@ -24,6 +24,7 @@ import {
 import {
   seedBillingCapture,
   seedPaidBillingInvoice,
+  seedTrialingBilling,
 } from "../support/billing.ts"
 import { copyLocale } from "../support/copy.ts"
 import { expectDialogContentFits } from "./dialog-fit.ts"
@@ -5312,6 +5313,83 @@ test("capture the tenant app: billing receipt dialog", async () => {
   const seed = seedPaidBillingInvoice(base.organization.id)
   const browser = await chromium.launch()
   await captureBillingReceiptDialog(browser, base, seed)
+  await browser.close()
+  await base.api.dispose()
+})
+
+/**
+ * Plan and billing while the subscription is trialing (#2253): the Trial badge beside the plan name
+ * and the trial end date under it. The routed billing capture cannot show either - its organization
+ * is on the e2e default Max plan, active rather than trialing - so the seed puts this capture's own
+ * organization on trial first, through the same test-support fixture as the receipt dialog above.
+ * The badge is asserted before the frame is taken: that assertion is the point of the scene, so a
+ * non-trialing organization fails here instead of photographing the active state a second time.
+ */
+async function captureBillingTrial(
+  browser: import("@playwright/test").Browser,
+  base: Base
+) {
+  const { account, organization } = base
+  for (const locale of LOCALES) {
+    const copyFor = copyLocale("organization", locale)
+    for (const scheme of SCHEMES) {
+      for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
+        const context = await browser.newContext({
+          viewport,
+          colorScheme: scheme,
+          reducedMotion: "reduce",
+          locale: browserContextLocale(locale),
+        })
+        await context.addInitScript(
+          ({ token, lng }) => {
+            localStorage.setItem("accessToken", token)
+            localStorage.setItem("i18nextLng", lng)
+          },
+          { token: account.accessToken, lng: locale }
+        )
+        const page = await context.newPage()
+        await page.goto(
+          `${WEB_URL}/organization/${organization.id}/settings/billing`,
+          { waitUntil: "load" }
+        )
+        await expect(page.locator("h1")).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        // The Trial badge itself, in this locale: the state the scene exists to photograph.
+        await expect(
+          page
+            .getByText(copyFor("billing.trialStatus"), { exact: true })
+            .first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.billingTrial.screen}.png`
+        await page.screenshot({ path: resolve(OUT, file) })
+        const { size } = await stat(resolve(OUT, file))
+        shots.push({
+          file,
+          screen: EXTRA_CAPTURES.billingTrial.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: size,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} billing-trial (${size} bytes)`
+        )
+        await context.close()
+      }
+    }
+  }
+}
+
+test("capture the tenant app: billing trial", async () => {
+  test.setTimeout(GROUP_TIMEOUT_MS)
+  await mkdir(OUT, { recursive: true })
+  const base = await arrangeBase()
+  // This capture's own organization put on trial, written by the test-support fixture.
+  seedTrialingBilling(base.organization.id)
+  const browser = await chromium.launch()
+  await captureBillingTrial(browser, base)
   await browser.close()
   await base.api.dispose()
 })

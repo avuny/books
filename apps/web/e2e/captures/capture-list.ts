@@ -142,6 +142,10 @@ export const SCREENS: CaptureScreen[] = [
     slug: "billing",
     path: ({ orgId }) => `/organization/${orgId}/settings/billing`,
     ready: "h1",
+    // #2253: the trial badge and end date render here for a trialing subscription, but the
+    // capture org is on the e2e default Max plan, active rather than trialing, so this screen
+    // photographs the non-trialing state; the trial state is the billing-trial scene below.
+    covers: ["features/billing-module/billing-page.tsx"],
   },
 
   // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
@@ -861,6 +865,16 @@ export const EXTRA_CAPTURES = {
     screen: "billing-receipt-dialog",
     combos: ALL_COMBOS,
     covers: ["features/billing-module/receipt-dialog.tsx"],
+  },
+  // #2253: Plan and billing while the subscription is trialing - the Trial badge beside the plan
+  // name and the locale-formatted trial end date. The routed `billing` screen above cannot show
+  // them: its organization is on the e2e default Max plan, active rather than trialing. This scene
+  // seeds the trial on its own organization first and asserts the badge before shooting, so a
+  // non-trialing organization fails here instead of photographing the active state again.
+  billingTrial: {
+    screen: "billing-trial",
+    combos: ALL_COMBOS,
+    covers: ["features/billing-module/billing-page.tsx"],
   },
 } as const
 
