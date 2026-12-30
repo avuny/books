@@ -175,6 +175,7 @@
     "title": "Plan and billing",
     "currentPlan": "Current plan",
     "planStatus": "Plan status",
+    "trialStatus": "Trial",
     "noPlan": "No active plan",
     "cancel": "Cancel plan",
     "cancelConfirm": "Cancel at the end of the paid period? You keep access until {date}.",

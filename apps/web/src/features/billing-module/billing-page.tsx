@@ -26,6 +26,7 @@ import {
   type BuyerInterval,
 } from "./billing-api"
 import { isCurrentPaidPlan } from "./billing-current-plan"
+import { trialLine } from "./billing-trial"
 import { ReceiptDialog } from "./receipt-dialog"
 
 const money = (minor: number, currency: string, language: string) =>
@@ -96,6 +97,9 @@ export function BillingPage({ orgId }: { orgId: string }) {
       })
     : null
   const ended = endedSentence !== null
+  // #2253: the overview returns the trial status and end date; show both beside the plan name
+  // instead of leaving a trialing organisation looking like a plain paid plan.
+  const trial = sub ? trialLine(sub) : null
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
@@ -108,8 +112,11 @@ export function BillingPage({ orgId }: { orgId: string }) {
           <CardDescription>
             {ended ? t("billing.planStatus") : t("billing.currentPlan")}
           </CardDescription>
-          <CardTitle>
+          <CardTitle className="flex flex-wrap items-center gap-2">
             {overview.subscription?.planName ?? t("billing.noPlan")}
+            {trial && (
+              <Badge variant="secondary">{t("billing.trialStatus")}</Badge>
+            )}
           </CardTitle>
         </CardHeader>
         {endedSentence ? (
@@ -120,6 +127,13 @@ export function BillingPage({ orgId }: { orgId: string }) {
           </CardContent>
         ) : (
           <>
+            {trial?.endsAt && (
+              <CardContent className="text-sm text-muted-foreground">
+                {t("billing.banner.trialEnds", {
+                  date: new Date(trial.endsAt).toLocaleDateString(language),
+                })}
+              </CardContent>
+            )}
             {overview.subscription?.currentPeriodEnd && (
               <CardContent className="text-sm text-muted-foreground">
                 {t(
