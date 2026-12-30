@@ -541,7 +541,10 @@ jobs:
   # and 226 s each: apps/server/int-shard-plan.json holds the per-file durations and
   # scripts/int-shard-plan.mjs hands each shard its own file list, longest-first into the emptiest
   # shard. A new integration file fails the "Check the int shard plan" step until its duration is
-  # recorded, so a file cannot silently stop running.
+  # recorded, so a file cannot silently stop running. Re-measured 2026-12-30 (#1605 slice (a)):
+  # 43.4 minutes across 164 files (median of ready-tier runs 52629981940 and 52630890693,
+  # 29 Dec); the old assignment under those durations held a 13.9-minute tail shard, the
+  # refreshed table balances four shards at about 10.4 minutes each.
   #
   # Some files run alone: apps/server/int-shard-plan.json lists them under "exclusive", and the
   # integration-exclusive job below runs each in its own vitest process. They clear or write
@@ -837,6 +840,14 @@ jobs:
     # four shards held 18.2, 27.2, 10.3 and 12.5 minutes. apps/web/e2e/shard-plan.json holds the
     # per-spec durations and scripts/e2e-shard-plan.mjs hands each shard its own file list,
     # longest-first into the emptiest shard, which puts every shard at about 9.8 minutes.
+    #
+    # Re-measured 2026-12-30 (#1605 slice (a)): the table had drifted to 145.8 minutes across
+    # 96 specs (median of ready-tier runs 52629981940 and 52630890693, 29 Dec), and the old
+    # assignment under those durations held a 15.1-minute tail shard against an 8.4-minute
+    # lightest. The refreshed table balances twelve shards at about 12.2 minutes each. A
+    # single run's durations are too noisy to balance on (median per-spec ratio 1.32 between
+    # those two runs; a latest-run-only table still held a 17.0-minute shard on the other
+    # run), so the table is the two-run median, not the last run.
     #
     # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
     # spec can never silently stop running.
