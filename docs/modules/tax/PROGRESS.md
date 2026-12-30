@@ -82,6 +82,6 @@
 - The guided settlement event stays D-TAX-11 / treasury F3: tax-owned settlement document, shared settlement-boundary account resolution, one balanced template event, source idempotency and reversal. No migration is written for it here and no statutory figure is entered.
 
 ## #2254 notes (rate entry in percent, same-day draft correction)
-- The add-rate field takes a percent (`14` = 14%); conversion to basis points happens in the web form (`tax-rate-percent.ts`), the contract and storage stay in basis points (D-TAX-5). Entries past two decimal places are refused, not rounded.
+- The add-rate field takes a percent (`14` = 14%); conversion to basis points happens in the web form (`tax-rate-percent.ts`), the contract and storage stay in basis points (D-TAX-5). Entries past two decimal places are refused, not rounded. The `Rate (%)` / `النسبة (%)` label renders visibly beside the input (it was aria-only in the first cut, leaving a typed `14` with no visible unit; author pixel verdict on PR #2257), and the capture scene asserts the label text is visible with a value typed.
 - `DELETE /organizations/{orgId}/tax/codes/{codeId}/rates/{rateId}` (`delete:tax-rate`) removes one rate row while its code is DRAFT, clearing any sign-off like adding a rate does; once the code leaves DRAFT it refuses with `TAX_CODE_NOT_DRAFT`, so a used rate is never deleted. Missing rate: `TAX_RATE_NOT_FOUND`.
 - `TAX_CODE_NOT_DRAFT` copy now states the real rule (draft with no rates; delete its rates first), matching the Draft badge instead of contradicting it.

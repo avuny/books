@@ -194,16 +194,22 @@ function RatesPanel({ orgId, code }: { orgId: string; code: TaxCode }) {
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {draft ? (
         <div className="flex flex-wrap items-end gap-2">
-          <Input
-            className="w-32"
-            value={draft.ratePercent}
-            onChange={(e) =>
-              setDraft({ ...draft, ratePercent: e.target.value })
-            }
-            placeholder={t("codes.ratePercentPlaceholder")}
-            aria-label={t("codes.ratePercent")}
-            inputMode="decimal"
-          />
+          {/* The percent unit is rendered, not only announced (#2254): the
+              placeholder disappears once a value is typed, so an aria-only
+              label left "14" with no visible unit in the captures. The
+              wrapping label is the input's accessible name. */}
+          <label className="flex items-center gap-2 text-sm">
+            {t("codes.ratePercent")}
+            <Input
+              className="w-32"
+              value={draft.ratePercent}
+              onChange={(e) =>
+                setDraft({ ...draft, ratePercent: e.target.value })
+              }
+              placeholder={t("codes.ratePercentPlaceholder")}
+              inputMode="decimal"
+            />
+          </label>
           <Input
             className="w-40"
             type="date"

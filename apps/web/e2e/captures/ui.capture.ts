@@ -4754,7 +4754,9 @@ test("capture the tenant app: tax name translations", async () => {
 /**
  * #2254: the rates panel on a DRAFT code carrying a mistaken 0.14% rate, with
  * the add-rate form open and 14 typed as a percent. One frame per locale: the
- * percent label is fully visible and the mistaken row offers its delete.
+ * percent label renders visibly beside the typed value (asserted below — it
+ * was aria-only in the first cut, so the frame showed a bare "14") and the
+ * mistaken row offers its delete.
  */
 async function captureTaxRatePercentEntry(
   browser: import("@playwright/test").Browser,
@@ -4801,6 +4803,11 @@ async function captureTaxRatePercentEntry(
     await rates
       .getByLabel(copyFor("codes.ratePercent"))
       .fill("14", { timeout: step })
+    // The unit must be on screen with the value typed, not only in the
+    // accessible name (#2254 author pixel verdict).
+    await expect(
+      rates.getByText(copyFor("codes.ratePercent"), { exact: true })
+    ).toBeVisible({ timeout: step })
     await page.waitForTimeout(400)
     const file = `${locale}-light-desktop-${extra.screen}.png`
     await rates.screenshot({ path: resolve(OUT, file) })
