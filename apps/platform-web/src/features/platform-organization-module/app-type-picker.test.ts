@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   appTypeChangeState,
+  assignmentActionState,
   resolvedAppTypeName,
   resolvedApplicationLabel,
   appTypeErrorKey,
@@ -198,7 +199,12 @@ describe("resolved catalog labels (#2073)", () => {
     expect(resolvedAppTypeName(legacy, "ar")).toBe("تخطيط")
     expect(
       resolvedApplicationLabel(
-        { id: "a", key: "a", label: { en: "App", ar: "تطبيق" }, appTypeId: null },
+        {
+          id: "a",
+          key: "a",
+          label: { en: "App", ar: "تطبيق" },
+          appTypeId: null,
+        },
         "ar"
       )
     ).toBe("تطبيق")
@@ -276,5 +282,92 @@ describe("partitionAssignments (#989 slice 1)", () => {
       "organizations.appType.assignments.source.creation"
     )
     expect(assignmentSourceKey("import")).toBeNull()
+  })
+})
+
+describe("assignmentActionState (#989 slice 2)", () => {
+  const row = (
+    applicationId: string,
+    isPrimary: boolean,
+    status = "active"
+  ) => ({
+    applicationId,
+    status,
+    isPrimary,
+  })
+  const primary = row("main", true)
+  const secondary = row("extra", false)
+
+  it("non-primary active row can be made primary and removed", () => {
+    expect(
+      assignmentActionState({
+        assignment: secondary,
+        assignments: [primary, secondary],
+        canUpdate: true,
+      })
+    ).toEqual({
+      canSetPrimary: true,
+      canRemove: true,
+      removeBlockedReasonKey: null,
+    })
+  })
+
+  it("primary with other active assignments: remove explained before click, not offered", () => {
+    expect(
+      assignmentActionState({
+        assignment: primary,
+        assignments: [primary, secondary],
+        canUpdate: true,
+      })
+    ).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey:
+        "organizations.appType.assignments.primaryRemoveBlocked",
+    })
+  })
+
+  it("sole active primary can be removed (server leaves the org with none)", () => {
+    expect(
+      assignmentActionState({
+        assignment: primary,
+        assignments: [primary, row("gone", false, "removed")],
+        canUpdate: true,
+      }).canRemove
+    ).toBe(true)
+  })
+
+  it("removed rows and callers without the permission get no actions", () => {
+    expect(
+      assignmentActionState({
+        assignment: row("gone", false, "removed"),
+        assignments: [primary],
+        canUpdate: true,
+      })
+    ).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    })
+    expect(
+      assignmentActionState({
+        assignment: secondary,
+        assignments: [primary, secondary],
+        canUpdate: false,
+      })
+    ).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    })
+  })
+
+  it("maps PRIMARY_REQUIRED / ORG_ASSIGNMENT_NOT_FOUND refusals to words", () => {
+    expect(appTypeErrorKey("PRIMARY_REQUIRED")).toBe(
+      "organizations.appType.assignments.primaryRequired"
+    )
+    expect(appTypeErrorKey("ORG_ASSIGNMENT_NOT_FOUND")).toBe(
+      "organizations.appType.assignments.notFound"
+    )
   })
 })

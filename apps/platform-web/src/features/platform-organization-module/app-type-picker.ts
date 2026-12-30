@@ -248,6 +248,55 @@ export function latestPublishedVersionId(
   )[0]!.id
 }
 
+export interface AssignmentActionState {
+  /** Offer "make primary": active, not already primary, caller may update. */
+  canSetPrimary: boolean
+  /** Offer remove (behind a confirm): active and not a guarded primary. */
+  canRemove: boolean
+  /**
+   * Why remove is refused, said before any click (#989 slice 2): the primary
+   * cannot be removed while other active assignments exist (server
+   * PRIMARY_REQUIRED); removing the only active assignment is allowed.
+   */
+  removeBlockedReasonKey: string | null
+}
+
+/**
+ * Which assignment actions a row offers (#989 slice 2), mirroring the server
+ * in organization-assignment.service.ts so the screen explains refusals
+ * before the admin clicks; the server stays the authority. Removed rows are
+ * history and offer nothing. Both actions need
+ * `update:platform-business-application` (the assign permission).
+ */
+export function assignmentActionState(input: {
+  assignment: AssignmentSummary
+  assignments: readonly AssignmentSummary[]
+  canUpdate: boolean
+}): AssignmentActionState {
+  const { assignment, assignments, canUpdate } = input
+  if (!canUpdate || assignment.status !== "active") {
+    return {
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    }
+  }
+  const otherActive = assignments.some(
+    (a) =>
+      a !== assignment &&
+      a.status === "active" &&
+      a.applicationId !== assignment.applicationId
+  )
+  const primaryGuarded = assignment.isPrimary && otherActive
+  return {
+    canSetPrimary: !assignment.isPrimary,
+    canRemove: !primaryGuarded,
+    removeBlockedReasonKey: primaryGuarded
+      ? "organizations.appType.assignments.primaryRemoveBlocked"
+      : null,
+  }
+}
+
 /** Server error code -> locale key, so refusals surface as words, not codes. */
 export function appTypeErrorKey(code: string | null | undefined): string {
   switch (code) {
@@ -259,6 +308,10 @@ export function appTypeErrorKey(code: string | null | undefined): string {
       return "organizations.appType.notFound"
     case "APP_TYPE_INACTIVE":
       return "organizations.appType.inactive"
+    case "PRIMARY_REQUIRED":
+      return "organizations.appType.assignments.primaryRequired"
+    case "ORG_ASSIGNMENT_NOT_FOUND":
+      return "organizations.appType.assignments.notFound"
     case "VERSION_NOT_PUBLISHED":
       return "organizations.appType.noPublishedVersion"
     default:
