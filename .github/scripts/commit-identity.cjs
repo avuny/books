@@ -12,11 +12,18 @@
  */
 
 const FLEET_BOT = /^avuny-agent-(\d{3})\[bot\]$/
-// Only the coordinator applies an exception label (#1203), so the gate reads who applied it rather
-// than trusting the label: every bot can label its own pull request, and that is the act the rule
-// exists to stop.
+// The gate reads who applied an exception label rather than trusting the label: every bot can label
+// its own pull request, and that is the act the rule exists to stop (#1203). Which actor may apply
+// which label is not the same for both (#1420): `identity-exception` excuses history that predates
+// the rule and only the coordinator decides that, while `local` names the owner's own runs - he
+// pushes from his machine under his own git identity by design - so his own account may apply it.
 const COORDINATOR = "avuny-agent-001[bot]"
+const OWNER_ACCOUNT = "avuny"
 const EXCEPTIONS = ["local", "identity-exception"]
+// Who may apply which exception. Everything not listed here is refused, including the owner's
+// account applying `identity-exception`.
+const mayApply = (exception, login) =>
+  login === COORDINATOR || (exception === "local" && login === OWNER_ACCOUNT)
 // Both fields publish an address equally, so both are read. `--reset-author` alone does not clear
 // the committer field, which is how an address survives a rewrite that looked complete.
 const FIELDS = ["author", "committer"]
@@ -123,8 +130,8 @@ async function checkCommitIdentity({ github, owner, repo, number, pr }) {
 
   if (!exception) return { fails: findings, notes }
 
-  // The label only excuses a finding if the coordinator applied it. A label applied by anyone else
-  // is the self-service exception this rule would otherwise hand every bot.
+  // The label only excuses a finding if the actor the rule names for that label applied it. Anyone
+  // else is the self-service exception this rule would otherwise hand every bot.
   const events = await github.paginate(github.rest.issues.listEvents, {
     owner,
     repo,
@@ -136,15 +143,20 @@ async function checkCommitIdentity({ github, owner, repo, number, pr }) {
     .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
   const actor = applied.length ? applied[applied.length - 1].actor : null
   const by = (actor && actor.login) || ""
-  if (by !== COORDINATOR) {
+  if (!mayApply(exception, by)) {
+    // The refusal names the class the label belongs to and who may apply it, so a reader learns the
+    // rule from the failure rather than from a doc (#1420).
+    const who =
+      exception === "local"
+        ? "the `local` label may be applied by the coordinator or by the owner's own account `avuny`"
+        : "the `identity-exception` label may be applied by the coordinator alone"
     return {
       fails: [
         ...findings,
         `The \`${exception}\` label on #${number} does not excuse this: it was applied by ` +
-          `${by ? `\`${by}\`` : "an actor the timeline does not name"}, and #1203 gives that label to ` +
-          `the coordinator alone. Otherwise any bot that can label a pull request could write its own ` +
-          `exception to the rule about its own commits. The coordinator applies it, with a comment ` +
-          `naming the commits.`,
+          `${by ? `\`${by}\`` : "an actor the timeline does not name"}, and ${who}. Otherwise any ` +
+          `bot that can label a pull request could write its own exception to the rule about its own ` +
+          `commits. The actor the rule names applies it, with a comment naming the commits.`,
       ],
       notes,
     }
@@ -160,4 +172,4 @@ async function checkCommitIdentity({ github, owner, repo, number, pr }) {
   return { fails: [], notes }
 }
 
-module.exports = { checkCommitIdentity, FLEET_BOT, COORDINATOR, EXCEPTIONS }
+module.exports = { checkCommitIdentity, FLEET_BOT, COORDINATOR, OWNER_ACCOUNT, EXCEPTIONS }
