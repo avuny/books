@@ -15,6 +15,10 @@ Newest first. Each line is the decision, its date, and the source it resolves to
 - **A story with every task closed and no journey run is not done.** 2026-12-08, and written into `docs/DEFINITION-OF-DONE.md`, which is where the rule is enforced.
 - **Docs, CI and test-only pull requests may be merged by their own author on green**; app code needs another bot's review. His words, item 4 of his message of 2026-12-06 11:17:44: "Agree with u".
 
+## Fleet decisions
+
+- **A pre-push guard, not vigilance, for the stale-checkout commit (2026-12-25, #2087 8060141638).** A local branch three weeks behind `dev` plus a `git checkout origin/dev -- .` put several hundred unrelated files into a commit that was meant to add two, and it reached the remote before anyone read the diff. Caught and force-replaced within two minutes, but the class recurs on every lane that works from a long-lived local checkout. The guard is: refuse to push when a commit touches far more files than the branch's stated purpose, and prefer `git switch -c <branch> origin/dev` over checking out paths onto whatever `HEAD` happens to be. Vigilance catches this once for one agent; a guard catches it for every lane.
+
 ## Reviewer decisions
 
 These are the reviewer's, not his. They fill a parameter a decision of his left open, and they carry the measurement or the constraint they rest on.
