@@ -2,7 +2,11 @@ import { resolveRequestLanguageMiddleware } from "@avuny/hono"
 import { Hono } from "hono"
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { subscriptionAccessRestricted } from "./access-gate.js"
+import {
+  entitlementUnavailable,
+  organizationAccessSuspended,
+  subscriptionAccessRestricted,
+} from "./access-gate.js"
 import { entitlementRefusalMessage } from "./entitlement-refusal.js"
 import { installRequestLanguage } from "./intl/i18next.js"
 import ar from "./intl/locales/entitlement/ar.json" with { type: "json" }
@@ -15,6 +19,8 @@ const app = () => {
   const a = new Hono()
   a.use("/*", resolveRequestLanguageMiddleware)
   a.post("/restricted", (c) => subscriptionAccessRestricted(c))
+  a.post("/suspended", (c) => organizationAccessSuspended(c))
+  a.post("/unavailable", (c) => entitlementUnavailable(c))
   a.post("/module", (c) => moduleNotEnabled(c))
   a.post("/feature", (c) =>
     c.json(
@@ -39,16 +45,18 @@ describe("entitlement refusal copy (#1219)", () => {
   })
 
   it("Arabic request gets Arabic refusal, code and status unchanged", async () => {
-    for (const [path, code] of [
-      ["/restricted", "SUBSCRIPTION_ACCESS_RESTRICTED"],
-      ["/module", "MODULE_NOT_ENABLED"],
-      ["/feature", "FEATURE_OFF"],
+    for (const [path, code, status] of [
+      ["/restricted", "SUBSCRIPTION_ACCESS_RESTRICTED", 403],
+      ["/suspended", "ORGANIZATION_ACCESS_SUSPENDED", 403],
+      ["/unavailable", "ENTITLEMENT_UNAVAILABLE", 503],
+      ["/module", "MODULE_NOT_ENABLED", 403],
+      ["/feature", "FEATURE_OFF", 403],
     ] as const) {
       const res = await app().request(path, {
         method: "POST",
         headers: { "accept-language": "ar" },
       })
-      expect(res.status).toBe(403)
+      expect(res.status).toBe(status)
       const body = (await res.json()) as { code: string; message: string }
       expect(body.code).toBe(code)
       expect(body.message).toBe(
