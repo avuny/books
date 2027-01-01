@@ -5483,14 +5483,19 @@ test("capture the tenant app: billing trial", async () => {
 /**
  * The shell banner for a suspended organization whose trial also lapsed (#2268): the
  * suspended/contact-support sentence with no Renew action, where the pre-fix banner said the
- * trial had ended and offered Renew - renewing does not lift a suspension. Shot on Settings, so
- * the status chip beside the slug is in the same frame: it rendered the raw status value, so the
- * Arabic page read "Suspended" in English. No routed screen can show either state - the capture
- * organization is active - so the seed suspends this capture's own organization and lapses its
- * trial first, through the same test-support fixture as the billing scenes above. The sentence,
- * the localised chip and the absent Renew action are asserted before the frame is taken: those
- * assertions are the point of the scene, so a banner that goes back to trial-ended (or a chip
- * that goes back to English) fails here instead of photographing the defect as if it were proof.
+ * trial had ended and offered Renew - renewing does not lift a suspension. Two frames per combo,
+ * because no single route renders both halves: the banner mounts in the dashboard layout and
+ * settings routes bypass that layout entirely (`routes/organization/$orgId/route.tsx` returns a
+ * bare outlet for settings), so the banner is shot on the shell route - shooting it on Settings
+ * photographed a page the banner never mounts on, which is why the first head's scene timed out
+ * on the sentence - and the status chip beside the slug, which rendered the raw status value so
+ * the Arabic page read "Suspended" in English, is shot on Settings. No routed screen can show
+ * either state as seeded - the capture organization is active - so the seed suspends this
+ * capture's own organization and lapses its trial first, through the same test-support fixture
+ * as the billing scenes above. The sentence, the localised chip and the absent Renew action are
+ * asserted before each frame is taken: those assertions are the point of the scene, so a banner
+ * that goes back to trial-ended (or a chip that goes back to English) fails here instead of
+ * photographing the defect as if it were proof.
  */
 async function captureSuspendedBanner(
   browser: import("@playwright/test").Browser,
@@ -5515,21 +5520,14 @@ async function captureSuspendedBanner(
           { token: account.accessToken, lng: locale }
         )
         const page = await context.newPage()
-        await page.goto(`${WEB_URL}/organization/${organization.id}/settings`, {
+        // The shell route, where the dashboard layout mounts the banner: settings routes bypass
+        // that layout, so the banner never renders there.
+        await page.goto(`${WEB_URL}/organization/${organization.id}`, {
           waitUntil: "load",
-        })
-        await expect(page.locator("h1")).toBeVisible({
-          timeout: READY_TIMEOUT_MS,
         })
         // The suspended sentence itself, in this locale: suspension outranks the lapsed trial.
         await expect(
           page.getByText(copyFor("billing.banner.suspended"), { exact: true })
-        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
-        // The status chip beside the slug, in this locale rather than the raw status value.
-        await expect(
-          page
-            .getByText(copyFor("update.status.suspended"), { exact: true })
-            .first()
         ).toBeVisible({ timeout: READY_TIMEOUT_MS })
         // No Renew action and no trial-ended sentence: renewing does not lift a suspension.
         await expect(
@@ -5542,19 +5540,48 @@ async function captureSuspendedBanner(
           page.getByText(copyFor("billing.banner.trialEnded"), { exact: true })
         ).toHaveCount(0)
         await page.waitForTimeout(400)
-        const file = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.suspendedBanner.screen}.png`
-        await page.screenshot({ path: resolve(OUT, file) })
-        const { size } = await stat(resolve(OUT, file))
+        const bannerFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.suspendedBanner.screen}.png`
+        await page.screenshot({ path: resolve(OUT, bannerFile) })
+        const bannerSize = (await stat(resolve(OUT, bannerFile))).size
         shots.push({
-          file,
+          file: bannerFile,
           screen: EXTRA_CAPTURES.suspendedBanner.screen,
           locale,
           scheme,
           viewport: viewportName,
-          bytes: size,
+          bytes: bannerSize,
         })
         console.log(
-          `captured ${locale} ${scheme} ${viewportName} suspended-banner (${size} bytes)`
+          `captured ${locale} ${scheme} ${viewportName} suspended-banner (${bannerSize} bytes)`
+        )
+        // Settings, for the status chip beside the slug: the one place it renders, and a route
+        // the banner never mounts on, so it is a second frame rather than the same one.
+        await page.goto(`${WEB_URL}/organization/${organization.id}/settings`, {
+          waitUntil: "load",
+        })
+        await expect(page.locator("h1")).toBeVisible({
+          timeout: READY_TIMEOUT_MS,
+        })
+        // The status chip beside the slug, in this locale rather than the raw status value.
+        await expect(
+          page
+            .getByText(copyFor("update.status.suspended"), { exact: true })
+            .first()
+        ).toBeVisible({ timeout: READY_TIMEOUT_MS })
+        await page.waitForTimeout(400)
+        const chipFile = `${locale}-${scheme}-${viewportName}-${EXTRA_CAPTURES.suspendedStatusChip.screen}.png`
+        await page.screenshot({ path: resolve(OUT, chipFile) })
+        const chipSize = (await stat(resolve(OUT, chipFile))).size
+        shots.push({
+          file: chipFile,
+          screen: EXTRA_CAPTURES.suspendedStatusChip.screen,
+          locale,
+          scheme,
+          viewport: viewportName,
+          bytes: chipSize,
+        })
+        console.log(
+          `captured ${locale} ${scheme} ${viewportName} suspended-status-chip (${chipSize} bytes)`
         )
         await context.close()
       }

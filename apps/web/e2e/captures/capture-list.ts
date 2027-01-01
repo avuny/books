@@ -884,18 +884,24 @@ export const EXTRA_CAPTURES = {
     covers: ["features/billing-module/billing-page.tsx"],
   },
   // #2268: the shell banner for a suspended organization whose trial also lapsed - the
-  // suspended/contact-support sentence with no Renew action, shot on Settings so the localised
-  // status chip beside the slug is in the same frame. No routed screen can show either state:
-  // the capture organization is active, so this scene suspends its own organization (and lapses
-  // its trial, the issue's exact shape) first and asserts the sentence, the chip and the absent
-  // Renew action before shooting.
+  // suspended/contact-support sentence with no Renew action. The banner mounts in the dashboard
+  // layout, and settings routes bypass that layout entirely (`routes/organization/$orgId/route.tsx`),
+  // so it is shot on the shell route; the localised status chip beside the slug lives on Settings,
+  // which never renders the banner, so the chip is its own frame below. No routed screen can show
+  // either state as seeded: the capture organization is active, so the scene suspends its own
+  // organization (and lapses its trial, the issue's exact shape) first and asserts the sentence,
+  // the chip and the absent Renew action before shooting.
   suspendedBanner: {
     screen: "suspended-banner",
     combos: ALL_COMBOS,
-    covers: [
-      "features/billing-module/billing-banner.tsx",
-      "features/organization/update/update-organization-form.tsx",
-    ],
+    covers: ["features/billing-module/billing-banner.tsx"],
+  },
+  // #2268: the status chip beside the slug on Settings for the same suspended organization, in
+  // this locale rather than the raw status value (the Arabic page read "Suspended" in English).
+  suspendedStatusChip: {
+    screen: "suspended-status-chip",
+    combos: ALL_COMBOS,
+    covers: ["features/organization/update/update-organization-form.tsx"],
   },
 } as const
 
