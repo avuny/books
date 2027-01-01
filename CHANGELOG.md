@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- Suspended organisation no longer told to renew on the shell banner (#2268): the banner now reads the organisation status — the field the server derives the suspended access state from — and suspension outranks every subscription state, matching the #2265 precedence, so a suspended organisation whose trial also lapsed sees suspended/contact-support copy in English/Arabic with no Renew action, while a merely lapsed organisation keeps today's banner. The organisation status chip beside the slug on the settings page is now localised through the existing locale mechanism instead of rendering the raw status value in English on the Arabic page.
+
 - Request-boundary seam guard (#2267): the entitlement port's suspended short-circuit now has a direct test — a stored `suspended` state is answered without loading a subscription at all (zero loader calls, with a permissive-state control proving the spy registers), and a suspended-and-lapsed organization driven at the route refuses writes with `ORGANIZATION_ACCESS_SUSPENDED`, not the lapsed-subscription code. Test-only; no product behaviour change.
 
 - Suspended refusal reachable for a suspended organization that also lapsed (#2265): the request-path access derivation now preserves a stored `suspended` state instead of narrowing it to the lapsed-subscription refusal, matching the decided precedence (suspended first). A suspended tenant whose trial also ended now gets `ORGANIZATION_ACCESS_SUSPENDED` with the contact-support wording rather than the renew-to-restore promise; no wording or payload shape changes.

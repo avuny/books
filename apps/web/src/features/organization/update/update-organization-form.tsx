@@ -34,6 +34,8 @@ export type UpdateOrganizationCopy = {
   timezone: FieldCopy
   status: {
     label: string
+    /** Localised chip text per organisation status value; unknown values render as-is. */
+    values: Record<string, string>
   }
   submitLabel: string
   submittingLabel: string
@@ -129,7 +131,7 @@ export function UpdateOrganizationForm({
                 variant={status === "active" ? "secondary" : "outline"}
                 className="text-xs capitalize"
               >
-                {status}
+                {copy.status.values[status] ?? status}
               </Badge>
             </div>
             <div className="flex h-9 w-full items-center rounded-md border border-input bg-muted px-3 py-1 font-mono text-sm text-muted-foreground shadow-xs">

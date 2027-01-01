@@ -159,6 +159,11 @@ export const UNPHOTOGRAPHED: { glob: string; reason: string }[] = [
       "the #665 slice 6 branch audit/history seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",
   },
   {
+    glob: "features/billing-module/billing-banner.tsx",
+    reason:
+      "the shell banner's suspended state (#2268) only renders for a suspended organisation, and the capture harness has no suspended-organisation seed, so no routed capture can show the suspended/contact-support sentence or the absent Renew action; the merely-lapsed state is unchanged. EN/AR screen proof of the suspended banner is owed on dev after merge (coordinator direction, 09:08 EET watch on #2259), and until that walk lands the evidence is the unit render tests in billing-banner.test.tsx (suspended+lapsed draws the suspended copy with no renew or open-billing link; lapsed-only control keeps the trial-ended banner). Writing the capture is the follow-up: it needs a suspended-organisation seed in this harness, then a covers entry on the screen that renders the banner and removal of this exemption.",
+  },
+  {
     glob: "features/branch-context-module/components/branch-settings-actions*.tsx",
     reason:
       "the #665 slice 5 branch lifecycle/assignment actions seam is deliberately unmounted: no route renders it yet, so there is no screen to photograph. The slice that mounts it in Settings must add a capture entry for that screen and remove this exemption.",

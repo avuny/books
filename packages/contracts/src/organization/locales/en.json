@@ -133,7 +133,10 @@
       "placeholder": "Select timezone"
     },
     "status": {
-      "label": "Status"
+      "label": "Status",
+      "active": "Active",
+      "suspended": "Suspended",
+      "closed": "Closed"
     },
     "submitLabel": "Save Changes",
     "submittingLabel": "Saving Changes…",
@@ -184,6 +187,7 @@
     "endsOn": "Your plan ends on {date}. You keep access until then.",
     "resume": "Keep my plan",
     "banner": {
+      "suspended": "Your organisation is suspended, so creating or changing records is refused. You can still view and export your data. Contact support for help.",
       "pastDue": "Your payment failed. Update your payment to keep full access.",
       "pastDueUntil": "Your payment failed. Update your payment by {date} to keep full access.",
       "trialEnds": "Your trial ends on {date}.",
