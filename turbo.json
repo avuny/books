@@ -56,7 +56,8 @@
     "DOTENV_CONFIG_PATH",
     "DOTENV_CONFIG_QUIET",
     "WEB_APP_URL",
-    "PLATFORM_BOOTSTRAP_EMAIL"
+    "PLATFORM_BOOTSTRAP_EMAIL",
+    "CAPTURE_SUSPENDED_ORG_ID"
   ],
   "tasks": {
     "build": {
