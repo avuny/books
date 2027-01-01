@@ -4,7 +4,12 @@ import {
   getEntitlementSnapshot,
   runLifecycleSweep,
 } from "@avuny/entitlements"
-import { parties, plans, subscriptions } from "@avuny/db"
+import {
+  organizationEntitlements,
+  parties,
+  plans,
+  subscriptions,
+} from "@avuny/db"
 import {
   createTestApp,
   createUserWithOrganization,
@@ -252,5 +257,64 @@ describe("access gate judges the request by the subscription, not only the snaps
       }),
       201
     )
+  })
+})
+
+/**
+ * #2140 against the real app and database: a suspended organization cannot write, and its
+ * reads stay open. The snapshot row carries `suspended` (the state a platform-admin suspension
+ * recomputes to); before this fix the gate refused only `restricted`, so the create below
+ * succeeded.
+ */
+describe("access gate refuses a suspended organization (#2140)", () => {
+  let t: TestApp
+  let db: typeof import("./db.js").db
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("./db.js")).db
+  })
+
+  it("suspended org: write refused with its own code, list still reads, nothing wrote", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/party/organizations/${org.id}/parties`
+    const party = {
+      partyType: "ORGANIZATION",
+      displayName: "Suspended Co",
+      roles: ["CUSTOMER"],
+    }
+
+    await db
+      .update(organizationEntitlements)
+      .set({ accessState: "suspended" })
+      .where(eq(organizationEntitlements.orgId, org.id))
+    expect((await getEntitlementSnapshot(db, org.id)).accessState).toBe(
+      "suspended"
+    )
+
+    const refused = expectFailure(
+      await owner.api.post(base, { json: party }),
+      403
+    ) as { code?: string; message?: string }
+    expect(refused.code).toBe("ORGANIZATION_ACCESS_SUSPENDED")
+    expect(refused.message).toMatch(/suspended/)
+    expect(refused.message).not.toMatch(/Renewing the subscription/)
+
+    const list = expectOk(
+      await owner.api.get(base, {
+        query: { role: "CUSTOMER", page: 1, pageSize: 20 },
+      }),
+      200
+    )
+    expect(list).toBeTruthy()
+
+    expect(
+      (
+        await db
+          .select({ n: count() })
+          .from(parties)
+          .where(eq(parties.orgId, org.id))
+      )[0]!.n
+    ).toBe(0)
   })
 })

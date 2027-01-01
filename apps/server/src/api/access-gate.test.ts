@@ -13,9 +13,12 @@ const portFor = (accessState: string): EntitlementPort =>
     accessStateForRequest: async () => accessState,
   }) as unknown as EntitlementPort
 
+// A verifiable caller, so the gate pays the entitlement read (#2140 token guard).
+const authenticated = () => true
+
 const appWith = (accessState: string) => {
   const app = new Hono()
-  app.use("/*", createAccessGate(portFor(accessState)))
+  app.use("/*", createAccessGate(portFor(accessState), authenticated))
   app.all("/*", (c) => c.json({ ok: true }))
   return app
 }
@@ -93,7 +96,40 @@ describe("access gate middleware (#1087)", () => {
     }
   })
 
-  it("passes an unknown organization to the route's own checks", async () => {
+  it("refuses a suspended write with its own code, never the renew words (#2140)", async () => {
+    const res = await appWith("suspended").request(base, { method: "POST" })
+    expect(res.status).toBe(403)
+    const body = (await res.json()) as { code: string; message: string }
+    expect(body.code).toBe("ORGANIZATION_ACCESS_SUSPENDED")
+    expect(body.message).toMatch(/suspended/)
+    expect(body.message).toMatch(/Contact support/)
+    expect(body.message).not.toMatch(/Renewing the subscription/)
+  })
+
+  it("keeps suspended reads, export and billing open (#2140)", async () => {
+    const app = appWith("suspended")
+    expect((await app.request(base)).status).toBe(200)
+    const exp = await app.request(
+      `/dataExchange/organizations/${ORG}/data-exchange/exports/sync`,
+      { method: "POST" }
+    )
+    expect(exp.status).toBe(200)
+    const billing = await app.request(
+      `/billing/organizations/${ORG}/checkout`,
+      { method: "POST" }
+    )
+    expect(billing.status).toBe(200)
+  })
+
+  /**
+   * #2140 reverses the test that used to sit here. It asserted a throwing port answered a
+   * POST with 200 ("passes an unknown organization to the route's own checks"), which made
+   * the fail-open deliberate: any snapshot read error let every write through, including a
+   * suspended organization's. The route's own checks never re-ask the access question, so
+   * passing was not a deferral, it was the hole. A verifiable write now fails closed with
+   * 503; a read is never gated here and stays served.
+   */
+  it("fails closed for a verifiable write when the state cannot be read (#2140)", async () => {
     const port = {
       snapshot: async () => {
         throw new Error("no snapshot")
@@ -103,9 +139,37 @@ describe("access gate middleware (#1087)", () => {
       },
     } as unknown as EntitlementPort
     const app = new Hono()
+    app.use("/*", createAccessGate(port, authenticated))
+    app.all("/*", (c) => c.json({ ok: true }))
+    const res = await app.request(base, { method: "POST" })
+    expect(res.status).toBe(503)
+    const body = (await res.json()) as { code: string; message: string }
+    expect(body.code).toBe("ENTITLEMENT_UNAVAILABLE")
+    expect(body.message).toMatch(/could not determine/)
+    expect(body.message).not.toMatch(/Renewing/)
+    // Reads stay served: the gate never classifies them as writes.
+    expect((await app.request(base)).status).toBe(200)
+  })
+
+  it("never pays the entitlement read for an unverifiable caller (#2140)", async () => {
+    let reads = 0
+    const port = {
+      snapshot: async () => {
+        reads += 1
+        throw new Error("no snapshot")
+      },
+      accessStateForRequest: async () => {
+        reads += 1
+        throw new Error("no snapshot")
+      },
+    } as unknown as EntitlementPort
+    const app = new Hono()
+    // No injected guard: the real hasVerifiableAccessToken, and no Authorization header.
     app.use("/*", createAccessGate(port))
     app.all("/*", (c) => c.json({ ok: true }))
+    // The route's own auth answers this caller; the gate must not read first.
     expect((await app.request(base, { method: "POST" })).status).toBe(200)
+    expect(reads).toBe(0)
   })
 })
 
@@ -121,7 +185,7 @@ describe("access gate reads the request-time state (#2239)", () => {
       snapshot: async () => ({ accessState: "full" }),
       accessStateForRequest: async () => "restricted",
     } as unknown as EntitlementPort
-    app.use("/*", createAccessGate(port))
+    app.use("/*", createAccessGate(port, authenticated))
     app.all("/*", (c) => c.json({ ok: true }))
 
     const res = await app.request(base, { method: "POST" })
@@ -137,7 +201,7 @@ describe("access gate reads the request-time state (#2239)", () => {
       snapshot: async () => ({ accessState: "full" }),
       accessStateForRequest: async () => "restricted",
     } as unknown as EntitlementPort
-    app.use("/*", createAccessGate(port))
+    app.use("/*", createAccessGate(port, authenticated))
     app.all("/*", (c) => c.json({ ok: true }))
 
     const res = await app.request(base, { method: "GET" })

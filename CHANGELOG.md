@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- Access gate fails closed (#2140): a suspended organization can no longer write — writes refuse with `ORGANIZATION_ACCESS_SUSPENDED` and contact-support wording in English/Arabic, while reads, export and billing recovery stay open — and a failed entitlement snapshot read now refuses writes with 503 `ENTITLEMENT_UNAVAILABLE` instead of letting them through, while reads stay served. The entitlement read only happens for a request carrying a verifiable access token, so anonymous traffic still gets the route's own 401 without paying for the read.
+
 - Invitation seat-limit race (#2144): creating or accepting an organization invitation now counts seats and writes under the per-organization advisory lock in one transaction, so parallel invitation creates/accepts can no longer push an organization past its plan's user limit. Accepting still succeeds at 1 active member + the invitation being accepted = 2/2.
 
 - Sales-return credit-note link (#967): a credit note created from a posted sales return now persists `salesReturnId` (validated: return exists, is posted, same customer as the invoice; a draft can be linked/unlinked on update), so the existing R27 guard actually blocks reversing the return while a live credit note exists instead of always answering false. The DTO carries the link; new refusal codes in English/Arabic.

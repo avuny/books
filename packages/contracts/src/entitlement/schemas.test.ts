@@ -225,7 +225,7 @@ describe("plans, switches and snapshots", () => {
 })
 
 describe("error codes (SPEC 6.2)", () => {
-  it("exposes the eight spec codes verbatim", () => {
+  it("exposes the ten spec codes verbatim", () => {
     expect(Object.values(EntitlementErrorCode).sort()).toEqual(
       [
         "ENTITLEMENT_KEY_UNKNOWN",
@@ -236,6 +236,8 @@ describe("error codes (SPEC 6.2)", () => {
         "MODULE_REQUIRED_BY",
         "PLAN_NOT_PURCHASABLE",
         "SUBSCRIPTION_ACCESS_RESTRICTED",
+        "ORGANIZATION_ACCESS_SUSPENDED",
+        "ENTITLEMENT_UNAVAILABLE",
       ].sort()
     )
   })

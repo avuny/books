@@ -19,6 +19,10 @@ export const EntitlementErrorCode = {
   PLAN_NOT_PURCHASABLE: "PLAN_NOT_PURCHASABLE",
   /** SPEC 3.2: write blocked by the organization's access state. */
   SUBSCRIPTION_ACCESS_RESTRICTED: "SUBSCRIPTION_ACCESS_RESTRICTED",
+  /** #2140: write blocked because the organization itself is suspended (not billing). */
+  ORGANIZATION_ACCESS_SUSPENDED: "ORGANIZATION_ACCESS_SUSPENDED",
+  /** #2140: access state could not be read; writes fail closed with 503, never 402. */
+  ENTITLEMENT_UNAVAILABLE: "ENTITLEMENT_UNAVAILABLE",
 } as const
 
 export type EntitlementErrorCode =
