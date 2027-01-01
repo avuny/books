@@ -318,3 +318,87 @@ describe("access gate refuses a suspended organization (#2140)", () => {
     ).toBe(0)
   })
 })
+
+/**
+ * #2267: the combination #2140's case does not drive — suspended **and** lapsed. The stored
+ * snapshot says `suspended` while the newest subscription is already `canceled` with
+ * `trialLapsedAt` set, so a request path that let the lapse decide would answer
+ * `SUBSCRIPTION_ACCESS_RESTRICTED` (renew to restore) instead of the suspended refusal
+ * (contact support). Suspension outranks the lapse (#2265); this pins that at the route.
+ */
+describe("access gate refuses a suspended-and-lapsed organization as suspended (#2267)", () => {
+  let t: TestApp
+  let db: typeof import("./db.js").db
+
+  beforeAll(async () => {
+    t = await createTestApp()
+    db = (await import("./db.js")).db
+  })
+
+  it("suspended-and-lapsed org: write refused with the suspended code, list still reads, nothing wrote", async () => {
+    const { owner, org } = await createUserWithOrganization(t.app)
+    const base = `/party/organizations/${org.id}/parties`
+    const party = {
+      partyType: "ORGANIZATION",
+      displayName: "Suspended And Lapsed Co",
+      roles: ["CUSTOMER"],
+    }
+
+    const [plan] = await db
+      .insert(plans)
+      .values({
+        code: `access_gate_2267_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        name: "Access gate 2267",
+        tier: 1,
+        isPublic: false,
+        isPurchasable: false,
+      })
+      .returning()
+    // Creation subscribes every organisation on the shipped default (#1736), and one live
+    // subscription per organisation is a database invariant, so this replaces it with the
+    // dead row a lapsed trial leaves behind.
+    const lapsedAt = new Date(Date.now() - 30 * 86_400_000)
+    await db.delete(subscriptions).where(eq(subscriptions.orgId, org.id))
+    await db.insert(subscriptions).values({
+      orgId: org.id,
+      planId: plan!.id,
+      status: "canceled",
+      trialEndsAt: lapsedAt,
+      trialLapsedAt: lapsedAt,
+      canceledAt: lapsedAt,
+    })
+    await db
+      .update(organizationEntitlements)
+      .set({ accessState: "suspended" })
+      .where(eq(organizationEntitlements.orgId, org.id))
+    expect((await getEntitlementSnapshot(db, org.id)).accessState).toBe(
+      "suspended"
+    )
+
+    const refused = expectFailure(
+      await owner.api.post(base, { json: party }),
+      403
+    ) as { code?: string; message?: string }
+    expect(refused.code).toBe("ORGANIZATION_ACCESS_SUSPENDED")
+    expect(refused.code).not.toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
+    expect(refused.message).toMatch(/suspended/)
+    expect(refused.message).not.toMatch(/Renewing the subscription/)
+
+    const list = expectOk(
+      await owner.api.get(base, {
+        query: { role: "CUSTOMER", page: 1, pageSize: 20 },
+      }),
+      200
+    )
+    expect(list).toBeTruthy()
+
+    expect(
+      (
+        await db
+          .select({ n: count() })
+          .from(parties)
+          .where(eq(parties.orgId, org.id))
+      )[0]!.n
+    ).toBe(0)
+  })
+})
