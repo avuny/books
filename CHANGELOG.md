@@ -29,6 +29,8 @@
 
 ### Fixed
 
+- Suspended refusal reachable for a suspended organization that also lapsed (#2265): the request-path access derivation now preserves a stored `suspended` state instead of narrowing it to the lapsed-subscription refusal, matching the decided precedence (suspended first). A suspended tenant whose trial also ended now gets `ORGANIZATION_ACCESS_SUSPENDED` with the contact-support wording rather than the renew-to-restore promise; no wording or payload shape changes.
+
 - Access gate fails closed (#2140): a suspended organization can no longer write — writes refuse with `ORGANIZATION_ACCESS_SUSPENDED` and contact-support wording in English/Arabic, while reads, export and billing recovery stay open — and a failed entitlement snapshot read now refuses writes with 503 `ENTITLEMENT_UNAVAILABLE` instead of letting them through, while reads stay served. The entitlement read only happens for a request carrying a verifiable access token, so anonymous traffic still gets the route's own 401 without paying for the read.
 
 - Invitation seat-limit race (#2144): creating or accepting an organization invitation now counts seats and writes under the per-organization advisory lock in one transaction, so parallel invitation creates/accepts can no longer push an organization past its plan's user limit. Accepting still succeeds at 1 active member + the invitation being accepted = 2/2.

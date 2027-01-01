@@ -21,6 +21,9 @@ type Exec = DB | Tx
  * This function closes that gap at the request boundary and **only ever narrows**:
  *
  * - a stored `restricted` is returned unchanged, so nothing here can widen access;
+ * - a stored `suspended` is likewise returned unchanged (#2265): suspension outranks every
+ *   subscription state in `deriveAccessState`, so a suspended organization whose trial also
+ *   lapsed must keep the suspended refusal, not be narrowed to the lapsed one;
  * - the one case it derives is a lapsed trial, because that is the case whose answer needs no plan
  *   comparison: `deriveAccessState` restricts a dead subscription on `trialLapsedAt` before it ever
  *   reads `overDefaultPlan` (`subscription-machine.ts:263-268`). A canceled or expired subscription
@@ -42,6 +45,7 @@ export function deriveRequestAccessState(input: {
   now: Date
 }): AccessState {
   if (input.stored === "restricted") return "restricted"
+  if (input.stored === "suspended") return "suspended"
   const sub = input.subscription
   if (!sub) return input.stored
 
