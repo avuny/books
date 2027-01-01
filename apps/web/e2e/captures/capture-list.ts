@@ -883,6 +883,20 @@ export const EXTRA_CAPTURES = {
     combos: ALL_COMBOS,
     covers: ["features/billing-module/billing-page.tsx"],
   },
+  // #2268: the shell banner for a suspended organization whose trial also lapsed - the
+  // suspended/contact-support sentence with no Renew action, shot on Settings so the localised
+  // status chip beside the slug is in the same frame. No routed screen can show either state:
+  // the capture organization is active, so this scene suspends its own organization (and lapses
+  // its trial, the issue's exact shape) first and asserts the sentence, the chip and the absent
+  // Renew action before shooting.
+  suspendedBanner: {
+    screen: "suspended-banner",
+    combos: ALL_COMBOS,
+    covers: [
+      "features/billing-module/billing-banner.tsx",
+      "features/organization/update/update-organization-form.tsx",
+    ],
+  },
 } as const
 
 export const EXPECTED: { screen: string; combos: readonly Combo[] }[] = [

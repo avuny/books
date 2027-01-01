@@ -22,6 +22,7 @@ const { db } = await import("../db.js")
 const {
   invoiceLines,
   invoices,
+  organizations,
   paymentProviders,
   payments,
   planPrices,
@@ -237,6 +238,64 @@ if (trialingOrgId) {
     )
   console.log(
     `billing capture trialing subscription: ${JSON.stringify({ subscriptionId: subscription.id, trialEndsAt: trialEndsAt.toISOString() })}`
+  )
+}
+
+/**
+ * #2268: this organization suspended, with its trial lapsed - the exact shape the issue was filed
+ * from, so the shell banner can be photographed saying suspended/contact-support with no Renew
+ * action instead of the trial-ended sentence. The banner reads the organization status (the field
+ * the server derives the suspended access state from, #2265), and suspension outranks the lapsed
+ * subscription; neither half can be arranged through the tenant API - suspension is a platform
+ * admin act, and no tenant endpoint lapses a trial on demand - so both rows are written here,
+ * against the same guarded test database as the modes above.
+ *
+ * Opt-in by environment, like the trialing mode: only the suspended-banner capture passes an
+ * organization. The live subscription row is the one canceled (the partial unique index's live
+ * set), with `trial_lapsed_at` set so the pre-fix banner would have said trial-ended: if
+ * suspension ever stops outranking that state, this capture's assertion fails instead of
+ * photographing the wrong sentence.
+ */
+const suspendedOrgId = process.env.CAPTURE_SUSPENDED_ORG_ID
+if (suspendedOrgId) {
+  const now = new Date()
+  const [organization] = await db
+    .update(organizations)
+    .set({ status: "suspended", updatedAt: now })
+    .where(eq(organizations.id, suspendedOrgId))
+    .returning()
+  if (!organization)
+    throw new Error(
+      `billing capture fixture: no organization ${suspendedOrgId} to suspend`
+    )
+  const [subscription] = await db
+    .update(subscriptions)
+    .set({
+      status: "canceled",
+      trialLapsedAt: now,
+      canceledAt: now,
+      cancelAtPeriodEnd: false,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(subscriptions.orgId, suspendedOrgId),
+        inArray(subscriptions.status, [
+          "created",
+          "trialing",
+          "active",
+          "past_due",
+          "canceling",
+        ])
+      )
+    )
+    .returning()
+  if (!subscription)
+    throw new Error(
+      `billing capture fixture: no live subscription row for organization ${suspendedOrgId} to lapse`
+    )
+  console.log(
+    `billing capture suspended organization: ${JSON.stringify({ organizationId: organization.id, status: organization.status, subscriptionId: subscription.id })}`
   )
 }
 
