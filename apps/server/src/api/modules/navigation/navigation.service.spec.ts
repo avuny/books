@@ -97,6 +97,57 @@ describe("navigation service", () => {
     expect(r.data.platform).toBe("web")
   })
 
+  it("retries a permission check once when its connection drops (#1389)", async () => {
+    let calls = 0
+    const droppingGate: NavigationPermissionGate = {
+      check: async (_s, key, resourceId) => {
+        calls += 1
+        if (calls === 1)
+          throw Object.assign(new Error("server shutting down"), {
+            code: "08P01",
+          })
+        return gate({
+          "access:mode#inventory": true,
+          "read:item#": true,
+        }).check(_s, key, resourceId)
+      },
+    }
+    const svc = createNavigationService({
+      gate: droppingGate,
+      source: source({ inventory: "enabled" }),
+      modes,
+      globals,
+    })
+    const r = await svc.getForUser(input)
+    if (!r.success) throw new Error("cannot fail")
+    expect(r.data.modes.map((m) => m.id)).toEqual(["inventory"])
+    // Three needed checks, plus exactly one retry of the dropped one.
+    expect(calls).toBe(4)
+  })
+
+  it("does not retry a genuine query error from the gate (#1389)", async () => {
+    let calls = 0
+    const failingGate: NavigationPermissionGate = {
+      check: async () => {
+        calls += 1
+        throw Object.assign(new Error('relation "roles" does not exist'), {
+          code: "42P01",
+        })
+      },
+    }
+    const svc = createNavigationService({
+      gate: failingGate,
+      source: source({ inventory: "enabled" }),
+      modes,
+      globals,
+    })
+    await expect(svc.getForUser(input)).rejects.toThrow(
+      'relation "roles" does not exist'
+    )
+    // Every needed check ran once; none was repeated.
+    expect(calls).toBe(3)
+  })
+
   it("hides the mode when the suite is off in the snapshot", async () => {
     const svc = createNavigationService({
       gate: gate({ "access:mode#inventory": true, "read:item#": true }),

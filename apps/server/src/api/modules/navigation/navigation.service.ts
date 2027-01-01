@@ -1,4 +1,5 @@
 import { ok, type Result } from "@avuny/utils"
+import { retryOnceOnConnectionFailure } from "@avuny/db"
 import { getEntitlementSnapshot } from "@avuny/entitlements"
 import {
   APP_MODES,
@@ -169,8 +170,18 @@ export function createNavigationService(deps: NavigationServiceDeps = {}) {
   }: GetNavigationInput): Promise<Result<NavigationResponse, never>> {
     const snapshot = await source.snapshot(orgId)
     // Which modes exist here is the organization's data, resolved once through the shared catalog.
+    // The catalog read, the permission checks below and the mode-access read are declared
+    // read-only (#1389, #1734 precedent in auth): a connection dropped under one of them is
+    // retried once instead of answering the whole navigation read with a 500. The snapshot
+    // above is deliberately not retried here - it can write on first read
+    // (getEntitlementSnapshot recomputes), so no read-only declaration covers it.
     const modes = modesForOrganization(
-      (await catalogSource.catalog(orgId)).entries,
+      (
+        await retryOnceOnConnectionFailure(
+          () => catalogSource.catalog(orgId),
+          { readOnly: true }
+        )
+      ).entries,
       registryModes
     )
 
@@ -190,7 +201,12 @@ export function createNavigationService(deps: NavigationServiceDeps = {}) {
       [...needed.values()].map(async ({ key, resourceId }) => {
         granted.set(
           keyId(key, resourceId),
-          await gate.check({ userId, orgId }, key, resourceId)
+          // Each check retries on its own, so one dropped connection repeats that
+          // read only, not the whole fan-out.
+          await retryOnceOnConnectionFailure(
+            () => gate.check({ userId, orgId }, key, resourceId),
+            { readOnly: true }
+          )
         )
       })
     )
@@ -200,7 +216,10 @@ export function createNavigationService(deps: NavigationServiceDeps = {}) {
     const catalogModeIds = modes.map((m) => m.id)
     if (catalogModeIds.length > 0) {
       const modeGrants = gate.allowedModes
-        ? await gate.allowedModes({ userId, orgId }, catalogModeIds)
+        ? await retryOnceOnConnectionFailure(
+            () => gate.allowedModes!({ userId, orgId }, catalogModeIds),
+            { readOnly: true }
+          )
         : undefined
       for (const modeId of catalogModeIds) {
         const key = keyId("access:mode", modeId)
