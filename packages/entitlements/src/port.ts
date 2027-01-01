@@ -123,9 +123,10 @@ export function createEntitlementPort(db: DB | Tx): EntitlementPort {
     },
     async accessStateForRequest(orgId) {
       const stored = await snapshot(orgId)
-      // The extra row read happens only in the permissive case: an already-restricted organization
-      // costs nothing more than it did before.
+      // The extra row read happens only in the permissive case: an already-restricted or
+      // already-suspended organization costs nothing more than it did before (#2265).
       if (stored.accessState === "restricted") return "restricted"
+      if (stored.accessState === "suspended") return "suspended"
       return deriveRequestAccessState({
         stored: stored.accessState,
         subscription: await loadRequestSubscription(db, orgId),

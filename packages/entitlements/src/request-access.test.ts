@@ -36,6 +36,34 @@ describe("deriveRequestAccessState", () => {
     ).toBe("restricted")
   })
 
+  it("keeps a stored suspended state over a canceled, trial-lapsed subscription (#2265)", () => {
+    // The QA shape: suspended by a platform admin, subscription already dead with
+    // `trialLapsedAt` set. Suspension outranks the lapse, so the refusal must stay the
+    // suspended one (contact support), not collapse to the lapsed one (renew to restore).
+    expect(
+      deriveRequestAccessState({
+        stored: "suspended",
+        subscription: sub({
+          status: "canceled",
+          trialEndsAt: new Date(NOW.getTime() - 30 * DAY),
+          trialLapsedAt: new Date(NOW.getTime() - 30 * DAY),
+          canceledAt: new Date(NOW.getTime() - 30 * DAY),
+        }),
+        now: NOW,
+      })
+    ).toBe("suspended")
+  })
+
+  it("keeps a stored suspended state over a due trial (#2265)", () => {
+    expect(
+      deriveRequestAccessState({
+        stored: "suspended",
+        subscription: sub({ trialEndsAt: new Date(NOW.getTime() - DAY) }),
+        now: NOW,
+      })
+    ).toBe("suspended")
+  })
+
   it("restricts a trial whose end has passed while the sweep has not run", () => {
     // The state the walk saw: `trialing` with `trial_ends_at` in the past, snapshot still `full`.
     expect(
