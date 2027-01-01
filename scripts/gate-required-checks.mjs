@@ -24,6 +24,8 @@
 
 import { readFileSync } from 'node:fs'
 
+import { assertPolicyFreshness } from './gate-policy-freshness.mjs'
+
 const WORKFLOWS = ['.github/workflows/tests.yml', '.github/workflows/deploy.yml']
 const EXPECTED_PATH = 'scripts/gate-required-checks.expected.json'
 
@@ -259,6 +261,11 @@ if (process.argv[1] && process.argv[1].endsWith('gate-required-checks.mjs')) {
     }
     process.stdout.write(`${JSON.stringify(body, null, 2)}\n`)
   } else {
+    // Before a single name is written to stdout: if the workflow file that ran is not the copy on
+    // the pull request's base branch, this run has no business certifying a head (#2125). Throwing
+    // here leaves the step's captured output empty, which the gate treats as "no list" and fails,
+    // so the stale run publishes no check row at all rather than an older policy's verdict.
+    await assertPolicyFreshness()
     process.stdout.write(`${JSON.stringify({ required, excluded })}\n`)
   }
 }
