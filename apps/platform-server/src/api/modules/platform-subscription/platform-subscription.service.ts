@@ -1,5 +1,6 @@
-import { and, desc, eq, ilike, or } from "@avuny/db"
+import { and, desc, eq, ilike, isNull, or } from "@avuny/db"
 import {
+  organizationEntitlements,
   organizations,
   planVersions,
   plans,
@@ -63,6 +64,7 @@ const toDto = (r: Row): PlatformSubscription => ({
   canceledAt: iso(r.canceledAt),
   pastDueSince: iso(r.pastDueSince),
   createdAt: r.createdAt.toISOString(),
+  source: "subscription",
 })
 
 /** The screen's filters, shared with the export so a download matches what is on screen. */
@@ -70,7 +72,12 @@ const filters = (query: { status?: string; q?: string }) => {
   const q = query.q?.replace(/[%_]/g, "")
   return and(
     query.status
-      ? eq(subscriptions.status, query.status as PlatformSubscription["status"])
+      ? eq(
+          subscriptions.status,
+          // The query schema only admits subscription statuses; the DTO allows null for the
+          // entitlement-only row, which this filter can never select.
+          query.status as NonNullable<PlatformSubscription["status"]>
+        )
       : undefined,
     q
       ? or(ilike(organizations.name, `%${q}%`), ilike(organizations.code, `%${q}%`))
@@ -86,7 +93,94 @@ export async function listPlatformSubscriptions(
     .where(filters(query))
     .orderBy(desc(subscriptions.createdAt))
     .limit(query.limit)
-  return ok({ data: { items: rows.map(toDto) } })
+  // Subscriptions first, newest first, then the organizations that have entitlements and no
+  // subscription: they have no creation time to sort by, so they follow rather than interleave.
+  const entitlements = await entitlementOnlyItems(db, query, query.limit)
+  return ok({
+    data: { items: [...rows.map(toDto), ...entitlements] },
+  })
+}
+
+/**
+ * The third state (#1446): an organization with an entitlement snapshot and **no** subscription row
+ * at all. `rowsQuery` inner-joins `subscriptions`, so these organizations never reach the screen even
+ * though their entitlements are live; this query names them.
+ *
+ * It reads, it does not repair: nothing here writes a subscription row, and `entitlement.drift_check`
+ * keeps its job of reporting a snapshot that disagrees with a recomputation without fixing it.
+ *
+ * The left join plus `is null` is the "no row at all" test. A second subscription cannot duplicate
+ * the result, because any subscription row would drop the organization from the join's null side.
+ */
+export const entitlementOnlyRowsQuery = (db: DB, q?: string) =>
+  db
+    .select({
+      id: organizationEntitlements.id,
+      orgId: organizations.id,
+      orgName: organizations.name,
+      orgCode: organizations.code,
+    })
+    .from(organizationEntitlements)
+    .innerJoin(
+      organizations,
+      eq(organizations.id, organizationEntitlements.orgId)
+    )
+    .leftJoin(subscriptions, eq(subscriptions.orgId, organizations.id))
+    .where(
+      and(
+        isNull(subscriptions.id),
+        q
+          ? or(ilike(organizations.name, `%${q}%`), ilike(organizations.code, `%${q}%`))
+          : undefined
+      )
+    )
+
+type EntitlementOnlyRow = Awaited<
+  ReturnType<typeof entitlementOnlyRowsQuery>
+>[number]
+
+/**
+ * An entitlement-only organization, in the list's row shape. Plan, status and creation time are null
+ * rather than invented: the snapshot stores resolved modules, features and limits, not a plan
+ * identity or a lifecycle, so there is no plan or status to show and the screen says so instead.
+ * `id` is the snapshot's id, which is not a subscription id: the cancel, resume and change actions
+ * refuse it with SUBSCRIPTION_NOT_FOUND, and the screen does not offer them.
+ */
+const toEntitlementOnlyDto = (r: EntitlementOnlyRow): PlatformSubscription => ({
+  id: r.id,
+  orgId: r.orgId,
+  orgName: r.orgName,
+  orgCode: r.orgCode,
+  planId: null,
+  planCode: null,
+  planName: null,
+  status: null,
+  provider: null,
+  trialEndsAt: null,
+  currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
+  canceledAt: null,
+  pastDueSince: null,
+  createdAt: null,
+  source: "entitlement",
+})
+
+const searchTerm = (query: { q?: string }) => query.q?.replace(/[%_]/g, "")
+
+/**
+ * The entitlement-only rows for the screen's filters. A status filter is a filter on subscription
+ * status and these rows have none, so choosing any status excludes them instead of showing them
+ * under a status they do not have.
+ */
+const entitlementOnlyItems = async (
+  db: DB,
+  query: PlatformSubscriptionListQuery | PlatformSubscriptionExportQuery,
+  limit?: number
+): Promise<PlatformSubscription[]> => {
+  if (query.status) return []
+  const builder = entitlementOnlyRowsQuery(db, searchTerm(query))
+  const rows = await (limit === undefined ? builder : builder.limit(limit))
+  return rows.map(toEntitlementOnlyDto)
 }
 
 /** The export is a file, not a page: it stops at this many rows and reports what it wrote. */
@@ -117,6 +211,7 @@ export async function exportPlatformSubscriptions(
     .where(filters(query))
     .orderBy(desc(subscriptions.createdAt))
     .limit(EXPORT_LIMIT)
+  const entitlements = await entitlementOnlyItems(db, query)
   const content = buildCsv(
     [
       "organization",
@@ -130,8 +225,10 @@ export async function exportPlatformSubscriptions(
       "provider",
       "provider_subscription_ref",
       "created_at",
+      // The file matches the screen, so it carries the same third state and the same marker.
+      "source",
     ],
-    rows.map((r) => [
+    [...rows.map((r) => [
       r.orgName,
       r.orgCode,
       r.planName,
@@ -144,13 +241,29 @@ export async function exportPlatformSubscriptions(
       r.provider,
       r.providerSubscriptionRef,
       r.createdAt,
-    ])
+      "subscription",
+    ]),
+      ...entitlements.map((r) => [
+        r.orgName,
+        r.orgCode,
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "entitlement",
+      ]),
+    ]
   )
   return ok({
     data: {
       fileName: `platform-subscriptions-${stamp(new Date())}.csv`,
       contentType: "text/csv",
-      rowCount: rows.length,
+      rowCount: rows.length + entitlements.length,
       content,
     },
   })

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { eq } from "@avuny/db"
 import {
   currencies,
+  organizationEntitlements,
   organizationUsers,
   organizations,
   plans,
@@ -16,6 +17,7 @@ import {
   type PlatformAuthSuccess,
   type PlatformAcceptInviteResponse,
   type PlatformSubscription,
+  type PlatformSubscriptionExport,
   type PlatformSubscriptionList,
 } from "@avuny/contracts/platform-admin"
 import { app } from "../../routes.js"
@@ -24,6 +26,7 @@ import { resetPlatformTables } from "../../test-support/database.js"
 import { syncPlatformRoles } from "../platform-role/platform-role.seed.js"
 import { bootstrapPlatformAdmin } from "../platform-admin/platform-admin.bootstrap.js"
 import { withFreshTotp } from "../../test-support/totp.js"
+import { entitlementOnlyRowsQuery } from "./platform-subscription.service.js"
 
 /** A4-04 subscriptions list, cancel, resume and change over HTTP. */
 
@@ -256,6 +259,134 @@ describe("subscription screens (A4-04)", () => {
       )
       expect(noPlan.status).toBe(404)
       expect(noPlan.body.code).toBe("PLAN_NOT_FOUND")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+})
+
+/**
+ * The third state (#1446): an organization whose entitlements exist with no subscription row behind
+ * it. Nothing else about it is special - that is the point, it is a normal organization whose
+ * creation path never attached a subscription.
+ */
+const seedEntitlementOnlyOrg = async () => {
+  const tag = `${Date.now()}${Math.floor(Math.random() * 1000)}`
+  await db
+    .insert(currencies)
+    .values({ code: "EGP", name: "Egyptian pound" })
+    .onConflictDoNothing()
+  await db.insert(timezones).values({ name: "UTC" }).onConflictDoNothing()
+  const [user] = await db
+    .insert(users)
+    .values({ name: "Owner", passwordHash: "x" })
+    .returning()
+  await db.insert(userIdentifiers).values({
+    userId: user!.id,
+    type: "email",
+    value: `ent${tag}@orgtest.example`,
+    isPrimary: true,
+    verifiedAt: new Date(),
+  })
+  const [org] = await db
+    .insert(organizations)
+    .values({
+      code: `ent${tag}`,
+      name: `Ent Only ${tag}`,
+      defaultCurrency: "EGP",
+      timezone: "UTC",
+    })
+    .returning()
+  await db.insert(organizationUsers).values({
+    orgId: org!.id,
+    userId: user!.id,
+    type: "owner",
+    username: "owner",
+  })
+  await db.insert(organizationEntitlements).values({
+    orgId: org!.id,
+    resolved: { modules: {}, features: {}, limits: {}, accessState: "full" },
+  })
+  const cleanup = async () => {
+    await db
+      .delete(organizationEntitlements)
+      .where(eq(organizationEntitlements.orgId, org!.id))
+    await db
+      .delete(organizationUsers)
+      .where(eq(organizationUsers.orgId, org!.id))
+    await db.delete(organizations).where(eq(organizations.id, org!.id))
+    await db.delete(users).where(eq(users.id, user!.id))
+  }
+  return { org: org!, tag, cleanup }
+}
+
+describe("the third state: entitlements with no subscription (#1446)", () => {
+  it("finds it by the absence of a subscription row, not by inventing one", () => {
+    // toSQL() renders without executing, so this pins the shape of the query itself: the outer join
+    // that survives a missing subscription, and the null test that keeps only the missing ones.
+    const sql = entitlementOnlyRowsQuery(db).toSQL().sql.toLowerCase()
+    expect(sql).toContain('left join "subscriptions"')
+    expect(sql).toContain("is null")
+    expect(sql).not.toContain('inner join "subscriptions"')
+  })
+
+  it("lists the organization once, as an entitlement row, and the export carries the same marker", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedEntitlementOnlyOrg()
+    try {
+      const list = await get<PlatformSubscriptionList>(
+        `/platform-subscriptions?q=${seeded.tag}`,
+        cookie
+      )
+      expect(list.status, JSON.stringify(list.body)).toBe(200)
+      const items = list.body.data!.items
+      expect(items).toHaveLength(1)
+      const row = items[0]!
+      expect(row.orgId).toBe(seeded.org.id)
+      expect(row.source).toBe("entitlement")
+      // No plan and no status, because the snapshot stores neither.
+      expect(row.planName).toBeNull()
+      expect(row.status).toBeNull()
+
+      const exported = await get<PlatformSubscriptionExport>(
+        `/platform-subscriptions-export?q=${seeded.tag}`,
+        cookie
+      )
+      expect(exported.status, JSON.stringify(exported.body)).toBe(200)
+      expect(exported.body.data!.rowCount).toBe(1)
+      const csv = exported.body.data!.content
+      expect(csv).toContain(seeded.org.code)
+      expect(csv).toContain("entitlement")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("refuses cancel and change plan on it, because there is no subscription to mutate", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedEntitlementOnlyOrg()
+    try {
+      const list = await get<PlatformSubscriptionList>(
+        `/platform-subscriptions?q=${seeded.tag}`,
+        cookie
+      )
+      const id = list.body.data!.items[0]!.id
+
+      const cancel = await post(
+        `/platform-subscriptions/${id}/cancel`,
+        { reason: "no subscription behind it" },
+        cookie
+      )
+      expect(cancel.status).toBe(404)
+      expect(cancel.body.code).toBe("SUBSCRIPTION_NOT_FOUND")
+
+      const change = await post(
+        `/platform-subscriptions/${id}/change`,
+        { planId: NIL, reason: "pilot" },
+        cookie
+      )
+      expect(change.status).toBe(404)
+      expect(change.body.code).toBe("SUBSCRIPTION_NOT_FOUND")
     } finally {
       await seeded.cleanup()
     }

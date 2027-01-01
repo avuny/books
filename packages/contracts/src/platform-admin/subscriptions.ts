@@ -15,22 +15,44 @@ export const PlatformSubscriptionErrorCode = {
 export type PlatformSubscriptionErrorCode =
   (typeof PlatformSubscriptionErrorCode)[keyof typeof PlatformSubscriptionErrorCode]
 
+/**
+ * Where a row on this screen comes from. `subscription` is a real subscription row; `entitlement`
+ * is the third state (#1446): an organization whose entitlements exist with no subscription behind
+ * them, which the list would otherwise drop silently because it joins `subscriptions`.
+ *
+ * The default is what makes the field safe to add: a row produced before this field existed, and a
+ * client that does not know it, both read `subscription`.
+ */
+export const PlatformSubscriptionSourceSchema = z
+  .enum(["subscription", "entitlement"])
+  .default("subscription")
+export type PlatformSubscriptionSource = z.infer<
+  typeof PlatformSubscriptionSourceSchema
+>
+
+/**
+ * Plan, status and creation time are nullable because an entitlement-only row has none of them: the
+ * snapshot (`organization_entitlements`) stores resolved modules, features and limits, not a plan
+ * identity or a subscription lifecycle. Null says that; a filled-in value would be a plan the
+ * organization does not have.
+ */
 export const PlatformSubscriptionSchema = z.object({
   id: z.string().uuid(),
   orgId: z.string().uuid(),
   orgName: z.string(),
   orgCode: z.string(),
-  planId: z.string().uuid(),
-  planCode: z.string(),
-  planName: z.string(),
-  status: z.enum(SUBSCRIPTION_STATUSES),
+  planId: z.string().uuid().nullable(),
+  planCode: z.string().nullable(),
+  planName: z.string().nullable(),
+  status: z.enum(SUBSCRIPTION_STATUSES).nullable(),
   provider: z.string().nullable(),
   trialEndsAt: z.string().nullable(),
   currentPeriodEnd: z.string().nullable(),
   cancelAtPeriodEnd: z.boolean(),
   canceledAt: z.string().nullable(),
   pastDueSince: z.string().nullable(),
-  createdAt: z.string(),
+  createdAt: z.string().nullable(),
+  source: PlatformSubscriptionSourceSchema,
 })
 export type PlatformSubscription = z.infer<typeof PlatformSubscriptionSchema>
 
