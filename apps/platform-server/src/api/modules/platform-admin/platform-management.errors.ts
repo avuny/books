@@ -397,6 +397,10 @@ export const platformPaymentErrorsHttpMap = {
     statusCode: 409,
     responseMessage: "This key was already used for a different refund",
   },
+  [PlatformPaymentErrorCode.REFUND_AMOUNT_INVALID]: {
+    statusCode: 422,
+    responseMessage: "The refund amount is not within what is still refundable",
+  },
   [PlatformPaymentErrorCode.PAYMENT_CURRENCY_MISMATCH]: {
     statusCode: 422,
     responseMessage: "Payment currency does not match the invoice",

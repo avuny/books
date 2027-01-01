@@ -15,6 +15,7 @@ export const PlatformPaymentErrorCode = {
   PAYMENT_CURRENCY_MISMATCH: "PAYMENT_CURRENCY_MISMATCH",
   PAYMENT_NOT_REFUNDABLE: "PAYMENT_NOT_REFUNDABLE",
   REFUND_KEY_REUSED: "REFUND_KEY_REUSED",
+  REFUND_AMOUNT_INVALID: "REFUND_AMOUNT_INVALID",
   EVENT_NOT_FOUND: "EVENT_NOT_FOUND",
   EVENT_NOT_REPLAYABLE: "EVENT_NOT_REPLAYABLE",
   BANK_DETAILS_INVALID: "BANK_DETAILS_INVALID",
@@ -41,6 +42,8 @@ export const PlatformPaymentSchema = z.object({
   provider: z.string(),
   status: z.enum(PLATFORM_PAYMENT_STATUSES),
   amountMinor: z.number().int(),
+  /** Refunded so far, in `currency` minor units. Partial refunds add up here (#2139). */
+  refundedMinor: z.number().int().nonnegative(),
   currency: z.string(),
   transferReference: z.string().nullable(),
   proofFileKey: z.string().nullable(),
@@ -232,12 +235,16 @@ export type PlatformProviderEventList = z.infer<
 >
 
 /**
- * Record a refund (A5-01, PA-R12). Ledger only: the payment moves to `refunded` with the reason and
- * the admin who did it. No gateway call is made and the subscription is not changed; the money is
- * returned outside the app (bank or gateway dashboard). The client key makes a retry safe.
+ * Record a refund (A5-01, PA-R12). Ledger only: the payment's `refunded_minor` grows by the amount
+ * and the admin, reason and key are kept against it. No gateway call is made and the subscription is
+ * not changed; the money is returned outside the app (bank or gateway dashboard). The client key
+ * makes a retry safe, and a partial refund leaves the payment `succeeded` until the sum reaches the
+ * amount taken (#2139).
  */
 export const PlatformRefundPaymentSchema = z.object({
   reason: z.string().trim().min(3).max(500),
   idempotencyKey: z.string().trim().min(8).max(100),
+  /** Minor units to refund; omit to refund everything still refundable. */
+  amountMinor: z.number().int().positive().optional(),
 })
 export type PlatformRefundPayment = z.infer<typeof PlatformRefundPaymentSchema>

@@ -36,6 +36,8 @@ export async function exportBilling(
         provider: payments.provider,
         status: payments.status,
         amountMinor: payments.amountMinor,
+        /** Refunded so far; a payment refunded before this column existed reads through its status. */
+        refundedMinor: sql<number>`case when ${payments.status} = 'refunded' and ${payments.refundedMinor} = 0 then ${payments.amountMinor} else ${payments.refundedMinor} end`,
         currency: payments.currency,
         reference: payments.transferReference,
         createdAt: payments.createdAt,
@@ -54,6 +56,7 @@ export async function exportBilling(
         "provider",
         "status",
         "amount_minor",
+        "refunded_minor",
         "currency",
         "transfer_reference",
         "created_at",
@@ -65,6 +68,7 @@ export async function exportBilling(
         r.provider,
         r.status,
         r.amountMinor,
+        r.refundedMinor,
         r.currency,
         r.reference,
         r.createdAt,
@@ -178,15 +182,23 @@ export async function billingMetrics(
     .where(and(eq(invoices.status, "paid"), gte(invoices.paidAt, since)))
     .groupBy(invoices.currency)
 
-  // Refunds live in payment meta; the status carries the fact and updatedAt the time.
+  // Refunded money is `refunded_minor`, so a partial refund counts for what it actually returned
+  // rather than for the whole payment. A payment refunded before that column existed carries 0
+  // there and is counted at its full amount through its status (#2139).
+  const refundedMinor = sql<number>`case when ${payments.status} = 'refunded' and ${payments.refundedMinor} = 0 then ${payments.amountMinor} else ${payments.refundedMinor} end`
   const refunded = await db
     .select({
       currency: payments.currency,
       count: sql<number>`count(*)::int`,
-      totalMinor: sql<number>`coalesce(sum(${payments.amountMinor}), 0)::bigint::float8`,
+      totalMinor: sql<number>`coalesce(sum(${refundedMinor}), 0)::bigint::float8`,
     })
     .from(payments)
-    .where(and(eq(payments.status, "refunded"), gte(payments.updatedAt, since)))
+    .where(
+      and(
+        sql`(${payments.status} = 'refunded' or ${payments.refundedMinor} > 0)`,
+        gte(payments.updatedAt, since)
+      )
+    )
     .groupBy(payments.currency)
 
   return ok({

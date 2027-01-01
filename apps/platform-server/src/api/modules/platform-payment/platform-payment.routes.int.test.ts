@@ -23,6 +23,7 @@ import {
   type PlatformAdminDto,
   type PlatformAuthSuccess,
   type PlatformAcceptInviteResponse,
+  type PlatformBillingMetrics,
   type PlatformInvoice,
   type PlatformInvoiceList,
   type PlatformPayment,
@@ -338,6 +339,92 @@ describe("manual transfer review (A5-02)", () => {
       )
       expect(r3.status).toBe(409)
       expect(r3.body.code).toBe("REFUND_KEY_REUSED")
+    } finally {
+      await seeded.cleanup()
+    }
+  })
+
+  it("refunds part of a payment, adds the parts up, refuses an over-refund and does not double-count a retry", async () => {
+    const { cookie } = await signInSuperAdmin()
+    const seeded = await seedOrg()
+    try {
+      const { payment } = await seedPending(seeded, `prt-${seeded.tag}-1`)
+      await post(`/platform-payments/${payment.id}/confirm`, {}, cookie)
+      const total = payment.amountMinor
+      expect(total).toBe(90000)
+      const part = Math.floor(total / 3)
+
+      const p1 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        {
+          reason: "Part of the charge was wrong",
+          idempotencyKey: `prt-${seeded.tag}-a`,
+          amountMinor: part,
+        },
+        cookie
+      )
+      expect(p1.status, JSON.stringify(p1.body)).toBe(200)
+      expect(p1.body.data).toMatchObject({
+        status: "succeeded",
+        refundedMinor: part,
+      })
+
+      // The same key is a retry, whatever amount it carries: it changes nothing.
+      const retry = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        {
+          reason: "Part of the charge was wrong",
+          idempotencyKey: `prt-${seeded.tag}-a`,
+          amountMinor: 1,
+        },
+        cookie
+      )
+      expect(retry.status, JSON.stringify(retry.body)).toBe(200)
+      expect(retry.body.data!.refundedMinor).toBe(part)
+
+      // More than what is left is refused, and the ledger does not move.
+      const over = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        {
+          reason: "More than is left",
+          idempotencyKey: `prt-${seeded.tag}-b`,
+          amountMinor: total - part + 1,
+        },
+        cookie
+      )
+      expect(over.status).toBe(422)
+      expect(over.body.code).toBe("REFUND_AMOUNT_INVALID")
+
+      // No amount means everything still refundable, which completes the refund.
+      const p2 = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        { reason: "The rest of it", idempotencyKey: `prt-${seeded.tag}-c` },
+        cookie
+      )
+      expect(p2.status, JSON.stringify(p2.body)).toBe(200)
+      expect(p2.body.data).toMatchObject({
+        status: "refunded",
+        refundedMinor: total,
+      })
+
+      // Nothing is left, and a new key is not a retry of either refund above.
+      const after = await post<PlatformPayment>(
+        `/platform-payments/${payment.id}/refund`,
+        { reason: "One more", idempotencyKey: `prt-${seeded.tag}-d` },
+        cookie
+      )
+      expect(after.status).toBe(409)
+      expect(after.body.code).toBe("REFUND_KEY_REUSED")
+
+      // Reconciliation counts what was returned, once, for the payment that returned it.
+      const metrics = await get<PlatformBillingMetrics>(
+        "/platform-billing-metrics",
+        cookie
+      )
+      expect(metrics.status, JSON.stringify(metrics.body)).toBe(200)
+      expect(metrics.body.data!.refundedLast30Days).toEqual([
+        { currency: "EGP", count: 1, totalMinor: total },
+      ])
     } finally {
       await seeded.cleanup()
     }

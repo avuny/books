@@ -2,7 +2,7 @@ import {
   decodeKeysetCursor,
   encodeKeysetCursor,
 } from "../../../lib/keyset-cursor.js"
-import { and, desc, eq, ilike, lt, or } from "@avuny/db"
+import { and, desc, eq, ilike, lt, or, sql } from "@avuny/db"
 import { platformSettings } from "@avuny/db"
 import {
   invoices,
@@ -70,6 +70,7 @@ const rowsQuery = (db: DB) =>
       provider: payments.provider,
       status: payments.status,
       amountMinor: payments.amountMinor,
+      refundedMinor: payments.refundedMinor,
       currency: payments.currency,
       transferReference: payments.transferReference,
       proofFileKey: payments.proofFileKey,
@@ -88,11 +89,36 @@ type RefundMeta = {
   key: string
   at: string
   by: string
+  /** Absent on a refund recorded before `refunded_minor` existed; that payment's status carries it. */
+  amountMinor?: number
 }
 const refundOf = (meta: Record<string, unknown> | null): RefundMeta | null => {
   const r = meta?.refund as RefundMeta | undefined
   return r && typeof r.reason === "string" ? r : null
 }
+/** Every refund recorded against the payment, oldest first. */
+const refundsOf = (meta: Record<string, unknown> | null): RefundMeta[] => {
+  const list = meta?.refunds
+  if (Array.isArray(list))
+    return list.filter(
+      (r): r is RefundMeta =>
+        !!r && typeof (r as RefundMeta).key === "string"
+    )
+  const single = refundOf(meta)
+  return single ? [single] : []
+}
+/**
+ * Refunded so far in the payment's minor units. A payment refunded before `refunded_minor` existed
+ * still carries 0 in that column, so for that one row the status is the record (#2139).
+ */
+const refundedSoFar = (r: {
+  status: string
+  amountMinor: number
+  refundedMinor: number
+}): number =>
+  r.status === "refunded" && r.refundedMinor === 0
+    ? r.amountMinor
+    : r.refundedMinor
 type FailureMeta = { reason: string | null; at: string }
 const failureOf = (
   meta: Record<string, unknown> | null
@@ -116,6 +142,7 @@ const failureReasonOf = (
 
 const toDto = ({ meta, ...r }: Row): PlatformPayment => ({
   ...r,
+  refundedMinor: refundedSoFar(r),
   refundReason: refundOf(meta)?.reason ?? null,
   refundedAt: refundOf(meta)?.at ?? null,
   // What the gateway said when it failed the payment, kept on `payments.meta.providerFailure`.
@@ -255,7 +282,9 @@ export async function rejectPlatformPayment(
 
 /**
  * Record a refund, ledger only (A5-01). Locks the row, so two clicks cannot both win. The same key
- * on an already refunded payment returns it unchanged; another key is refused.
+ * returns the payment unchanged; a new key refunds the amount asked for, or everything still
+ * refundable when none is given. A partial refund leaves the payment `succeeded` and grows
+ * `refunded_minor`; the payment turns `refunded` when the sum reaches the amount taken (#2139).
  */
 export async function refundPlatformPayment(
   db: DB,
@@ -267,7 +296,12 @@ export async function refundPlatformPayment(
   let code: string | null = null
   await db.transaction(async (tx) => {
     const [row] = await tx
-      .select({ status: payments.status, meta: payments.meta })
+      .select({
+        status: payments.status,
+        meta: payments.meta,
+        amountMinor: payments.amountMinor,
+        refundedMinor: payments.refundedMinor,
+      })
       .from(payments)
       .where(eq(payments.id, id))
       .for("update")
@@ -275,39 +309,68 @@ export async function refundPlatformPayment(
       code = Code.PAYMENT_NOT_FOUND
       return
     }
+    const refunds = refundsOf(row.meta)
+    // A retry of a refund already recorded changes nothing, whatever amount it carries.
+    if (refunds.some((r) => r.key === input.idempotencyKey)) return
     if (row.status === "refunded") {
-      if (refundOf(row.meta)?.key !== input.idempotencyKey)
-        code = Code.REFUND_KEY_REUSED
+      // Fully refunded: nothing is left, and this key is not a retry of one of the refunds above.
+      code = Code.REFUND_KEY_REUSED
       return
     }
     if (row.status !== "succeeded") {
       code = Code.PAYMENT_NOT_REFUNDABLE
       return
     }
+    const refunded = refundedSoFar(row)
+    const remaining = row.amountMinor - refunded
+    const amount = input.amountMinor ?? remaining
+    if (remaining <= 0 || amount > remaining) {
+      code = Code.REFUND_AMOUNT_INVALID
+      return
+    }
     const at = new Date()
-    await tx
+    const total = refunded + amount
+    const entry: RefundMeta = {
+      reason: input.reason,
+      key: input.idempotencyKey,
+      at: at.toISOString(),
+      by: admin.id,
+      amountMinor: amount,
+    }
+    // The guard is in the write, not only in the read above: the row moves only while the sum still
+    // fits inside what was taken, so no two refunds can return more than the payment holds.
+    const reserved = await tx
       .update(payments)
       .set({
-        status: "refunded",
-        meta: {
-          ...row.meta,
-          refund: {
-            reason: input.reason,
-            key: input.idempotencyKey,
-            at: at.toISOString(),
-            by: admin.id,
-          },
-        },
+        refundedMinor: sql`${payments.refundedMinor} + ${amount}`,
+        status: total >= row.amountMinor ? "refunded" : "succeeded",
+        meta: { ...row.meta, refund: entry, refunds: [...refunds, entry] },
         updatedAt: at,
       })
-      .where(eq(payments.id, id))
+      .where(
+        and(
+          eq(payments.id, id),
+          eq(payments.status, "succeeded"),
+          sql`${payments.refundedMinor} + ${amount} <= ${payments.amountMinor}`
+        )
+      )
+      .returning({ id: payments.id })
+    if (reserved.length === 0) {
+      code = Code.REFUND_AMOUNT_INVALID
+      return
+    }
     await writePlatformAudit(tx, {
       adminId: admin.id,
       action: PLATFORM_AUDIT_ACTIONS.PAYMENT_REFUNDED,
       resource: "platform-payment",
       resourceId: id,
-      before: { status: "succeeded" },
-      after: { reason: input.reason, ledgerOnly: true },
+      before: { status: "succeeded", refundedMinor: refunded },
+      after: {
+        reason: input.reason,
+        amountMinor: amount,
+        refundedMinor: total,
+        ledgerOnly: true,
+      },
       ipAddress: ctx.ipAddress,
     })
   })
