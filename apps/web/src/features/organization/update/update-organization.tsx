@@ -89,6 +89,11 @@ export function UpdateOrganization({
     },
     status: {
       label: t("update.status.label"),
+      values: {
+        active: t("update.status.active"),
+        suspended: t("update.status.suspended"),
+        closed: t("update.status.closed"),
+      },
     },
     submitLabel: t("update.submitLabel"),
     submittingLabel: t("update.submittingLabel"),

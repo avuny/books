@@ -9,6 +9,7 @@ import {
   useCancelBillingSubscription,
   useResumeBillingSubscription,
   useGetBillingOverview,
+  useGetOrganization,
   useGetBillingReceipt,
   useListBillingPlans,
   useStartGatewayCheckout,
@@ -88,6 +89,19 @@ export function useBillingSubscription(orgId: string) {
     query: { retry: false, staleTime: 5 * 60_000 },
   })
   return (q.data?.data as BillingOverviewView | undefined)?.subscription
+}
+
+/**
+ * For the page banner (#2268): the organisation status (`active` / `suspended` / `closed`), the
+ * field the server derives the suspended access state from, so a suspended organisation is not
+ * told to renew. Quiet like the subscription read; `undefined` while loading or on error, which
+ * leaves the subscription sentence as it was.
+ */
+export function useOrganizationStatus(orgId: string) {
+  const q = useGetOrganization(orgId, {
+    query: { retry: false, staleTime: 5 * 60_000 },
+  })
+  return (q.data?.data as { status?: string } | undefined)?.status
 }
 
 export function useBillingActions(orgId: string) {
