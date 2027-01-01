@@ -130,3 +130,58 @@ export const seedTrialingBilling = (orgId: string): TrialingBillingSeed => {
   }
   return parsed
 }
+
+export interface SuspendedBillingSeed {
+  organizationId: string
+  status: string
+  subscriptionId: string
+}
+
+/**
+ * This organization suspended with its trial lapsed, so the shell banner renders the
+ * suspended/contact-support sentence with no Renew action (#2268). That is the shape the issue
+ * was filed from - a suspended tenant whose trial also ended was told to renew, which does not
+ * lift a suspension - and no routed capture could show the fixed sentence until the harness could
+ * arrange it: suspension is a platform admin act, so the rows are written by the same
+ * test-support fixture as `seedTrialingBilling` above, against the same guarded test database.
+ * The fixture prints the rows it updated and this reads that line rather than guessing an id.
+ */
+export const seedSuspendedBilling = (
+  orgId: string
+): SuspendedBillingSeed => {
+  const stdout = execFileSync(
+    "pnpm",
+    [
+      "--filter",
+      "@avuny/books-server",
+      "exec",
+      "tsx",
+      "src/api/test-support/billing-e2e-fixture.ts",
+    ],
+    {
+      cwd: REPO_ROOT,
+      stdio: "pipe",
+      env: { ...process.env, CAPTURE_SUSPENDED_ORG_ID: orgId },
+    }
+  ).toString()
+  const marker = "billing capture suspended organization: "
+  const line = stdout
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith(marker))
+    .pop()
+  if (!line) {
+    throw new Error(
+      `billing capture fixture printed no suspended organization line. Output:\n${stdout}`
+    )
+  }
+  const parsed = JSON.parse(line.slice(marker.length)) as SuspendedBillingSeed
+  if (
+    !parsed.organizationId ||
+    parsed.status !== "suspended" ||
+    !parsed.subscriptionId
+  ) {
+    throw new Error(`billing capture suspended organization looks wrong: ${line}`)
+  }
+  return parsed
+}
