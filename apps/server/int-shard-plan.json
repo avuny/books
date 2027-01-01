@@ -42,6 +42,7 @@
     "src/api/modules/attachment/attachment.routes.int.test.ts": 34.5,
     "src/api/modules/attendance/attendance.routes.int.test.ts": 48.4,
     "src/api/modules/auth/sign-in-at-most-once.int.test.ts": 4.6,
+    "src/api/modules/auth/sign-in-last-signin-write.int.test.ts": 4.0,
     "src/api/modules/bill-of-materials/bill-of-materials.routes.int.test.ts": 29.8,
     "src/api/modules/billing/billing-receipt.int.test.ts": 1.3,
     "src/api/modules/business-applications/app-catalog.seed.int.test.ts": 13.0,

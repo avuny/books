@@ -229,6 +229,9 @@ async function signInWithinBudget(
   const normalized = normalizeIdentifier(input.identifier)
   const identifierHmac = computeIdentifierHmac(normalized)
   const now = Date.now()
+  // One timestamp for this sign-in (#2220), captured before any write so a retried last-sign-in
+  // write replays it rather than minting a later one.
+  const signedInAt = new Date(now)
 
   // The idempotency key for every row this sign-in writes (#2223), minted here and nowhere else.
   //
@@ -349,13 +352,16 @@ async function signInWithinBudget(
     }
   }
 
-  // 5. Update last sign-in. Deliberately NOT retried (#2223, agent-002's review at `94039575`): the
-  // repository computes a fresh timestamp per call and writes it to both last-sign-in and
-  // last-active, so a second attempt would stamp a later time over state a concurrent request may
-  // already have moved. Repeating it is only idempotent if the value is captured once and the write
-  // cannot overwrite newer state, which is a change to that repository and not to this issue. Left
-  // as it was: a stall here still fails the sign-in visibly.
-  await updateUserLastSignIn(db, found.user.id)
+  // 5. Update last sign-in, now retried like the other sign-in writes (#2220).
+  //
+  // #2223 left this one out for a reason that was true of the repository at the time: it minted its
+  // own timestamp per call and wrote it unconditionally, so a second attempt stamped a later time
+  // over whatever was there. Both halves are fixed at the repository instead of being worked around
+  // here - the value is captured once per sign-in, below, and the write only advances the row - so
+  // the retry replays this sign-in's own timestamp and can never move either column backwards.
+  await retrySignInWrite(() =>
+    updateUserLastSignIn(db, found.user.id, signedInAt)
+  )
 
   // 6. Create session and tokens
   const refreshToken = generateRefreshToken()

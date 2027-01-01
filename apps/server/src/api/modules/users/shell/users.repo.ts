@@ -1,4 +1,4 @@
-import { and, eq } from "@avuny/db"
+import { and, eq, sql } from "@avuny/db"
 import type { Database } from "@avuny/db"
 import {
   users,
@@ -127,14 +127,30 @@ export async function createUserWithPrimaryIdentifier(
   })
 }
 
+/**
+ * Record a sign-in on the user row (#2220).
+ *
+ * The timestamp is a parameter rather than something this function mints, and that is the whole
+ * change: a retried call has to replay the sign-in's own value, not stamp a later one, or the second
+ * attempt is a different write from the first and cannot be declared idempotent.
+ *
+ * The write only ever advances the two columns. `greatest` keeps a captured value from moving either
+ * column backwards, so an attempt carrying an older capture that lands after a newer write leaves
+ * the newer value in place - whichever order the two land in. `coalesce` covers the first sign-in,
+ * where both columns are still null. Both columns move under the same expression, so the sign-in
+ * keeps the shape it has today: one sign-in sets both to that sign-in's time.
+ */
 export async function updateUserLastSignIn(
   db: Database,
-  userId: string
+  userId: string,
+  signedInAt: Date
 ): Promise<void> {
-  const now = new Date()
   await db
     .update(users)
-    .set({ lastSignInAt: now, lastActiveAt: now })
+    .set({
+      lastSignInAt: sql<Date>`greatest(coalesce(${users.lastSignInAt}, ${signedInAt}), ${signedInAt})`,
+      lastActiveAt: sql<Date>`greatest(coalesce(${users.lastActiveAt}, ${signedInAt}), ${signedInAt})`,
+    })
     .where(eq(users.id, userId))
 }
 
