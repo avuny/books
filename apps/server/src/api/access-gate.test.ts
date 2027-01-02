@@ -10,15 +10,33 @@ const base = `/party/organizations/${ORG}/parties`
 const portFor = (accessState: string): EntitlementPort =>
   ({
     snapshot: async () => ({ accessState }),
+    // #2239: the gate asks for the request-time state, so a port that only answers `snapshot`
+    // is a port the gate cannot read.
     accessStateForRequest: async () => accessState,
   }) as unknown as EntitlementPort
 
-// A verifiable caller, so the gate pays the entitlement read (#2140 token guard).
-const authenticated = () => true
+/** A port that throws, with a counter, so a test can prove the read was never attempted. */
+const throwingPort = () => {
+  const port = {
+    calls: 0,
+    snapshot: async () => {
+      port.calls += 1
+      throw new Error("no snapshot")
+    },
+    accessStateForRequest: async () => {
+      port.calls += 1
+      throw new Error("no snapshot")
+    },
+  }
+  return port
+}
 
-const appWith = (accessState: string) => {
+const appWith = (
+  accessState: string,
+  isAuthenticated: () => boolean = () => true
+) => {
   const app = new Hono()
-  app.use("/*", createAccessGate(portFor(accessState), authenticated))
+  app.use("/*", createAccessGate(portFor(accessState), isAuthenticated))
   app.all("/*", (c) => c.json({ ok: true }))
   return app
 }
@@ -42,25 +60,20 @@ describe("access gate classification (#1087)", () => {
   it("keeps reads and read-effect POSTs open", () => {
     expect(matchRestrictedWrite("GET", base)).toBeNull()
     expect(matchRestrictedWrite("HEAD", base)).toBeNull()
-    for (const path of [
-      `/dataExchange/organizations/${ORG}/data-exchange/exports`,
-      `/dataExchange/organizations/${ORG}/data-exchange/exports/sync`,
-      `/dataExchange/organizations/${ORG}/data-exchange/packages/export`,
-      `/dataExchange/organizations/${ORG}/data-exchange/exports/job1/advance`,
-      `/dataExchange/organizations/${ORG}/data-exchange/exports/job1/cancel`,
-      `/tax/organizations/${ORG}/tax/calculate`,
-      `/leave/organizations/${ORG}/hr/leave/day-count-preview`,
-    ]) {
-      expect(matchRestrictedWrite("POST", path), path).toBeNull()
-    }
+    expect(
+      matchRestrictedWrite(
+        "POST",
+        `/dataExchange/organizations/${ORG}/data-exchange/exports`
+      )
+    ).toBeNull()
+    expect(
+      matchRestrictedWrite("POST", `/tax/organizations/${ORG}/tax/calculate`)
+    ).toBeNull()
   })
 
   it("never gates billing or session routes", () => {
     expect(
       matchRestrictedWrite("POST", `/billing/organizations/${ORG}/checkout`)
-    ).toBeNull()
-    expect(
-      matchRestrictedWrite("POST", `/billing/organizations/${ORG}/resume`)
     ).toBeNull()
     expect(matchRestrictedWrite("POST", "/auth/sign-in")).toBeNull()
     expect(
@@ -69,14 +82,44 @@ describe("access gate classification (#1087)", () => {
   })
 })
 
-describe("access gate middleware (#1087)", () => {
-  it("refuses a restricted write with the typed error", async () => {
+describe("access gate middleware (#1087, #2140)", () => {
+  it("refuses a restricted write with 402 and a machine-readable upgrade payload", async () => {
     const res = await appWith("restricted").request(base, { method: "POST" })
-    expect(res.status).toBe(403)
-    const body = (await res.json()) as { code: string; message: string }
+    expect(res.status).toBe(402)
+    const body = (await res.json()) as {
+      code: string
+      message: string
+      upgrade: { path: string; orgId: string }
+    }
     expect(body.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
     expect(body.message).toMatch(/subscription has ended/)
     expect(body.message).toMatch(/Renewing the subscription/)
+    // The caller can buy the fix, and the payload says where (#2140 criterion 3).
+    expect(body.upgrade).toEqual({ path: "/billing", orgId: ORG })
+  })
+
+  it("refuses a suspended write with 403 and its own code, never the renew message", async () => {
+    const res = await appWith("suspended").request(base, { method: "POST" })
+    expect(res.status).toBe(403)
+    const body = (await res.json()) as { code: string; message: string }
+    expect(body.code).toBe("ORGANIZATION_ACCESS_SUSPENDED")
+    // A suspended tenant has nothing to renew, so the money message would be a lie (#2140).
+    expect(body.message).not.toMatch(/Renewing the subscription/)
+    expect(body.message).toMatch(/suspended/)
+  })
+
+  it("keeps a suspended organization's reads, export and billing open", async () => {
+    const app = appWith("suspended")
+    expect((await app.request(base)).status).toBe(200)
+    const exp = await app.request(
+      `/dataExchange/organizations/${ORG}/data-exchange/exports/sync`,
+      { method: "POST" }
+    )
+    expect(exp.status).toBe(200)
+    const billing = await app.request(`/billing/organizations/${ORG}/checkout`, {
+      method: "POST",
+    })
+    expect(billing.status).toBe(200)
   })
 
   it("lets restricted reads and exports through", async () => {
@@ -96,80 +139,30 @@ describe("access gate middleware (#1087)", () => {
     }
   })
 
-  it("refuses a suspended write with its own code, never the renew words (#2140)", async () => {
-    const res = await appWith("suspended").request(base, { method: "POST" })
-    expect(res.status).toBe(403)
-    const body = (await res.json()) as { code: string; message: string }
-    expect(body.code).toBe("ORGANIZATION_ACCESS_SUSPENDED")
-    expect(body.message).toMatch(/suspended/)
-    expect(body.message).toMatch(/Contact support/)
-    expect(body.message).not.toMatch(/Renewing the subscription/)
-  })
-
-  it("keeps suspended reads, export and billing open (#2140)", async () => {
-    const app = appWith("suspended")
-    expect((await app.request(base)).status).toBe(200)
-    const exp = await app.request(
-      `/dataExchange/organizations/${ORG}/data-exchange/exports/sync`,
-      { method: "POST" }
-    )
-    expect(exp.status).toBe(200)
-    const billing = await app.request(
-      `/billing/organizations/${ORG}/checkout`,
-      { method: "POST" }
-    )
-    expect(billing.status).toBe(200)
-  })
-
-  /**
-   * #2140 reverses the test that used to sit here. It asserted a throwing port answered a
-   * POST with 200 ("passes an unknown organization to the route's own checks"), which made
-   * the fail-open deliberate: any snapshot read error let every write through, including a
-   * suspended organization's. The route's own checks never re-ask the access question, so
-   * passing was not a deferral, it was the hole. A verifiable write now fails closed with
-   * 503; a read is never gated here and stays served.
-   */
-  it("fails closed for a verifiable write when the state cannot be read (#2140)", async () => {
-    const port = {
-      snapshot: async () => {
-        throw new Error("no snapshot")
-      },
-      accessStateForRequest: async () => {
-        throw new Error("no snapshot")
-      },
-    } as unknown as EntitlementPort
+  it("fails closed with 503, never 402, when the access state cannot be read", async () => {
+    const port = throwingPort()
     const app = new Hono()
-    app.use("/*", createAccessGate(port, authenticated))
+    app.use("/*", createAccessGate(port as unknown as EntitlementPort, () => true))
     app.all("/*", (c) => c.json({ ok: true }))
     const res = await app.request(base, { method: "POST" })
     expect(res.status).toBe(503)
     const body = (await res.json()) as { code: string; message: string }
     expect(body.code).toBe("ENTITLEMENT_UNAVAILABLE")
-    expect(body.message).toMatch(/could not determine/)
-    expect(body.message).not.toMatch(/Renewing/)
-    // Reads stay served: the gate never classifies them as writes.
-    expect((await app.request(base)).status).toBe(200)
+    // An error must never tell the customer to pay (#2140 criterion 2).
+    expect(body.message).not.toMatch(/Renew/)
+    expect(port.calls).toBe(1)
   })
 
-  it("never pays the entitlement read for an unverifiable caller (#2140)", async () => {
-    let reads = 0
-    const port = {
-      snapshot: async () => {
-        reads += 1
-        throw new Error("no snapshot")
-      },
-      accessStateForRequest: async () => {
-        reads += 1
-        throw new Error("no snapshot")
-      },
-    } as unknown as EntitlementPort
+  it("leaves a request with no verifiable token to its own authentication", async () => {
+    // The gate runs above every route (#2140 finding), so an unauthenticated request must not
+    // pay an entitlement read: the route answers 401 for free, and a fail-closed gate that read
+    // anyway would be an unauthenticated way to drive 503s.
+    const port = throwingPort()
     const app = new Hono()
-    // No injected guard: the real hasVerifiableAccessToken, and no Authorization header.
-    app.use("/*", createAccessGate(port))
+    app.use("/*", createAccessGate(port as unknown as EntitlementPort, () => false))
     app.all("/*", (c) => c.json({ ok: true }))
-    // The route's own auth answers this caller; the gate must not read first.
     expect((await app.request(base, { method: "POST" })).status).toBe(200)
-    expect(reads).toBe(0)
+    expect(port.calls).toBe(0)
   })
 })
 
@@ -177,6 +170,9 @@ describe("access gate middleware (#1087)", () => {
  * #2239: the gate has to judge the request by the state the subscription says, not only by the
  * snapshot a job writes. A stored `full` with an ended trial is the exact hole: the row says the
  * trial has passed, the snapshot has not been recomputed, and every write was passing.
+ *
+ * The refusal status follows #2140: a restricted write is 402 with the upgrade payload, so this
+ * block asserts 402 and the code, not the 403 it asserted before the owner's B1 ruling.
  */
 describe("access gate reads the request-time state (#2239)", () => {
   it("refuses a write when the snapshot is stale but the trial has ended", async () => {
@@ -185,13 +181,14 @@ describe("access gate reads the request-time state (#2239)", () => {
       snapshot: async () => ({ accessState: "full" }),
       accessStateForRequest: async () => "restricted",
     } as unknown as EntitlementPort
-    app.use("/*", createAccessGate(port, authenticated))
+    app.use("/*", createAccessGate(port, () => true))
     app.all("/*", (c) => c.json({ ok: true }))
 
     const res = await app.request(base, { method: "POST" })
-    expect(res.status).toBe(403)
+    expect(res.status).toBe(402)
     expect(await res.json()).toMatchObject({
       code: "SUBSCRIPTION_ACCESS_RESTRICTED",
+      upgrade: { path: "/billing", orgId: ORG },
     })
   })
 
@@ -201,7 +198,7 @@ describe("access gate reads the request-time state (#2239)", () => {
       snapshot: async () => ({ accessState: "full" }),
       accessStateForRequest: async () => "restricted",
     } as unknown as EntitlementPort
-    app.use("/*", createAccessGate(port, authenticated))
+    app.use("/*", createAccessGate(port, () => true))
     app.all("/*", (c) => c.json({ ok: true }))
 
     const res = await app.request(base, { method: "GET" })

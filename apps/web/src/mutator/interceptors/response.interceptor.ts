@@ -1,6 +1,10 @@
 import { AxiosError } from "axios"
 
 import { announceSessionExpired } from "../auth/session-notice"
+import {
+  announceUpgradeRequired,
+  isSubscriptionRestricted,
+} from "../auth/upgrade-notice"
 import { refreshAccessToken } from "../auth/refresh-token"
 import { refreshQueue } from "../auth/refresh-queue"
 import { tokenStorage } from "../auth/token-storage"
@@ -12,6 +16,13 @@ type RetryableRequest = AxiosError["config"] & {
 }
 
 export async function responseErrorInterceptor(error: AxiosError<any>) {
+  // A restricted write is a refusal with a fix the customer can buy (#2140). Announce it before
+  // anything else looks at the status: it is not a session problem and must not be retried.
+  if (isSubscriptionRestricted(error)) {
+    announceUpgradeRequired(error)
+    return Promise.reject(error)
+  }
+
   const originalRequest = error.config as RetryableRequest
 
   const shouldRefresh = canRefreshToken(error)

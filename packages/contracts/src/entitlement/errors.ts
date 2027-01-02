@@ -17,11 +17,11 @@ export const EntitlementErrorCode = {
   ENTITLEMENT_KEY_UNKNOWN: "ENTITLEMENT_KEY_UNKNOWN",
   /** Plan is not purchasable (hidden, legacy or admin-grant only). */
   PLAN_NOT_PURCHASABLE: "PLAN_NOT_PURCHASABLE",
-  /** SPEC 3.2: write blocked by the organization's access state. */
+  /** SPEC 3.2: write blocked by a lapsed subscription. 402: the caller can buy the fix. */
   SUBSCRIPTION_ACCESS_RESTRICTED: "SUBSCRIPTION_ACCESS_RESTRICTED",
-  /** #2140: write blocked because the organization itself is suspended (not billing). */
+  /** SPEC 3.2: write blocked because a platform admin suspended the organization (abuse, not money). */
   ORGANIZATION_ACCESS_SUSPENDED: "ORGANIZATION_ACCESS_SUSPENDED",
-  /** #2140: access state could not be read; writes fail closed with 503, never 402. */
+  /** The access state could not be read, so a write was refused rather than allowed blind. */
   ENTITLEMENT_UNAVAILABLE: "ENTITLEMENT_UNAVAILABLE",
 } as const
 

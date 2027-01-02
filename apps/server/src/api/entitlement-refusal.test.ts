@@ -15,10 +15,12 @@ import { moduleNotEnabled } from "./module-gate.js"
 
 beforeAll(() => installRequestLanguage())
 
+const ORG = "11111111-1111-4111-8111-111111111111"
+
 const app = () => {
   const a = new Hono()
   a.use("/*", resolveRequestLanguageMiddleware)
-  a.post("/restricted", (c) => subscriptionAccessRestricted(c))
+  a.post("/restricted", (c) => subscriptionAccessRestricted(c, ORG))
   a.post("/suspended", (c) => organizationAccessSuspended(c))
   a.post("/unavailable", (c) => entitlementUnavailable(c))
   a.post("/module", (c) => moduleNotEnabled(c))
@@ -46,7 +48,8 @@ describe("entitlement refusal copy (#1219)", () => {
 
   it("Arabic request gets Arabic refusal, code and status unchanged", async () => {
     for (const [path, code, status] of [
-      ["/restricted", "SUBSCRIPTION_ACCESS_RESTRICTED", 403],
+      // The restricted refusal is 402 since #2140: it carries a fix the caller can buy.
+      ["/restricted", "SUBSCRIPTION_ACCESS_RESTRICTED", 402],
       ["/suspended", "ORGANIZATION_ACCESS_SUSPENDED", 403],
       ["/unavailable", "ENTITLEMENT_UNAVAILABLE", 503],
       ["/module", "MODULE_NOT_ENABLED", 403],

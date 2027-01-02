@@ -85,14 +85,22 @@ describe("access gate (real database)", () => {
       "restricted"
     )
 
-    // The write refuses with the specific error, not a generic failure.
+    // The write refuses with the specific error, not a generic failure. 402 since #2140:
+    // the refusal carries a fix the caller can buy, and the client reads the route from it
+    // rather than hard-coding one (khni B1, platform #420 comment 8281379250).
     const refused = expectFailure(
       await owner.api.post(base, { json: party }),
-      403
-    ) as { code?: string; message?: string }
+      402
+    ) as {
+      code?: string
+      message?: string
+      upgrade?: { path?: string; orgId?: string }
+    }
     expect(refused.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
     expect(refused.message).toMatch(/subscription has ended/)
     expect(refused.message).toMatch(/Renewing the subscription/)
+    expect(refused.upgrade?.path).toBe("/billing")
+    expect(refused.upgrade?.orgId).toBe(org.id)
 
     // List and detail still return their data.
     const list = expectOk(
@@ -200,11 +208,16 @@ describe("access gate judges the request by the subscription, not only the snaps
     expect((await getEntitlementSnapshot(db, org.id)).accessState).toBe("full")
 
     const base = `/party/organizations/${org.id}/parties`
+    // 402 since the owner's B1 ruling (platform #420 comment 8281379250): a restricted write is
+    // a refusal with a fix the caller can buy, so it carries the upgrade payload. The gate still
+    // refuses at the request path and writes nothing, which is what this test is about.
     const refused = expectFailure(
       await owner.api.post(base, { json: party("Too Late Co") }),
-      403
-    ) as { code?: string }
+      402
+    ) as { code?: string; upgrade?: { path?: string; orgId?: string } }
     expect(refused.code).toBe("SUBSCRIPTION_ACCESS_RESTRICTED")
+    expect(refused.upgrade?.path).toBe("/billing")
+    expect(refused.upgrade?.orgId).toBe(org.id)
 
     // Reads stay open: the customer can still see what it has. This holds because the change
     // refuses the write at the request path and writes nothing, so the snapshot and the module

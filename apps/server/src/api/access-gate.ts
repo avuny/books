@@ -28,22 +28,22 @@ import { hasVerifiableAccessToken } from "./module-gate.js"
  *
  * `full` and `grace` pass untouched.
  *
- * A `suspended` organization (#2140) is refused writes exactly as a restricted one is, with its
- * own code (`ORGANIZATION_ACCESS_SUSPENDED`) and contact-support wording, because suspension is a
- * platform-admin abuse action, not a billing state, and the restricted message's promise that
- * renewing restores access would be false. Reads, export and `/billing/…` stay open for a
- * suspended organization on purpose: locking a tenant out of its own data turns a fraud response
- * into a hostage situation, and nothing here deletes anything.
+ * Two states refuse, and they refuse differently because they are different products:
+ * - `restricted` is a money state. The refusal is **402** with a machine-readable `upgrade`
+ *   payload, because the customer can fix it themselves by paying (#2140 criterion 3).
+ * - `suspended` is an abuse action a platform admin took on the organization. The refusal is
+ *   **403** with its own code and its own words: the restricted message promises that renewing
+ *   restores access, which would be false here, and there is nothing for the tenant to buy.
+ *   Reads, export and `/billing/…` stay open for a suspended organization on purpose — locking a
+ *   tenant out of its own data turns a fraud response into a hostage situation, and if the abuse
+ *   is serious enough to justify that, it is serious enough to justify a human telling them.
  *
- * A failed snapshot read fails closed for writes (#2140): the write is refused with 503
- * `ENTITLEMENT_UNAVAILABLE` ("could not determine", never a payment-shaped refusal, because a
- * database hiccup is not something checkout can fix), while reads are never gated here and stay
- * served. The entitlement read itself only happens for a request carrying a verifiable access
- * token, reusing the module gate's guard (#2004): this gate sits above auth, so without it an
- * anonymous caller could drive entitlement reads — and now 503s — at will, in front of the 401
- * the route's own auth answers for free. An unknown organization id therefore answers 503 on a
- * verifiable write; the gate cannot tell it apart from a failed read without a second query on
- * every write, and that trade is worse.
+ * A failed snapshot read **fails closed for writes** (#2140 criterion 2): 503 with
+ * `ENTITLEMENT_UNAVAILABLE`, never the 402, because an error must never tell the customer to do
+ * something that will not help. The read is only attempted for a request carrying a verifiable
+ * access token, the same guard the module gate uses (#2004): a request that will fail its own
+ * authentication is left to answer 401, so this gate is not an unauthenticated way to drive
+ * entitlement reads — and, now that it fails closed, not a way to drive 503s either.
  */
 
 const ORG_PATH = /\/organizations\/([0-9a-f-]{36})(?:\/|$)/i
@@ -79,10 +79,15 @@ export function matchRestrictedWrite(
   return orgId
 }
 
-/** The one 403 body for a restricted write, so every refusal reads the same. */
-export function subscriptionAccessRestricted(c: {
-  json: (body: unknown, status: 403) => Response
-}): Response {
+/**
+ * The one 402 body for a restricted write, so every refusal reads the same. 402 rather than 403
+ * because this refusal has a fix the caller can buy, and `upgrade` is what lets a client offer it
+ * without hard-coding a route (#2140 criterion 3).
+ */
+export function subscriptionAccessRestricted(
+  c: { json: (body: unknown, status: 402) => Response },
+  orgId: string
+): Response {
   return c.json(
     {
       success: false as const,
@@ -94,12 +99,16 @@ export function subscriptionAccessRestricted(c: {
           "you can still view and export your data, but creating or changing " +
           "records is refused. Renewing the subscription restores full access."
       ),
+      upgrade: { path: "/billing", orgId },
     },
-    403
+    402
   )
 }
 
-/** The one 403 body for a suspended write: its own code, never the renew-to-restore words. */
+/**
+ * The one 403 body for a suspended organization. Not 402 and not the restricted message: there is
+ * nothing to renew, and telling a suspended tenant to pay would be false.
+ */
 export function organizationAccessSuspended(c: {
   json: (body: unknown, status: 403) => Response
 }): Response {
@@ -110,9 +119,9 @@ export function organizationAccessSuspended(c: {
       code: EntitlementErrorCode.ORGANIZATION_ACCESS_SUSPENDED,
       message: entitlementRefusalMessage(
         EntitlementErrorCode.ORGANIZATION_ACCESS_SUSPENDED,
-        "This organization is suspended, so creating or changing records " +
-          "is refused. You can still view and export your data. " +
-          "Contact support for help."
+        "This organization is suspended, so creating or changing records is " +
+          "refused. You can still view and export your data. Contact support " +
+          "to resolve it."
       ),
     },
     403
@@ -120,9 +129,9 @@ export function organizationAccessSuspended(c: {
 }
 
 /**
- * The one 503 body when the access state could not be read (#2140). Distinct from every
- * subscription refusal: the state is unknown, not ended, so the words say "try again" and
- * never point at a checkout that cannot fix a failed read.
+ * The one 503 body for an access state the gate could not determine. Retry-shaped on purpose: a
+ * failed entitlement read is not a subscription problem, and a 402 here would send a paying
+ * customer to a checkout that cannot fix it (#2140 criterion 2).
  */
 export function entitlementUnavailable(c: {
   json: (body: unknown, status: 503) => Response
@@ -134,8 +143,8 @@ export function entitlementUnavailable(c: {
       code: EntitlementErrorCode.ENTITLEMENT_UNAVAILABLE,
       message: entitlementRefusalMessage(
         EntitlementErrorCode.ENTITLEMENT_UNAVAILABLE,
-        "We could not determine this organization's access state, so this " +
-          "change was not saved. Please try again."
+        "This organization's access state could not be determined just now, " +
+          "so the change was not saved. Try again in a moment."
       ),
     },
     503
@@ -151,18 +160,16 @@ export function createAccessGate(
   return async (c, next) => {
     const orgId = matchRestrictedWrite(c.req.method, c.req.path)
     if (!orgId) return next()
-    // Above auth, an unverifiable caller gets the route's own 401 for free; paying an
-    // entitlement read first is the amplification the module gate already refuses (#2004).
     if (!isAuthenticated(c)) return next()
     let accessState: string
     try {
+      // The request-time state, not the stored snapshot (#2239): a sweep that has not run yet
+      // leaves `full` in the snapshot while the subscription row already says the trial ended.
       accessState = await port.accessStateForRequest(orgId)
     } catch {
-      // Fail closed for writes (#2140): an unreadable state must not let a write through,
-      // and must not be dressed up as a subscription problem either.
       return entitlementUnavailable(c)
     }
-    if (accessState === "restricted") return subscriptionAccessRestricted(c)
+    if (accessState === "restricted") return subscriptionAccessRestricted(c, orgId)
     if (accessState === "suspended") return organizationAccessSuspended(c)
     return next()
   }

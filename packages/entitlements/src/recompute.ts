@@ -154,6 +154,16 @@ async function recomputeInTransaction(
     .where(eq(organizationEntitlements.orgId, orgId))
     .for("update")
 
+  // An organization a platform admin suspended is `suspended` whatever the subscription says
+  // (#2140). Read here rather than only in the lifecycle path, because a suspension does not
+  // produce a lifecycle event: without this, a suspended tenant keeps `full` in its snapshot and
+  // every gate downstream believes it.
+  const [orgRow] = await tx
+    .select({ status: organizations.status })
+    .from(organizations)
+    .where(eq(organizations.id, orgId))
+  const orgSuspended = orgRow?.status === "suspended"
+
   const [sub] = await tx
     .select({
       id: subscriptions.id,
@@ -298,7 +308,9 @@ async function recomputeInTransaction(
       moduleKey: s.moduleKey.replace(/^module\./, "") as ProductModuleKey,
       enabled: s.enabled,
     })),
-    accessState: options.accessState ?? prev?.accessState ?? "full",
+    accessState: orgSuspended
+      ? "suspended"
+      : (options.accessState ?? prev?.accessState ?? "full"),
     previousStates,
     windDownDone: options.windDownDone,
   })
