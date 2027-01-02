@@ -118,7 +118,7 @@ export function CreateNoteDialog({ orgId, pending, onClose }: Props) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
             {t("ui.dialog.title", { number: pending.purchaseReturnNumber })}
@@ -134,7 +134,7 @@ export function CreateNoteDialog({ orgId, pending, onClose }: Props) {
               })}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <Input
             type="date"
             value={date}

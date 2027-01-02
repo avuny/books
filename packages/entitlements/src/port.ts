@@ -1,12 +1,17 @@
 import {
   isFiniteOnlyLimit,
   LIMIT_UNLIMITED,
+  type AccessState,
   type EntitlementSnapshot,
 } from "@avuny/contracts/entitlement"
 import type { ProductModuleKey } from "@avuny/contracts/modules"
 import type { DB, Tx } from "@avuny/db"
 
 import { getEntitlementSnapshot } from "./recompute.js"
+import {
+  deriveRequestAccessState,
+  loadRequestSubscription,
+} from "./request-access.js"
 
 /**
  * The shared entitlement port (FEATURES-SPEC section 9). One place that answers "may this
@@ -91,6 +96,12 @@ export interface EntitlementPort {
   /** Null = unlimited. */
   limitOf(orgId: string, key: string): Promise<number | null>
   checkLimit(orgId: string, key: string, current: number): Promise<LimitCheck>
+  /**
+   * The access state to judge a request by (#2239): the stored snapshot, narrowed by the
+   * subscription row when a trial has ended and the sweep has not caught up. Never widens, never
+   * writes; see `request-access.ts`.
+   */
+  accessStateForRequest(orgId: string): Promise<AccessState>
 }
 
 /** Port backed by the stored snapshot. Pass a transaction to read inside one. */
@@ -109,6 +120,18 @@ export function createEntitlementPort(db: DB | Tx): EntitlementPort {
     },
     async checkLimit(orgId, key, current) {
       return checkLimit(await snapshot(orgId), key, current)
+    },
+    async accessStateForRequest(orgId) {
+      const stored = await snapshot(orgId)
+      // The extra row read happens only in the permissive case: an already-restricted or
+      // already-suspended organization costs nothing more than it did before (#2265).
+      if (stored.accessState === "restricted") return "restricted"
+      if (stored.accessState === "suspended") return "suspended"
+      return deriveRequestAccessState({
+        stored: stored.accessState,
+        subscription: await loadRequestSubscription(db, orgId),
+        now: new Date(),
+      })
     },
   }
 }

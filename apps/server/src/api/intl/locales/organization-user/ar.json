@@ -7,6 +7,16 @@
     "ORGANIZATION_USER_SELF_ACTION_NOT_ALLOWED": "لا يمكنك تنفيذ هذا الإجراء على عضويتك.",
     "ORGANIZATION_USER_LIMIT_REACHED": "تم الوصول إلى حد المستخدمين في باقتك لهذا النوع.",
     "ORGANIZATION_USER_INVALID_OWNER_TARGET": "يجب أن يكون المالك الجديد عضوًا مُدارًا نشطًا.",
-    "ORGANIZATION_USER_CONFIRMATION_MISMATCH": "رمز التأكيد لا يطابق رمز المؤسسة."
+    "ORGANIZATION_USER_CONFIRMATION_MISMATCH": "رمز التأكيد لا يطابق رمز المؤسسة.",
+    "ORGANIZATION_USER_POS_PIN_NOT_ELIGIBLE": "هذه العضوية غير مؤهلة لتسجيل رمز PIN لنقطة البيع.",
+    "ORGANIZATION_USER_POS_PIN_ALREADY_ENROLLED": "تم تسجيل رمز PIN لنقطة البيع بالفعل. قم بتغيير الرمز الحالي أو اطلب من المسؤول إعادة تعيينه.",
+    "ORGANIZATION_USER_POS_PIN_NOT_ENROLLED": "لا يوجد رمز PIN نشط مسجل لنقطة البيع لهذه العضوية.",
+    "ORGANIZATION_USER_POS_PIN_INVALID": "رمز PIN لنقطة البيع غير صحيح.",
+    "ORGANIZATION_USER_POS_PIN_LOCKED": "محاولات فاشلة كثيرة لرمز PIN لنقطة البيع. يُرجى المحاولة لاحقًا.",
+    "ORGANIZATION_USER_POS_PIN_ORG_THROTTLED": "محاولات فاشلة كثيرة لرمز PIN لنقطة البيع في هذه المؤسسة. يُرجى المحاولة لاحقًا.",
+    "ORGANIZATION_USER_POS_PIN_INACTIVE_MEMBER": "لا يمكن للعضويات غير النشطة أو الحسابات الموقوفة استخدام رمز PIN لنقطة البيع.",
+    "ORGANIZATION_USER_POS_PIN_PORTAL_NOT_ALLOWED": "لا يمكن لعضويات البوابة تسجيل رمز PIN لنقطة البيع.",
+    "ORGANIZATION_USER_POS_PIN_PEPPER_ROTATED": "تم تعيين رمز PIN لنقطة البيع بمفتاح أمان مختلف، ويجب أن يعيد المسؤول تعيينه.",
+    "ORGANIZATION_USER_POS_PIN_ITERATIONS_UNSUPPORTED": "تم تعيين رمز PIN لنقطة البيع بمعلمات أمان قديمة، ويجب أن يعيد المسؤول تعيينه."
   }
 }

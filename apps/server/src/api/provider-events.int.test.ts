@@ -217,3 +217,102 @@ describe("provider event amount check on a one-off checkout (real database)", ()
     expect((await invoice()).amountPaidMinor).toBe(90_000)
   })
 })
+
+/**
+ * The refund half of #2141 criterion 3 (BKS-16): a refund arrives as a second callback on the
+ * same transaction that already settled. Its event id is distinct (`_refund` suffix), so the
+ * ledger keeps both rows instead of dropping the refund as a duplicate of the payment, and
+ * ingestion writes the refund money record on the payment with an `applied` outcome.
+ */
+describe("provider refund ingestion (real database)", () => {
+  const tag = `pr${Date.now()}`
+  let db: typeof import("./db.js").db
+  let invoiceId: string
+  let providerRef: string
+
+  beforeAll(async () => {
+    const app = await createTestApp()
+    db = (await import("./db.js")).db
+    const orgId = (await createUserWithOrganization(app.app)).org.id
+    const draft = await createDraftInvoice(db, {
+      orgId,
+      currency: "EGP",
+      lines: [{ description: "Plan", unitAmountMinor: 90_000 }],
+    })
+    await issueInvoice(db, draft.id)
+    invoiceId = draft.id
+    providerRef = `ch_${tag}`
+    await submitPayment(db, {
+      invoiceId,
+      provider: "testpay",
+      idempotencyKey: `${providerRef}-pay`,
+      providerRef,
+    })
+  })
+
+  it("ingests payment then refund for the same transaction and records both", async () => {
+    const paidEvent: ProviderEvent = {
+      type: "payment_succeeded",
+      eventId: `${tag}_txn1`,
+      providerPaymentRef: providerRef,
+      occurredAt: day(10),
+      amountMinor: 90_000,
+      currency: "EGP",
+    }
+    expect(await ingestProviderEvent(db, "testpay", paidEvent)).toEqual({
+      duplicate: false,
+      outcome: "applied",
+    })
+
+    const refundEvent: ProviderEvent = {
+      type: "refund_succeeded",
+      eventId: `${tag}_txn1_refund`,
+      providerPaymentRef: providerRef,
+      occurredAt: day(12),
+      amountMinor: 90_000,
+      currency: "EGP",
+    }
+    expect(await ingestProviderEvent(db, "testpay", refundEvent)).toEqual({
+      duplicate: false,
+      outcome: "applied",
+    })
+
+    // Both ledger rows exist, each applied: the refund was not swallowed as a duplicate.
+    const rows = await db
+      .select()
+      .from(providerEvents)
+      .where(eq(providerEvents.provider, "testpay"))
+    const mine = rows
+      .filter((r) => r.eventId.startsWith(tag))
+      .map((r) => `${r.eventId}:${r.outcome}`)
+      .sort()
+    expect(mine).toEqual([
+      `${tag}_txn1:applied`,
+      `${tag}_txn1_refund:applied`,
+    ])
+
+    // The money record: the payment is refunded with the refund in its meta, and the
+    // invoice it settled is unmoved (ledger only, subscription state untouched).
+    const [pay] = await db
+      .select()
+      .from(payments)
+      .where(eq(payments.providerRef, providerRef))
+    expect(pay!.status).toBe("refunded")
+    expect(pay!.meta.refund).toMatchObject({
+      key: `testpay:${tag}_txn1_refund`,
+      amountMinor: 90_000,
+      currency: "EGP",
+    })
+    const [inv] = await db
+      .select()
+      .from(invoices)
+      .where(eq(invoices.id, invoiceId))
+    expect(inv!.status).toBe("paid")
+    expect(inv!.amountPaidMinor).toBe(90_000)
+
+    // The same refund delivered again stops at the ledger and changes nothing.
+    expect(await ingestProviderEvent(db, "testpay", refundEvent)).toEqual({
+      duplicate: true,
+    })
+  })
+})

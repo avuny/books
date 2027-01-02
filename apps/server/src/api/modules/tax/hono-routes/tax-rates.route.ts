@@ -95,5 +95,39 @@ export const taxRateRoutes = ({
     })
   })
 
+  const deleteRoute = createRoute({
+    method: "delete",
+    path: "/organizations/{orgId}/tax/codes/{codeId}/rates/{rateId}",
+    operationId: "deleteTaxRate",
+    tags: ["tax"],
+    summary: "Delete a rate row while its tax code is still a draft (same-day correction, #2254)",
+    middleware: [requireAuth, requirePermission(P.RATE_DELETE)] as const,
+    request: {
+      params: z.object({ orgId: z.string().uuid(), codeId: z.string().uuid(), rateId: z.string().uuid() }),
+    },
+    responses: {
+      200: jsonOk("Tax rate deleted", z.object({ deleted: z.boolean() })),
+      403: jsonError("Forbidden", [RoleErrorCode.ROLE_PERMISSION_DENIED]),
+      404: jsonError("Not found", [Code.TAX_CODE_NOT_FOUND, Code.TAX_RATE_NOT_FOUND]),
+      422: jsonError("Not a draft", [Code.TAX_CODE_NOT_DRAFT]),
+      ...globalErrorResponses,
+    },
+  })
+  router.use(honoPath(deleteRoute.path), requireAuth)
+  router.openapi(deleteRoute, async (c) => {
+    const errorTrans = trans({ lang: getRequestLocale() })
+    const user = c.get("user")
+    const { orgId, codeId, rateId } = c.req.valid("param")
+    const result = await service.deleteRate(user.id, orgId, codeId, rateId)
+    return handleResult({
+      c,
+      result: result.success ? { success: true, data: { deleted: true } } : result,
+      successStatus: 200,
+      errorMap: pickTaxErrors("TAX_CODE_NOT_FOUND", "TAX_RATE_NOT_FOUND", "TAX_CODE_NOT_DRAFT"),
+      errorTrans,
+      moduleName: "tax",
+    })
+  })
+
   return router
 }

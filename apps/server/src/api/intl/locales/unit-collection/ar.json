@@ -2,14 +2,14 @@
   "errors": {
     "UNIT_NOT_FOUND": "الوحدة غير موجودة.",
     "UNIT_COLLECTION_NOT_FOUND": "مجموعة الوحدات غير موجودة.",
-    "UNIT_COLLECTION_FORBIDDEN": "ليس لديك صلاحية للوصول إلى مجموعة الوحدات هذه.",
+    "UNIT_COLLECTION_FORBIDDEN": "ليس لديك صلاحية الوصول إلى مجموعة الوحدات هذه.",
     "UNIT_COLLECTION_IN_USE": "مجموعة الوحدات هذه مستخدمة في أصناف ولا يمكن حذفها.",
     "UNIT_FEATURE_NOT_AVAILABLE": "الوحدات الإضافية غير متاحة في باقتك.",
     "UNIT_TYPE_MISMATCH": "يجب أن تقيس كل وحدات المجموعة نفس ما تقيسه الوحدة الأساسية.",
     "UNIT_DUPLICATE_IN_COLLECTION": "لا يمكن تكرار الوحدة نفسها في المجموعة.",
     "UNIT_COLLECTION_TOO_MANY_UNITS": "عدد الوحدات في هذه المجموعة كبير جداً.",
     "UNIT_INVALID_CONVERSION_FACTOR": "يجب أن يكون معامل التحويل رقماً أكبر من الصفر.",
-    "UNIT_COLLECTION_LOCKED": "لا يمكن تغيير معامل التحويل بعد أن يصبح لأحد أصناف هذه المجموعة حركة."
+    "UNIT_COLLECTION_LOCKED": "لا يمكن تغيير معامل التحويل بعد أن يصبح لأحد أصناف هذه المجموعة حركة. إضافة وحدات جديدة ما زالت متاحة."
   },
   "labels": {
     "base": "أساسية"

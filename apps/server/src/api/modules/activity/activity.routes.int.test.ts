@@ -862,10 +862,19 @@ describe("activity routes (integration)", { timeout: 120_000 }, () => {
         200
       )
 
-      // Everything was created today; a 2020 window sees nothing completed.
+      // The period is an inclusive whole-day UTC window on created_at, so
+      // derive both windows from the fixture's own creation day: the day
+      // before it sees nothing, its own day sees the completed task. A
+      // literal year goes stale every 1 January (#2262).
+      const createdDay = task.createdAt.slice(0, 10)
+      const dayBefore = new Date(`${createdDay}T00:00:00Z`)
+      dayBefore.setUTCDate(dayBefore.getUTCDate() - 1)
       const empty = expectOk(
         await owner.api.get<FollowUpQueueReport>(reportBase, {
-          query: { from: "2020-01-01", to: "2020-12-31" },
+          query: {
+            from: dayBefore.toISOString().slice(0, 10),
+            to: dayBefore.toISOString().slice(0, 10),
+          },
         }),
         200
       )
@@ -888,7 +897,7 @@ describe("activity routes (integration)", { timeout: 120_000 }, () => {
 
       const inPeriod = expectOk(
         await owner.api.get<FollowUpQueueReport>(reportBase, {
-          query: { from: "2026-01-01", to: "2026-12-31" },
+          query: { from: createdDay, to: createdDay },
         }),
         200
       )

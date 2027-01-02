@@ -1490,6 +1490,10 @@ export const MODULES = {
       list: { permission: true },
       create: { permission: true, event: "created" },
       read: { permission: true },
+      // #2254: a mistaken rate on a DRAFT code can be removed same-day; the
+      // service refuses once the code leaves DRAFT, so a used rate is never
+      // deleted out from under a document.
+      delete: { permission: true, event: "deleted" },
     },
   },
   tax_group: {

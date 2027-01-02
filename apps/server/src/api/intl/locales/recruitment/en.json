@@ -39,6 +39,8 @@
     "HR_OFFER_MODULE_DISABLED": "Offers are disabled for this organization.",
     "HR_OFFER_NOT_FOUND": "Offer not found.",
     "HR_OFFER_SELF_APPROVAL": "You cannot approve your own offer.",
-    "HR_RECRUITMENT_MODULE_DISABLED": "Recruitment is disabled for this organization."
+    "HR_RECRUITMENT_MODULE_DISABLED": "Recruitment is disabled for this organization.",
+    "HR_RECRUITMENT_HAS_DRAFT_OPENINGS": "Recruitment cannot be disabled while draft job openings exist.",
+    "HR_RECRUITMENT_HAS_PENDING_OFFERS": "Recruitment cannot be disabled while pending offers exist."
   }
 }

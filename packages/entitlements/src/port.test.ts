@@ -1,12 +1,30 @@
 import type { EntitlementSnapshot } from "@avuny/contracts/entitlement"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
   checkLimit,
+  createEntitlementPort,
   isFeatureEffective,
   isModuleEffective,
   limitFromSnapshot,
 } from "./port.js"
+import { getEntitlementSnapshot } from "./recompute.js"
+import {
+  deriveRequestAccessState,
+  loadRequestSubscription,
+} from "./request-access.js"
+
+// The seam test below drives `accessStateForRequest` with both of its reads mocked: the
+// stored snapshot and the subscription loader. That is what lets it assert the loader is
+// never called for a suspended organization, rather than merely that the answer is right.
+vi.mock("./recompute.js", () => ({
+  getEntitlementSnapshot: vi.fn(),
+}))
+
+vi.mock("./request-access.js", () => ({
+  deriveRequestAccessState: vi.fn(),
+  loadRequestSubscription: vi.fn(),
+}))
 
 const snap = {
   orgId: "o",
@@ -75,5 +93,44 @@ describe("entitlement port (pure)", () => {
       current: 2,
     })
     expect(checkLimit(snap, "limit.items", 9999).allowed).toBe(true)
+  })
+})
+
+describe("entitlement port accessStateForRequest seam (#2267)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(loadRequestSubscription).mockResolvedValue(null)
+    vi.mocked(deriveRequestAccessState).mockImplementation(
+      (input) => input.stored
+    )
+  })
+
+  it("returns suspended without loading a subscription at all", async () => {
+    // The short-circuit in `port.ts`, not the derived path: a stored `suspended` must be
+    // answered from the snapshot alone. If a refactor moves the suspension check back
+    // behind the subscription read, this fails on the call count even though the pure
+    // derivation would still answer `suspended` (#2265).
+    vi.mocked(getEntitlementSnapshot).mockResolvedValue({
+      ...snap,
+      accessState: "suspended",
+    })
+
+    const port = createEntitlementPort({} as never)
+    await expect(port.accessStateForRequest("o")).resolves.toBe("suspended")
+
+    expect(loadRequestSubscription).not.toHaveBeenCalled()
+    expect(deriveRequestAccessState).not.toHaveBeenCalled()
+  })
+
+  it("loads the subscription for a permissive stored state", async () => {
+    // The control that keeps the zero above honest: the same spy does register a call
+    // when the stored state is one the request path has to derive.
+    vi.mocked(getEntitlementSnapshot).mockResolvedValue(snap)
+
+    const port = createEntitlementPort({} as never)
+    await expect(port.accessStateForRequest("o")).resolves.toBe("full")
+
+    expect(loadRequestSubscription).toHaveBeenCalledTimes(1)
+    expect(loadRequestSubscription).toHaveBeenCalledWith({}, "o")
   })
 })

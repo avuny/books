@@ -50,6 +50,11 @@ export const sessions = pgTable(
     userAgent: text("user_agent"),
     // x-device-name header, else parsed from the user agent.
     deviceName: text("device_name"),
+    // The sign-in request that created this session (#2223), or NULL. It is an idempotency key, not
+    // a correlation id: only the sign-in write sets it, so the unique index below can say what the
+    // auth service needs said - one live session per sign-in request, whatever the driver does to a
+    // retried write. Every other row in the table leaves it NULL and the index ignores those.
+    signInRequestId: text("sign_in_request_id"),
     // Sliding: now() + REFRESH_TOKEN_TTL on every rotation (AU-5).
     expiresAt: timestamptz("expires_at").notNull(),
     // Set on sign-in and refresh only, never per request.
@@ -60,6 +65,12 @@ export const sessions = pgTable(
   },
   (t) => [
     uniqueIndex("sessions_refresh_token_hash_uidx").on(t.refreshTokenHash),
+    // #2223: at most one session per sign-in request. Partial, so the NULLs of every session created
+    // before this column existed (and of every non-sign-in write) are outside the index entirely -
+    // which is also why the migration that adds it cannot find a pre-existing duplicate.
+    uniqueIndex("sessions_sign_in_request_id_uidx")
+      .on(t.signInRequestId)
+      .where(sql`${t.signInRequestId} is not null`),
     index("sessions_previous_refresh_token_hash_idx")
       .on(t.previousRefreshTokenHash)
       .where(sql`${t.previousRefreshTokenHash} is not null`),

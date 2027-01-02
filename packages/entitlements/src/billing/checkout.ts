@@ -39,6 +39,24 @@ export const addMonthsUtc = (d: Date, months: number): Date => {
 }
 
 /**
+ * The interval an invoice was issued for, derived from its period: checkout issues exactly
+ * 1 month (monthly) or 12 months (yearly) from `periodStart`. Invoices carry no interval
+ * column, so reuse matching derives it here; anything else (missing or irregular period)
+ * matches no interval and is never reused for a new checkout.
+ */
+export const invoiceInterval = (
+  periodStart: Date | null,
+  periodEnd: Date | null
+): CheckoutInterval | null => {
+  if (!periodStart || !periodEnd) return null
+  if (addMonthsUtc(periodStart, 1).getTime() === periodEnd.getTime())
+    return "monthly"
+  if (addMonthsUtc(periodStart, 12).getTime() === periodEnd.getTime())
+    return "yearly"
+  return null
+}
+
+/**
  * Start paying for a plan by bank transfer: issue an invoice for the plan's active price
  * (currency and interval are data). Nothing about the subscription changes until the payment is
  * confirmed (`activatePaidInvoice`). Asking again for the same plan, currency and interval while
@@ -85,7 +103,10 @@ export async function createTransferCheckout(
         eq(invoices.currency, o.currency)
       )
     )
-  if (open[0]) return { ok: true, invoiceId: open[0].id, reused: true }
+  const reusable = open.find(
+    (inv) => invoiceInterval(inv.periodStart, inv.periodEnd) === o.interval
+  )
+  if (reusable) return { ok: true, invoiceId: reusable.id, reused: true }
 
   const end = addMonthsUtc(now, o.interval === "yearly" ? 12 : 1)
   const draft = await createDraftInvoice(tx, {

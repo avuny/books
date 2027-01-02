@@ -109,6 +109,13 @@ export function createTaxRepository({ db }: { db: DB }): TaxRepository {
         .set({ effectiveTo })
         .where(and(eq(taxRates.orgId, orgId), eq(taxRates.id, rateId)))
     },
+    async deleteRate(orgId, taxCodeId, rateId, tx) {
+      const rows = await ex(tx)
+        .delete(taxRates)
+        .where(and(eq(taxRates.orgId, orgId), eq(taxRates.taxCodeId, taxCodeId), eq(taxRates.id, rateId)))
+        .returning({ id: taxRates.id })
+      return rows.length > 0
+    },
 
     async findGroup(orgId, id, tx) {
       const [group] = await ex(tx).select().from(taxGroups).where(and(eq(taxGroups.orgId, orgId), eq(taxGroups.id, id))).limit(1)

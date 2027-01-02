@@ -298,7 +298,12 @@ const fillDraft = async (request: APIRequestContext, applicationId: string) => {
 }
 
 export async function seedPublishedBusinessApplication(
-  request: APIRequestContext
+  request: APIRequestContext,
+  seeded: { key: string; labelEn: string; labelAr: string } = {
+    key: SEEDED_APPLICATION_KEY,
+    labelEn: "Capture Revert",
+    labelAr: "\u0644\u0642\u0637\u0629 \u0627\u0644\u0627\u0633\u062a\u0631\u062c\u0627\u0639",
+  }
 ): Promise<{ applicationId: string }> {
   assertLocalApi()
 
@@ -308,15 +313,15 @@ export async function seedPublishedBusinessApplication(
     data?: { applications?: { id: string; key: string }[] }
   }
   const existing = (listed.data?.applications ?? []).find(
-    (application) => application.key === SEEDED_APPLICATION_KEY
+    (application) => application.key === seeded.key
   )
 
   let applicationId = existing?.id
   if (!applicationId) {
     const created = await request.post(baUrl(""), {
       data: {
-        key: SEEDED_APPLICATION_KEY,
-        label: { en: "Capture Revert", ar: "\u0644\u0642\u0637\u0629 \u0627\u0644\u0627\u0633\u062a\u0631\u062c\u0627\u0639" },
+        key: seeded.key,
+        label: { en: seeded.labelEn, ar: seeded.labelAr },
         description: {
           en: "The application the capture run photographs in the editor.",
           ar: "\u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u0630\u064a \u062a\u0635\u0648\u0631\u0647 \u062c\u0644\u0633\u0629 \u0627\u0644\u0644\u0642\u0637\u0627\u062a.",
@@ -460,7 +465,9 @@ export async function seedOrganizationAppType(
   )
   await expectOk(assignments, "list the organization's assignments")
   const listedAssignments = (await assignments.json()) as {
-    data?: { assignments?: { status: string }[] }
+    data?: {
+      assignments?: { status: string; applicationId: string }[]
+    }
   }
   const hasActive = (listedAssignments.data?.assignments ?? []).some(
     (assignment) => assignment.status === "active"
@@ -480,6 +487,61 @@ export async function seedOrganizationAppType(
       )
       await expectOk(assigned, "assign the seeded application")
     }
+  }
+
+  // #989 slice 2: the capture must show a primary row AND a non-primary row
+  // (make-primary/remove actions, primary-remove explanation), so a second
+  // published application is classified into the same type and assigned
+  // without makePrimary. Idempotent: skipped once it is actively assigned.
+  const secondary = await seedPublishedBusinessApplication(request, {
+    key: "capture-secondary",
+    labelEn: "Capture Secondary",
+    labelAr: "\u0627\u0644\u062b\u0627\u0646\u0648\u064a",
+  })
+  const secondaryDetail = await request.get(baUrl(`/${secondary.applicationId}`))
+  await expectOk(secondaryDetail, "read the secondary seeded application")
+  const secondaryBody = (await secondaryDetail.json()) as {
+    data?: {
+      application?: {
+        label: { en: string; ar: string }
+        description: { en: string; ar: string }
+        icon: string
+        appTypeId: string | null
+      }
+      versions?: { id: string; status: string; versionNumber: number | null }[]
+    }
+  }
+  const secondaryApplication = secondaryBody.data?.application
+  if (!secondaryApplication) {
+    throw new Error("the secondary seeded application came back empty")
+  }
+  if (secondaryApplication.appTypeId !== appTypeId) {
+    const classified = await request.patch(baUrl(`/${secondary.applicationId}`), {
+      data: {
+        label: secondaryApplication.label,
+        description: secondaryApplication.description,
+        icon: secondaryApplication.icon,
+        appTypeId,
+      },
+    })
+    await expectOk(classified, "classify the secondary seeded application")
+  }
+  const secondaryPublished = (secondaryBody.data?.versions ?? [])
+    .filter((version) => version.status === "published")
+    .sort((a, b) => (b.versionNumber ?? 0) - (a.versionNumber ?? 0))[0]
+  const secondaryActive = (listedAssignments.data?.assignments ?? []).some(
+    (assignment) =>
+      assignment.status === "active" &&
+      assignment.applicationId === secondary.applicationId
+  )
+  if (!secondaryActive && secondaryPublished) {
+    const assigned = await request.put(
+      api(
+        `/platform-organizations/${organizationId}/business-applications/${secondary.applicationId}`
+      ),
+      { data: { versionId: secondaryPublished.id } }
+    )
+    await expectOk(assigned, "assign the secondary seeded application")
   }
   return { organizationId }
 }

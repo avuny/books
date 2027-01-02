@@ -135,6 +135,10 @@ const client = ({
   baseTip = BASE_TIP,
   mergeBase = baseTip,
   tipFiles = [],
+  // The merge base's own tree, read only when the merge base is behind the tip (#2195). The
+  // default is empty, which is the #2162 shape: everything on the tip landed after the cut, so a
+  // head missing it is reverting work rather than deleting its own.
+  mergeBaseFiles = [],
   headFiles = [],
 } = {}) => {
   const changedFiles = files ?? [{ filename: "apps/server/src/api/modules/item/item.service.ts" }]
@@ -145,7 +149,10 @@ const client = ({
     rest: {
       git: {
         getRef: async () => ({ data: { object: { sha: baseTip } } }),
-        getTree: async ({ tree_sha }) => treeOf(tree_sha === baseTip ? tipFiles : headFiles),
+        getTree: async ({ tree_sha }) =>
+          treeOf(
+            tree_sha === baseTip ? tipFiles : tree_sha === mergeBase ? mergeBaseFiles : headFiles
+          ),
       },
       repos: {
         compareCommits: async () => ({ data: { merge_base_commit: { sha: mergeBase } } }),
@@ -195,6 +202,7 @@ const run = async (
     baseTip,
     mergeBase,
     tipFiles,
+    mergeBaseFiles,
     headFiles,
   } = {}
 ) => {
@@ -203,7 +211,7 @@ const run = async (
   const warnings = []
   const github = client({
     pr, reviews, comments, checkRuns, files, commits, events, published,
-    baseTip, mergeBase, tipFiles, headFiles,
+    baseTip, mergeBase, tipFiles, mergeBaseFiles, headFiles,
   })
   const core = {
     info: () => {},
@@ -324,6 +332,59 @@ test("a draft is left alone, and not evaluated reads neutral, never success (#12
   const out = await run(pull({ draft: true }))
   assert.equal(out.conclusion, "neutral")
   assert.match(out.text, /draft/)
+})
+
+test("a draft head with skipped browser shards is not a failure (#1377)", async () => {
+  const skippedShards = greenChecks.map((check) =>
+    check.name.startsWith("Web e2e tests (") ? { ...check, conclusion: "skipped" } : check
+  )
+  const out = await run(pull({ draft: true }), { checkRuns: skippedShards })
+  assert.equal(out.conclusion, "neutral")
+  assert.match(out.text, /draft/)
+})
+
+test("an unsupported base is named, with the allowed bases, not twelve missing shards (#1377)", async () => {
+  const noShards = greenChecks.filter((check) => !check.name.startsWith("Web e2e tests ("))
+  const out = await run(pull({ base: { ref: "feature/x" } }), {
+    comments: [record()],
+    checkRuns: noShards,
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /unsupported base: `feature\/x`/)
+  assert.match(out.text, /`dev` or `main`/)
+  assert.doesNotMatch(out.text, /no run on this head/)
+  assert.doesNotMatch(out.text, /The suite is not complete/)
+})
+
+test("an unsupported base still names a failed non-e2e check beside it (#1377)", async () => {
+  const noShardsFailedUnit = greenChecks
+    .filter((check) => !check.name.startsWith("Web e2e tests ("))
+    .map((check) =>
+      check.name === "Unit tests" ? { ...check, conclusion: "failure" } : check
+    )
+  const out = await run(pull({ base: { ref: "feature/x" } }), {
+    comments: [record()],
+    checkRuns: noShardsFailedUnit,
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /unsupported base: `feature\/x`/)
+  assert.match(out.text, /Unit tests - failure/)
+  assert.doesNotMatch(out.text, /Web e2e tests \(\d+\/\d+\) - no run on this head/)
+})
+
+test("an unsupported base with only waiting e2e entries publishes neutral (#1377, #2231)", async () => {
+  const waitingShards = greenChecks.map((check) =>
+    check.name.startsWith("Web e2e tests (")
+      ? { ...check, status: "in_progress", conclusion: null }
+      : check
+  )
+  const out = await run(pull({ base: { ref: "feature/x" } }), {
+    comments: [record()],
+    checkRuns: waitingShards,
+  })
+  assert.equal(out.conclusion, "neutral", out.text)
+  assert.equal(out.failed, false)
+  assert.doesNotMatch(out.text, /unsupported base/)
 })
 
 test("a follow-up re-review in the agent name posted before the cutoff counts as a record (#1288, #1416)", async () => {
@@ -599,7 +660,11 @@ test("queued jobs are told to wait, and missing or cancelled ones are told to di
     comments: [record()],
     checkRuns: withCheck(e2eCheck(2), { status: "in_progress", conclusion: null }),
   })
-  assert.equal(waiting.conclusion, "failure")
+  // #2231: a suite that is still running is not a failed suite. The row is neutral, says so in its
+  // title, and does not fail the job - a red here trained readers to ignore red.
+  assert.equal(waiting.conclusion, "neutral", waiting.text)
+  assert.match(waiting.title, /still running, not yet evaluated/)
+  assert.equal(waiting.failed, false, "a suite that has not finished must not fail the gate job")
   assert.match(waiting.text, /wait for the run to finish and re-run the gate/)
   assert.doesNotMatch(waiting.text, /Dispatch the workflow again/)
 
@@ -609,6 +674,56 @@ test("queued jobs are told to wait, and missing or cancelled ones are told to di
   })
   assert.equal(broken.conclusion, "failure")
   assert.match(broken.text, /Dispatch the workflow again/)
+})
+
+test("a job absent while Change tier is still queued is waiting, not broken (#2231)", async () => {
+  // The worst shape of the artefact: the tier job has not run, so every tier-gated job has no run
+  // at all and the row lists a dozen jobs as missing. Nothing is wrong with the head.
+  const tierQueued = [
+    { name: "Change tier", status: "queued", conclusion: null, app: ACTIONS_APP },
+    // Everything the tier gates is absent, which is what a queued tier produces; the jobs that
+    // are not tier-gated have run and passed, and Change tier is supplied queued above.
+    ...greenChecks.filter(
+      (check) =>
+        check.name !== "Change tier" &&
+        !REQUIRED.some((r) => r.tierGated && r.name === check.name)
+    ),
+  ]
+  const out = await run(pull(), { comments: [record()], checkRuns: tierQueued })
+  assert.equal(out.conclusion, "neutral", out.text)
+  assert.match(out.text, /not started \(waiting for Change tier\)/)
+  assert.doesNotMatch(out.text, /no run on this head/)
+  assert.match(out.text, /wait for the run to finish and re-run the gate/)
+  assert.equal(out.failed, false)
+})
+
+test("a job absent after Change tier succeeded is still a failure (#2231 does not weaken it)", async () => {
+  const out = await run(pull(), {
+    comments: [record()],
+    checkRuns: withCheck(e2eCheck(2), null),
+  })
+  assert.equal(out.conclusion, "failure", out.text)
+  assert.ok(out.text.includes(`${e2eCheck(2)} - no run on this head`), out.text)
+  assert.doesNotMatch(out.text, /waiting for Change tier/)
+})
+
+test("a real failure beside a still-running suite still publishes as a failure (#2231)", async () => {
+  // The neutral path must never swallow a genuine problem: a missing record keeps the row red even
+  // when every job that is absent is only waiting.
+  const tierQueued = [
+    { name: "Change tier", status: "queued", conclusion: null, app: ACTIONS_APP },
+    // Everything the tier gates is absent, which is what a queued tier produces; the jobs that
+    // are not tier-gated have run and passed, and Change tier is supplied queued above.
+    ...greenChecks.filter(
+      (check) =>
+        check.name !== "Change tier" &&
+        !REQUIRED.some((r) => r.tierGated && r.name === check.name)
+    ),
+  ]
+  const out = await run(pull(), { checkRuns: tierQueued })
+  assert.equal(out.conclusion, "failure", out.text)
+  assert.match(out.text, /No review record on head/)
+  assert.equal(out.failed, true)
 })
 
 test("a docs-tier head satisfies the matrix names with the skipped template runs GitHub publishes", async () => {
@@ -1370,4 +1485,212 @@ test("a stale base that removes nothing still goes Ready as it does today (#2162
   })
   assert.equal(out.conclusion, "success")
   assert.doesNotMatch(out.text, /possible revert/i)
+})
+
+// #2195, from the #2193 refusal rather than from a remembered shape.
+//
+// #2193's purpose is to delete two `permission-checker` files that exist at its merge base and are
+// unchanged on the tip. The older arithmetic (`tipPaths - headPaths`) named that a revert, and a
+// rebased head then silenced the check entirely because the merge base equals the tip. Both halves
+// are exercised below, in both directions.
+const CHECKER_QUERY = "apps/server/src/api/modules/role/permission-checker/permission-checker.query.ts"
+const CHECKER_TEST = "apps/server/src/api/modules/role/permission-checker/permission-checker.test.ts"
+const KEPT = "apps/server/src/api/modules/sales-invoice/sales-invoice.service.ts"
+
+test("a head that deletes a file present at its merge base is not named a revert (#2195)", async () => {
+  const out = await run(
+    pull({ body: `Refs #2191\n\nDeletes:\n${CHECKER_QUERY}\n${CHECKER_TEST}` }),
+    {
+      comments: [record()],
+      baseTip: STALE_BASE,
+      mergeBase: CUT_FROM,
+      tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+      mergeBaseFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /possible revert/i)
+})
+
+test("a head that deletes a file which landed after its cut is still a revert (#2195)", async () => {
+  const out = await run(
+    pull({ body: `Refs #2191\n\nDeletes:\n${CHECKER_QUERY}` }),
+    {
+      comments: [record()],
+      baseTip: STALE_BASE,
+      mergeBase: CUT_FROM,
+      tipFiles: [CHECKER_QUERY, KEPT],
+      // The deleted file is absent from the merge base: it landed between the cut and the tip.
+      mergeBaseFiles: [KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /possible revert of landed work/i)
+  assert.match(out.text, /permission-checker\.query\.ts/)
+})
+
+test("an undeclared deletion on a rebased head fails, which is the case the revert rule cannot see (#2195)", async () => {
+  // Rebased: the merge base is the tip, so the revert set is empty and only the declaration rule
+  // can catch a deletion here.
+  const out = await run(pull({ body: "Refs #2191" }), {
+    comments: [record()],
+    tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  assert.match(out.text, /permission-checker\.query\.ts/)
+  assert.match(out.text, /Deletes:/)
+  // The other direction: the revert rule stays silent, so the failure is the declaration's alone.
+  assert.doesNotMatch(out.text, /possible revert/i)
+})
+
+test("a declared deletion on a rebased head passes (#2195)", async () => {
+  const out = await run(
+    pull({
+      body: [
+        "Refs #2191",
+        "",
+        "Deletes:",
+        `- \`${CHECKER_QUERY}\` (replaced by the role service)`,
+        `- ${CHECKER_TEST}`,
+        "",
+        "## What changed",
+        "The checker moved into the role service.",
+      ].join("\n"),
+    }),
+    {
+      comments: [record()],
+      tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+})
+
+test("only the undeclared path is named when a head declares some of its deletions (#2195)", async () => {
+  const out = await run(pull({ body: `Refs #2191\n\nDeletes:\n${CHECKER_QUERY}` }), {
+    comments: [record()],
+    tipFiles: [CHECKER_QUERY, CHECKER_TEST, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  // Named in the failure, so a seat adds the missing line rather than re-declaring both.
+  assert.match(out.text, new RegExp(CHECKER_TEST.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+  // The declared path is not repeated back as missing, so the message does not send a seat
+  // looking for a declaration it already made.
+  assert.equal(out.text.includes(CHECKER_QUERY), false)
+})
+
+test("a head that deletes nothing is unaffected by the declaration rule (#2195)", async () => {
+  const out = await run(pull({ body: "Refs #1" }), {
+    comments: [record()],
+    tipFiles: [KEPT],
+    headFiles: [KEPT, "apps/server/src/api/new.ts"],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+})
+
+test("the Deletes: list stops at a blank line, a heading, or another Word: heading (#2195)", async () => {
+  const { declaredDeletions } = requireFromHere("./merge-gate.cjs")
+  assert.deepEqual(
+    [...declaredDeletions(`Refs #1\nDeletes:\n${CHECKER_QUERY}\n\n${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY]
+  )
+  assert.deepEqual(
+    [...declaredDeletions(`Deletes:\n${CHECKER_QUERY}\n## Notes\n${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY]
+  )
+  assert.deepEqual(
+    [...declaredDeletions(`Deletes:\n${CHECKER_QUERY}\nRisk: none\n${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY]
+  )
+  // One line, comma-separated, is the same declaration.
+  assert.deepEqual(
+    [...declaredDeletions(`Deletes: ${CHECKER_QUERY}, ${CHECKER_TEST}`)].sort(),
+    [CHECKER_QUERY, CHECKER_TEST].sort()
+  )
+})
+
+// #2198, from agent-029's probe on the #2196 review rather than from a remembered shape.
+//
+// The declaration filter required a `/` or a `.` in the first token, so a root-level file with
+// neither - `Makefile`, `Dockerfile`, `LICENSE`, `Procfile`, `CODEOWNERS` - could be declared and
+// was still refused. Nothing on `dev` triggers it today; the class is real and the fix is a test.
+const MAKEFILE = "Makefile"
+const DOCKERFILE = "Dockerfile"
+
+test("a head that deletes a root-level extensionless file passes when it declares it (#2198)", async () => {
+  const out = await run(pull({ body: `Refs #2198\n\nDeletes:\n${MAKEFILE}\n${DOCKERFILE}` }), {
+    comments: [record()],
+    tipFiles: [MAKEFILE, DOCKERFILE, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+})
+
+test("an undeclared root-level extensionless deletion still fails (#2198)", async () => {
+  const out = await run(pull({ body: "Refs #2198" }), {
+    comments: [record()],
+    tipFiles: [MAKEFILE, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  assert.match(out.text, /Makefile/)
+})
+
+test("a prose line in the Deletes list cannot declare a path nobody wrote (#2198)", async () => {
+  // The parser accepts any path-shaped first token, prose included. That over-acceptance is
+  // harmless only because the set is compared against paths the head actually deletes: this body
+  // mentions the deleted file in prose and still fails.
+  const out = await run(
+    pull({ body: "Refs #2198\n\nDeletes:\nthe checker moved into the role service" }),
+    {
+      comments: [record()],
+      tipFiles: [CHECKER_QUERY, KEPT],
+      headFiles: [KEPT],
+    }
+  )
+  assert.equal(out.conclusion, "failure")
+  assert.match(out.text, /undeclared deletion/i)
+  assert.match(out.text, /permission-checker\.query\.ts/)
+})
+
+test("the parser accepts root-level extensionless paths and keeps the rest of its shape (#2198)", async () => {
+  const { declaredDeletions } = requireFromHere("./merge-gate.cjs")
+  assert.deepEqual([...declaredDeletions(`Deletes:\n${MAKEFILE}\n${DOCKERFILE}`)].sort(), [
+    DOCKERFILE,
+    MAKEFILE,
+  ])
+  // A bulleted, backticked declaration is still read, and a trailing note after the path is not.
+  assert.deepEqual([...declaredDeletions(`Deletes:\n- \`${MAKEFILE}\` (replaced by make.mjs)`)], [
+    MAKEFILE,
+  ])
+  // `./Makefile` is a different string, as it was before this change: the declaration has to name
+  // the path the tree carries.
+  assert.deepEqual([...declaredDeletions("Deletes:\n./Makefile")], ["./Makefile"])
+})
+
+test("a declared bracketed route path is accepted, as it was before #2198 (#2200 review)", async () => {
+  // Both reviewers caught the first version of this predicate as a regression: a Next.js route
+  // group carries parentheses and brackets, so a predicate written over path characters rejected
+  // paths that exist on `dev` today and the old separator test accepted. Acceptance is a union.
+  const ROUTE = "apps/landing/src/app/(frontend)/[locale]/[...slug]/page.tsx"
+  const out = await run(pull({ body: `Refs #2198\n\nDeletes:\n${ROUTE}` }), {
+    comments: [record()],
+    tipFiles: [ROUTE, KEPT],
+    headFiles: [KEPT],
+  })
+  assert.equal(out.conclusion, "success")
+  assert.doesNotMatch(out.text, /undeclared deletion/i)
+
+  const { declaredDeletions } = requireFromHere("./merge-gate.cjs")
+  assert.deepEqual([...declaredDeletions(`Deletes:\n${ROUTE}`)], [ROUTE])
 })

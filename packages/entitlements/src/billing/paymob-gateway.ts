@@ -1,6 +1,6 @@
 import type { BillingProvider, ProviderEvent } from "./provider-port.js"
 import type { GatewayContext, GatewayFactory } from "./gateway-factory.js"
-import { timingSafeEqual } from "./fake-gateway.js"
+import { timingSafeEqual } from "./crypto.js"
 
 /**
  * Paymob adapter (Intention API plus Unified Checkout), per PROVIDER-SPIKE.md.
@@ -103,6 +103,9 @@ export const createPaymobGateway = (
 
   return {
     code: "paymob",
+    // No refund endpoint is wired for this adapter; say so up front instead of
+    // letting a caller discover it from a throw at refund time.
+    capabilities: { refund: false },
     async createCheckout(req) {
       if (!secretKey || !publicKey || ids.length === 0 || !webhookBase)
         throw new Error("PAYMOB_NOT_CONFIGURED")
@@ -135,7 +138,9 @@ export const createPaymobGateway = (
             email: req.buyer?.email ?? "NA",
             phone_number:
               req.buyer?.phone ?? String(ctx.config.fallbackPhone ?? "NA"),
-            country: "EGY",
+            // The buyer's billing country, never a hardcoded one. "NA" only when
+            // the caller has no country on record, like the other billing fields.
+            country: req.buyer?.country ?? "NA",
           },
           special_reference: ref,
           notification_url: `${webhookBase}/api/webhooks/paymob`,
@@ -170,15 +175,38 @@ export const createPaymobGateway = (
       if (!timingSafeEqual(given.toLowerCase(), expected))
         throw new Error("BAD_SIGNATURE")
 
-      // Only card and wallet transactions we started count. Pending, refunds and voids are not payments.
+      // Only card and wallet transactions we started count as payments. Pending is not
+      // a payment yet; refunds and voids are handled below, never silently dropped.
       if (body.type !== "TRANSACTION" || obj.pending) return []
-      if (obj.is_refunded || obj.is_voided) return []
       const ref = obj.order?.merchant_order_id
       if (!ref || obj.id === undefined) return []
       const base = {
         eventId: `txn_${obj.id}`,
         providerPaymentRef: ref,
         occurredAt: obj.created_at ? new Date(obj.created_at) : new Date(),
+      }
+      if (obj.is_refunded) {
+        // A refund is a money record: ingestion records it against the payment
+        // (S6-03), subscription state is not moved by it. Its event id carries a
+        // `_refund` suffix so it cannot collide with the payment event on the
+        // same transaction, which the ledger would drop as a duplicate.
+        return [
+          {
+            type: "refund_succeeded",
+            ...base,
+            eventId: `txn_${obj.id}_refund`,
+            amountMinor: obj.amount_cents ?? 0,
+            currency: obj.currency ?? "",
+          },
+        ]
+      }
+      if (obj.is_voided) {
+        // No normalized void event exists; log it with its references so the void
+        // is visible in the Worker log instead of vanishing.
+        console.warn(
+          `paymob voided transaction txn_${obj.id} for ${ref} ignored: no payment to settle`
+        )
+        return []
       }
       const ev: ProviderEvent = obj.success
         ? {

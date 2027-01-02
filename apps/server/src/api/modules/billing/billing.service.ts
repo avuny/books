@@ -334,7 +334,7 @@ export async function startGatewayCheckout(
   )
   if (!g.ok) return failCode(Code.GATEWAY_UNAVAILABLE)
   const [org] = await db
-    .select({ name: organizations.name })
+    .select({ name: organizations.name, country: organizations.countryCode })
     .from(organizations)
     .where(eq(organizations.id, orgId))
   const r = await db.transaction((tx) =>
@@ -345,7 +345,7 @@ export async function startGatewayCheckout(
       interval: body.interval,
       successUrl: `${returnBase}/billing?paid=1`,
       cancelUrl: `${returnBase}/billing`,
-      buyer: { name: org?.name },
+      buyer: { name: org?.name, country: org?.country ?? undefined },
     })
   )
   if (!r.ok) return failCode(r.code)

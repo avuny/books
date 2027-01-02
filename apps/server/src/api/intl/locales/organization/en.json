@@ -7,6 +7,7 @@
     "ORGANIZATION_CODE_TAKEN": "Organization code is already taken.",
     "ORGANIZATION_CODE_RESERVED": "This organization code is reserved.",
     "ORGANIZATION_REFERENCE_MISSING": "A referenced value (currency, country or timezone) does not exist. The reference data may not be seeded in this environment.",
-    "ORGANIZATION_INITIALIZATION_FAILED": "The organization could not be initialized, so it was not created."
+    "ORGANIZATION_INITIALIZATION_FAILED": "The organization could not be initialized, so it was not created.",
+    "fallback": "An unexpected error occurred while processing the organization request."
   }
 }

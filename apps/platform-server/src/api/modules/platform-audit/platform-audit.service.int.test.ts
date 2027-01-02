@@ -3,6 +3,7 @@ import { eq } from "@avuny/db"
 import { platformAdmins, platformAuditEvents } from "@avuny/db"
 import { db } from "../../db.js"
 import { exportPlatformAudit, listPlatformAudit } from "./platform-audit.service.js"
+import { writePlatformAudit } from "../platform-auth/platform-auth.audit.js"
 
 /**
  * A7-01b audit export. The export reads whole tables under the list's filters, so the assertions
@@ -135,5 +136,102 @@ describe("exportPlatformAudit", () => {
     expect(exported.success).toBe(true)
     if (!exported.success) return
     expect(exported.data.rowCount).toBe(2)
+  })
+})
+
+/**
+ * #2142 (BKS-04): the masking lives in the writer now, so this reads the row back
+ * from the database rather than trusting the value the writer was handed. The table
+ * is append-only, so the row stays behind its own resource tag like the rest.
+ */
+describe("writePlatformAudit", () => {
+  const writeResource = `platform-audit-write-${tag}`
+  const secret = "sk_live_51H8xQ2neverstorethis"
+
+  it("stores a secret-shaped snapshot masked, not as passed", async () => {
+    await writePlatformAudit(db, {
+      adminId,
+      action: "updated",
+      resource: writeResource,
+      resourceId: `res-${tag}`,
+      before: { gateway: { apiKey: secret, region: "eu" }, name: "Pro" },
+      after: { gateway: { apiKey: `${secret}rotated`, region: "eu" }, name: "Max" },
+      ipAddress: "203.0.113.7",
+    })
+
+    const [row] = await db
+      .select()
+      .from(platformAuditEvents)
+      .where(eq(platformAuditEvents.resource, writeResource))
+
+    expect(row).toBeTruthy()
+    expect(row!.before).toEqual({ gateway: { apiKey: "***", region: "eu" }, name: "Pro" })
+    expect(row!.after).toEqual({ gateway: { apiKey: "***", region: "eu" }, name: "Max" })
+    expect(JSON.stringify(row)).not.toContain(secret)
+    // Ordinary content survives, so the row still says what the action did.
+    expect(JSON.stringify(row)).toContain("Max")
+    // And so does the identifier it acted on: a masked organization id would make the row useless.
+    expect(row!.resourceId).toBe(`res-${tag}`)
+  })
+})
+
+/**
+ * #2236: the read path masked `secretRef` on its key name, so the list and the CSV hid the
+ * reference the row holds open. The row is inserted straight into the table, the way the write
+ * path leaves it, and both readers are asserted: the reference is shown, a credential-shaped value
+ * under another key is still masked, and the file agrees with the screen.
+ */
+describe("the read path shows a declared reference (#2236)", () => {
+  // The exemption is per resource, so this fixture uses the real resource value: a tag-shaped
+  // resource name would prove nothing, because an unlisted resource is meant to get no exemption.
+  // Rows from other runs and other tests share the resource, so every assertion is scoped to this
+  // fixture's own `resource_id`.
+  const resourceId = `ref-${tag}`
+  const secret = "sk_live_51H8xQ2neverstorethis"
+
+  beforeAll(async () => {
+    await db.insert(platformAuditEvents).values({
+      occurredAt: NOW,
+      adminId,
+      action: "created",
+      resource: "payment-provider",
+      resourceId,
+      after: {
+        code: "paymob",
+        secretRef: "PAYMOB_TEST",
+        refStatus: "missing",
+        apiKey: secret,
+      },
+      ipAddress: "203.0.113.7",
+    })
+  })
+
+  it("shows secretRef in the list and still masks a credential-shaped value", async () => {
+    const listed = await listPlatformAudit(db, {
+      resource: "payment-provider",
+      limit: 200,
+    })
+    expect(listed.success).toBe(true)
+    if (!listed.success) return
+    const row = listed.data.items.find((item) => item.resourceId === resourceId)
+    expect(row).toBeTruthy()
+    expect(row!.after).toMatchObject({
+      code: "paymob",
+      secretRef: "PAYMOB_TEST",
+      refStatus: "missing",
+    })
+    expect(row!.after!.apiKey).toBe("***")
+  })
+
+  it("writes the same reference and the same mask into the CSV", async () => {
+    const exported = await exportPlatformAudit(db, { resource: "payment-provider" })
+    expect(exported.success).toBe(true)
+    if (!exported.success) return
+    const line = exported.data.content
+      .split("\r\n")
+      .find((row) => row.includes(resourceId))
+    expect(line).toBeTruthy()
+    expect(line).toContain("PAYMOB_TEST")
+    expect(line).not.toContain(secret)
   })
 })

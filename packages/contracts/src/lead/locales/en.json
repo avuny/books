@@ -66,7 +66,8 @@
     "CRM_LEAD_NOT_FOUND": "Lead not found.",
     "CRM_MODULE_DISABLED": "CRM is disabled for this organization.",
     "CRM_PARTY_NOT_FOUND": "The linked customer could not be found.",
-    "CRM_PARTY_ROLE_NOT_ACTIVE": "The linked customer is no longer active."
+    "CRM_PARTY_ROLE_NOT_ACTIVE": "The linked customer is no longer active.",
+    "CRM_CAMPAIGN_NOT_ATTRIBUTABLE": "Leads cannot be attributed to this campaign: it does not exist or is completed or cancelled."
   },
   "fields": {
     "campaign": {

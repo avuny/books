@@ -2,14 +2,19 @@ import { describe, expect, it } from "vitest"
 
 import {
   appTypeChangeState,
+  assignmentActionState,
   resolvedAppTypeName,
   resolvedApplicationLabel,
   appTypeErrorKey,
+  assignmentSourceKey,
+  assignmentStatusKey,
   hasActiveAssignment,
   latestPublishedVersionId,
   partitionApplications,
+  partitionAssignments,
   primaryAssignedApplicationId,
   type ApplicationOption,
+  type AssignmentListItem,
 } from "./app-type-picker"
 
 const app = (id: string, appTypeId: string | null): ApplicationOption => ({
@@ -194,9 +199,175 @@ describe("resolved catalog labels (#2073)", () => {
     expect(resolvedAppTypeName(legacy, "ar")).toBe("تخطيط")
     expect(
       resolvedApplicationLabel(
-        { id: "a", key: "a", label: { en: "App", ar: "تطبيق" }, appTypeId: null },
+        {
+          id: "a",
+          key: "a",
+          label: { en: "App", ar: "تطبيق" },
+          appTypeId: null,
+        },
         "ar"
       )
     ).toBe("تطبيق")
+  })
+})
+
+describe("partitionAssignments (#989 slice 1)", () => {
+  const assignment = (
+    overrides: Partial<AssignmentListItem> & { id: string }
+  ): AssignmentListItem => ({
+    applicationId: overrides.id,
+    applicationKey: overrides.id,
+    pinnedVersionNumber: 1,
+    status: "active",
+    isPrimary: false,
+    source: "admin",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    ...overrides,
+  })
+
+  it("orders current primary-first then by key, removed as history newest first", () => {
+    const input = [
+      assignment({ id: "zeta" }),
+      assignment({
+        id: "old-removed",
+        status: "removed",
+        updatedAt: "2026-11-01T00:00:00.000Z",
+      }),
+      assignment({ id: "main", isPrimary: true }),
+      assignment({ id: "alpha" }),
+      assignment({
+        id: "new-removed",
+        status: "removed",
+        isPrimary: true,
+        updatedAt: "2026-12-20T00:00:00.000Z",
+      }),
+    ]
+    const { current, history } = partitionAssignments(input)
+    expect(current.map((a) => a.id)).toEqual(["main", "alpha", "zeta"])
+    expect(history.map((a) => a.id)).toEqual(["new-removed", "old-removed"])
+    // Pure: input order untouched.
+    expect(input.map((a) => a.id)).toEqual([
+      "zeta",
+      "old-removed",
+      "main",
+      "alpha",
+      "new-removed",
+    ])
+  })
+
+  it("is empty both ways for no assignments, and history-only stays history", () => {
+    expect(partitionAssignments([])).toEqual({ current: [], history: [] })
+    const removedOnly = partitionAssignments([
+      assignment({ id: "gone", status: "removed" }),
+    ])
+    expect(removedOnly.current).toEqual([])
+    expect(removedOnly.history.map((a) => a.id)).toEqual(["gone"])
+  })
+
+  it("maps known status/source values to locale keys, unknown to null", () => {
+    expect(assignmentStatusKey("active")).toBe(
+      "organizations.appType.assignments.status.active"
+    )
+    expect(assignmentStatusKey("removed")).toBe(
+      "organizations.appType.assignments.status.removed"
+    )
+    expect(assignmentStatusKey("paused")).toBeNull()
+    expect(assignmentSourceKey("admin")).toBe(
+      "organizations.appType.assignments.source.admin"
+    )
+    expect(assignmentSourceKey("backfill")).toBe(
+      "organizations.appType.assignments.source.backfill"
+    )
+    expect(assignmentSourceKey("creation")).toBe(
+      "organizations.appType.assignments.source.creation"
+    )
+    expect(assignmentSourceKey("import")).toBeNull()
+  })
+})
+
+describe("assignmentActionState (#989 slice 2)", () => {
+  const row = (
+    applicationId: string,
+    isPrimary: boolean,
+    status = "active"
+  ) => ({
+    applicationId,
+    status,
+    isPrimary,
+  })
+  const primary = row("main", true)
+  const secondary = row("extra", false)
+
+  it("non-primary active row can be made primary and removed", () => {
+    expect(
+      assignmentActionState({
+        assignment: secondary,
+        assignments: [primary, secondary],
+        canUpdate: true,
+      })
+    ).toEqual({
+      canSetPrimary: true,
+      canRemove: true,
+      removeBlockedReasonKey: null,
+    })
+  })
+
+  it("primary with other active assignments: remove explained before click, not offered", () => {
+    expect(
+      assignmentActionState({
+        assignment: primary,
+        assignments: [primary, secondary],
+        canUpdate: true,
+      })
+    ).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey:
+        "organizations.appType.assignments.primaryRemoveBlocked",
+    })
+  })
+
+  it("sole active primary can be removed (server leaves the org with none)", () => {
+    expect(
+      assignmentActionState({
+        assignment: primary,
+        assignments: [primary, row("gone", false, "removed")],
+        canUpdate: true,
+      }).canRemove
+    ).toBe(true)
+  })
+
+  it("removed rows and callers without the permission get no actions", () => {
+    expect(
+      assignmentActionState({
+        assignment: row("gone", false, "removed"),
+        assignments: [primary],
+        canUpdate: true,
+      })
+    ).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    })
+    expect(
+      assignmentActionState({
+        assignment: secondary,
+        assignments: [primary, secondary],
+        canUpdate: false,
+      })
+    ).toEqual({
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    })
+  })
+
+  it("maps PRIMARY_REQUIRED / ORG_ASSIGNMENT_NOT_FOUND refusals to words", () => {
+    expect(appTypeErrorKey("PRIMARY_REQUIRED")).toBe(
+      "organizations.appType.assignments.primaryRequired"
+    )
+    expect(appTypeErrorKey("ORG_ASSIGNMENT_NOT_FOUND")).toBe(
+      "organizations.appType.assignments.notFound"
+    )
   })
 })

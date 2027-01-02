@@ -163,7 +163,9 @@ export function createAccessGate(
     if (!isAuthenticated(c)) return next()
     let accessState: string
     try {
-      accessState = (await port.snapshot(orgId)).accessState
+      // The request-time state, not the stored snapshot (#2239): a sweep that has not run yet
+      // leaves `full` in the snapshot while the subscription row already says the trial ended.
+      accessState = await port.accessStateForRequest(orgId)
     } catch {
       return entitlementUnavailable(c)
     }

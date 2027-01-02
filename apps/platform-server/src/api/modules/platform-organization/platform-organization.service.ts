@@ -54,6 +54,7 @@ import {
   deriveAccessState,
   extendTrial,
   loadLifecyclePolicy,
+  orgExceedsFallbackPlan,
   recomputeEntitlements,
   removeOverride,
   setOverride,
@@ -544,8 +545,17 @@ async function accessStateAfterSuspension(
     .orderBy(desc(subscriptions.createdAt))
     .limit(1)
   const policy = await loadLifecyclePolicy(tx)
+  // SPEC 3.2, R8: `restricted` only for what exceeds the fallback plan. Hardcoding `false` here meant
+  // an unsuspend wrote `full` over the state the lifecycle had just computed for an ended
+  // subscription, and `access-gate.ts` refuses writes only on `restricted`, so the organization
+  // started writing again (agent-002 found this on #2208).
   return deriveAccessState(
-    { state: sub ?? null, orgSuspended: false, overDefaultPlan: false, now },
+    {
+      state: sub ?? null,
+      orgSuspended: false,
+      overDefaultPlan: await orgExceedsFallbackPlan(tx, orgId),
+      now,
+    },
     policy
   )
 }

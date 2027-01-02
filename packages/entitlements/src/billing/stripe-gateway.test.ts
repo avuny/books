@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { hmacSha256Hex } from "./fake-gateway.js"
+import { hmacSha256Hex } from "./crypto.js"
 import { createStripeGateway } from "./stripe-gateway.js"
 
 const NOW = 1_800_000_000
@@ -70,6 +70,32 @@ describe("stripe adapter", () => {
     )
     expect(seen!.body.get("line_items[0][price_data][currency]")).toBe("egp")
     expect(seen!.body.get("client_reference_id")).toBe("inv1")
+  })
+
+  it("sends a deterministic idempotency key: same invoice and amount, same key", async () => {
+    const keys: string[] = []
+    const g = gw(async (_url, init) => {
+      keys.push(init.headers["Idempotency-Key"] ?? "")
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ id: "cs_test_1", url: "https://x" }),
+      }
+    })
+    const req = {
+      orgId: "o",
+      planId: "p",
+      priceRef: "",
+      currency: "EGP",
+      successUrl: "https://b/ok",
+      cancelUrl: "https://b/no",
+      invoiceId: "inv1",
+      amountMinor: 90000,
+    }
+    await g.createCheckout(req)
+    await g.createCheckout(req)
+    expect(keys).toEqual(["checkout-inv1-90000", "checkout-inv1-90000"])
+    expect(g.capabilities?.refund).toBe(false)
   })
 
   it("maps a paid completed session to payment_succeeded", async () => {

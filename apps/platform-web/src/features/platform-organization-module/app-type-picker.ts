@@ -169,6 +169,66 @@ export function primaryAssignedApplicationId(
   return (active.find((a) => a.isPrimary) ?? active[0])?.applicationId ?? null
 }
 
+/** The full assignment fields the read-only list renders (#989 slice 1). */
+export interface AssignmentListItem extends AssignmentSummary {
+  id: string
+  applicationKey: string
+  pinnedVersionNumber: number | null
+  /** Stored origin: admin, backfill or creation (contract enum). */
+  source: string
+  updatedAt: string
+}
+
+export interface PartitionedAssignments<T extends AssignmentListItem> {
+  /** Active assignments: primary first, then application key. */
+  current: T[]
+  /** Removed assignments, kept as history: most recently updated first. */
+  history: T[]
+}
+
+/**
+ * Order assignments for display (#989 slice 1): what the organisation
+ * currently carries first (primary ahead of the rest, then by application
+ * key so the order is stable), removed assignments after as history, most
+ * recently removed/updated first. Pure: the input array is not mutated.
+ */
+export function partitionAssignments<T extends AssignmentListItem>(
+  assignments: readonly T[]
+): PartitionedAssignments<T> {
+  const byKey = (a: T, b: T) =>
+    a.applicationKey.localeCompare(b.applicationKey) || a.id.localeCompare(b.id)
+  const current = assignments
+    .filter((a) => a.status === "active")
+    .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || byKey(a, b))
+  const history = assignments
+    .filter((a) => a.status !== "active")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || byKey(a, b))
+  return { current, history }
+}
+
+/** Locale key for an assignment status, or null for a value we do not know. */
+export function assignmentStatusKey(status: string): string | null {
+  switch (status) {
+    case "active":
+    case "removed":
+      return `organizations.appType.assignments.status.${status}`
+    default:
+      return null
+  }
+}
+
+/** Locale key for an assignment source, or null for a value we do not know. */
+export function assignmentSourceKey(source: string): string | null {
+  switch (source) {
+    case "admin":
+    case "backfill":
+    case "creation":
+      return `organizations.appType.assignments.source.${source}`
+    default:
+      return null
+  }
+}
+
 /**
  * Assigning pins a published version; "assign this application" pins the
  * latest published one. Null when nothing is published yet (drafts and
@@ -188,6 +248,55 @@ export function latestPublishedVersionId(
   )[0]!.id
 }
 
+export interface AssignmentActionState {
+  /** Offer "make primary": active, not already primary, caller may update. */
+  canSetPrimary: boolean
+  /** Offer remove (behind a confirm): active and not a guarded primary. */
+  canRemove: boolean
+  /**
+   * Why remove is refused, said before any click (#989 slice 2): the primary
+   * cannot be removed while other active assignments exist (server
+   * PRIMARY_REQUIRED); removing the only active assignment is allowed.
+   */
+  removeBlockedReasonKey: string | null
+}
+
+/**
+ * Which assignment actions a row offers (#989 slice 2), mirroring the server
+ * in organization-assignment.service.ts so the screen explains refusals
+ * before the admin clicks; the server stays the authority. Removed rows are
+ * history and offer nothing. Both actions need
+ * `update:platform-business-application` (the assign permission).
+ */
+export function assignmentActionState(input: {
+  assignment: AssignmentSummary
+  assignments: readonly AssignmentSummary[]
+  canUpdate: boolean
+}): AssignmentActionState {
+  const { assignment, assignments, canUpdate } = input
+  if (!canUpdate || assignment.status !== "active") {
+    return {
+      canSetPrimary: false,
+      canRemove: false,
+      removeBlockedReasonKey: null,
+    }
+  }
+  const otherActive = assignments.some(
+    (a) =>
+      a !== assignment &&
+      a.status === "active" &&
+      a.applicationId !== assignment.applicationId
+  )
+  const primaryGuarded = assignment.isPrimary && otherActive
+  return {
+    canSetPrimary: !assignment.isPrimary,
+    canRemove: !primaryGuarded,
+    removeBlockedReasonKey: primaryGuarded
+      ? "organizations.appType.assignments.primaryRemoveBlocked"
+      : null,
+  }
+}
+
 /** Server error code -> locale key, so refusals surface as words, not codes. */
 export function appTypeErrorKey(code: string | null | undefined): string {
   switch (code) {
@@ -199,6 +308,10 @@ export function appTypeErrorKey(code: string | null | undefined): string {
       return "organizations.appType.notFound"
     case "APP_TYPE_INACTIVE":
       return "organizations.appType.inactive"
+    case "PRIMARY_REQUIRED":
+      return "organizations.appType.assignments.primaryRequired"
+    case "ORG_ASSIGNMENT_NOT_FOUND":
+      return "organizations.appType.assignments.notFound"
     case "VERSION_NOT_PUBLISHED":
       return "organizations.appType.noPublishedVersion"
     default:

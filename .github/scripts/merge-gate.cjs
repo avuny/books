@@ -17,6 +17,62 @@
  *
  * Run the tests: node --test .github/scripts/merge-gate.test.mjs
  */
+/**
+ * The paths a pull request body declares under a `Deletes:` line (#2195).
+ *
+ * One path per line, backticks and list bullets allowed, and a blank line, a markdown heading or
+ * another `Word:` heading ends the list. The first token of each line is taken as the path, so a
+ * trailing note after the path does not break the declaration. A path may also be written on the
+ * `Deletes:` line itself, comma-separated.
+ *
+ * Exported for its own tests: the parsing is the part that decides whether a declared deletion
+ * passes, and a rule nobody exercises is the kind of thing that stops working quietly.
+ */
+const declaredDeletions = (body) => {
+  const declared = new Set()
+  const add = (raw) => {
+    const cleaned = String(raw)
+      .replace(/`/g, '')
+      .replace(/^\s*[-*+]\s*/, '')
+      .trim()
+    if (!cleaned) return
+    const first = cleaned.split(/\s+/)[0].replace(/[,;:]$/, '')
+    // Two ways to be a declaration, as a union and not a replacement (#2198, cured after both
+    // reviewers caught the first attempt as a regression):
+    //
+    // 1. Contains a separator. This is the original test, and it has to stay: Next.js route groups
+    //    and dynamic segments carry brackets and parentheses - `apps/landing/src/app/(frontend)/
+    //    [locale]/[...slug]/page.tsx` - so a predicate written over path *characters* rejects real
+    //    paths that exist on `dev` today. Replacing this test would have reintroduced the very
+    //    failure #2198 exists to cure, on paths that exist rather than on a class nothing triggers.
+    // 2. A bare path-shaped word. `Makefile`, `Dockerfile`, `LICENSE`, `Procfile` and `CODEOWNERS`
+    //    are root-level files with no dot and no slash, and a declaration of one was silently
+    //    ignored before this change.
+    //
+    // Over-accepting a prose word stays harmless in the direction that matters: the declared set is
+    // only ever compared against paths this head actually deletes, so a stray word can never
+    // declare a deletion nobody wrote.
+    if (/[/.]/.test(first) || /^[\w@+-]+$/.test(first)) declared.add(first)
+  }
+  const lines = String(body ?? '').split(/\r?\n/)
+  let inList = false
+  for (const line of lines) {
+    const header = /^\s*deletes\s*:\s*(.*)$/i.exec(line)
+    if (header) {
+      inList = true
+      for (const part of header[1].split(',')) add(part)
+      continue
+    }
+    if (!inList) continue
+    if (/^\s*$/.test(line) || /^\s*#/.test(line) || /^\s*[A-Za-z][\w /-]*:(\s|$)/.test(line)) {
+      inList = false
+      continue
+    }
+    add(line)
+  }
+  return declared
+}
+
 module.exports = async ({ context, github, core }) => {
   const { owner, repo } = context.repo
   // A dispatch carries the number as an input; a pull request or comment event carries it
@@ -115,22 +171,37 @@ module.exports = async ({ context, github, core }) => {
   const fails = []
   const notes = []
 
-  // 0a. A stale base is only dangerous when it silently reverts landed work (#2162).
+  // 0a. Two rules about files that go missing, both grown from a real near-miss.
   //
-  // Two conditions, and neither one alone: the merge base is behind the base branch's tip at this
-  // moment, AND the head's tree is missing a file the tip has. A branch cut a week ago that removes
-  // nothing new is ordinary staleness and goes Ready as it does today - forcing a rebase on every
-  // stale branch would cost every seat work and buy no safety. A branch cut from a merge point
-  // rather than from the base - #2159 was cut from `71301427` instead of `dev` `68ec88ad` - deletes
-  // whatever landed in between, and every check still passes because the tests for the deleted code
-  // are deleted with it. #2159's diff against `dev` removed the #1904 region guard
-  // (`tax.service.ts`, `TAX_REGION_NOT_USABLE`, its locales and its spec) and nothing in CI said a
-  // word; a reader tracing an unrelated caller found it.
+  // (1) The revert rule (#2162, cured by #2195). A stale base is only dangerous when it silently
+  // reverts landed work. Two conditions, and neither one alone: the merge base is behind the base
+  // branch's tip at this moment, AND the head's tree is missing a file that landed on the tip
+  // after that merge base. A branch cut a week ago that removes nothing new is ordinary staleness
+  // and goes Ready as it does today - forcing a rebase on every stale branch would cost every seat
+  // work and buy no safety. A branch cut from a merge point rather than from the base - #2159 was
+  // cut from `71301427` instead of `dev` `68ec88ad` - deletes whatever landed in between, and every
+  // check still passes because the tests for the deleted code are deleted with it. #2159's diff
+  // against `dev` removed the #1904 region guard (`tax.service.ts`, `TAX_REGION_NOT_USABLE`, its
+  // locales and its spec) and nothing in CI said a word.
+  //
+  // The set is `(tipPaths - mergeBasePaths) - headPaths`, not `tipPaths - headPaths` (#2195). The
+  // first pull request whose purpose was a deletion - #2193 removing two `permission-checker`
+  // files - was named a revert by the older arithmetic, because it could not tell a file the
+  // branch itself deleted from a file that landed after the branch was cut. Subtracting the merge
+  // base excludes exactly the paths the branch was entitled to delete, and leaves the silent
+  // revert shape intact: those files are absent from the merge base by definition.
   //
   // The file is named as a possible revert of landed work, never as a stale base: the second reads
   // as tidiness and the first reads as danger, and a seat reading the refusal needs the second. The
   // refusal also says that a record taken before the rebase is void, because the point of the rule
   // is to stop a record being taken on a head that reverts rather than to scold afterwards.
+  //
+  // (2) The declaration rule (#2195). (1) alone leaves a hole, and it is the more important half:
+  // after any rebase the merge base equals the tip, so (1)'s set is empty and the check skips
+  // entirely. The red then clears because the check stopped running, not because a revert was
+  // resolved. So a head that deletes a file which existed at its merge base has to say so: one path
+  // per line under a `Deletes:` line in the pull request body. A deliberate deletion declares
+  // itself and passes; a silent revert has nothing to declare and fails, rebased or not.
   if (pr.base && pr.base.ref) {
     try {
       const { data: baseRefData } = await github.rest.git.getRef({
@@ -141,28 +212,69 @@ module.exports = async ({ context, github, core }) => {
         owner, repo, base: baseTip, head,
       })
       const mergeBase = comparison.merge_base_commit?.sha
+      const [tipTree, headTree] = await Promise.all([
+        github.rest.git.getTree({ owner, repo, tree_sha: baseTip, recursive: '1' }),
+        github.rest.git.getTree({ owner, repo, tree_sha: head, recursive: '1' }),
+      ])
+      const pathsOf = (tree) =>
+        new Set((tree.data.tree || []).filter((e) => e.type === 'blob').map((e) => e.path))
+      const tipPaths = pathsOf(tipTree)
+      const headPaths = pathsOf(headTree)
+      // The merge base's own tree is read only when it differs from the tip: a head cut from the
+      // tip has the same file set, and reading it twice would be a wasted call on every pull
+      // request. When it is the tip, the two rules below collapse to the same comparison.
+      const mergeBasePaths =
+        mergeBase && mergeBase !== baseTip
+          ? pathsOf(
+              await github.rest.git.getTree({ owner, repo, tree_sha: mergeBase, recursive: '1' })
+            )
+          : tipPaths
+
+      // (1) Files that landed after this branch was cut and are missing from the head: a revert.
       if (mergeBase && mergeBase !== baseTip) {
-        const [tipTree, headTree] = await Promise.all([
-          github.rest.git.getTree({ owner, repo, tree_sha: baseTip, recursive: '1' }),
-          github.rest.git.getTree({ owner, repo, tree_sha: head, recursive: '1' }),
-        ])
-        const pathsOf = (tree) =>
-          new Set((tree.data.tree || []).filter((e) => e.type === 'blob').map((e) => e.path))
-        const tipPaths = pathsOf(tipTree)
-        const headPaths = pathsOf(headTree)
-        const removed = [...tipPaths].filter((path) => !headPaths.has(path)).sort()
+        const removed = [...tipPaths]
+          .filter((path) => !mergeBasePaths.has(path) && !headPaths.has(path))
+          .sort()
         if (removed.length > 0) {
           const shown = removed.slice(0, 10)
           fails.push(
-            `Possible revert of landed work: ${removed.length} file(s) that exist on ` +
-              `\`${pr.base.ref}\` are missing from this head.\n` +
+            `Possible revert of landed work: ${removed.length} file(s) that landed on ` +
+              `\`${pr.base.ref}\` after this branch was cut are missing from this head.\n` +
               `- merge base ${mergeBase.slice(0, 8)} is behind \`${pr.base.ref}\` ${baseTip.slice(0, 8)}\n` +
               `- missing: ${shown.map((path) => `\`${path}\``).join(', ')}` +
               (removed.length > shown.length ? ` and ${removed.length - shown.length} more` : '') +
-              `\n\nA head missing files the base has deletes work that already landed, and the ` +
-              `tests for the deleted code go with it, so every other check still passes. Rebase ` +
-              `onto \`${pr.base.ref}\` ${baseTip.slice(0, 8)} and push. Any record taken before ` +
-              `that rebase is void: a record names an exact head, and this head reverts.`
+              `\n\nA head missing files the base gained after the branch point deletes work that ` +
+              `already landed, and the tests for the deleted code go with it, so every other check ` +
+              `still passes. Rebase onto \`${pr.base.ref}\` ${baseTip.slice(0, 8)} and push. Any ` +
+              `record taken before that rebase is void: a record names an exact head, and this head ` +
+              `reverts.`
+          )
+        }
+      }
+
+      // (2) Files this head deletes that existed at its merge base have to be declared, or a rebased
+      // head can delete landed work in silence - the case (1) cannot see.
+      const deleted = [...mergeBasePaths].filter((path) => !headPaths.has(path)).sort()
+      if (deleted.length > 0) {
+        const declared = declaredDeletions(pr.body)
+        const undeclared = deleted.filter((path) => !declared.has(path))
+        if (undeclared.length > 0) {
+          const shown = undeclared.slice(0, 10)
+          fails.push(
+            `Undeclared deletion: ${undeclared.length} file(s) that exist at this head's merge ` +
+              `base are missing from it and are not declared in the pull request body.\n` +
+              `- missing: ${shown.map((path) => `\`${path}\``).join(', ')}` +
+              (undeclared.length > shown.length ? ` and ${undeclared.length - shown.length} more` : '') +
+              `\n\nA pull request may delete files, but it has to say so: one path per line under ` +
+              `a \`Deletes:\` line in the body, and nothing else on those lines.\n\n` +
+              '```\nDeletes:\n' +
+              `${shown[0]}\n` +
+              '```\n\n' +
+              `A deliberate deletion declares itself and passes. A silent revert has nothing to ` +
+              `declare, and this is the rule that catches one on a head that has already been ` +
+              `rebased, where the revert check above cannot see it. Declaring does not need a new ` +
+              `head - editing the body is enough - but the counted gate has to be dispatched again ` +
+              `afterwards, because the verdict names the body it read.`
           )
         }
       }
@@ -171,8 +283,9 @@ module.exports = async ({ context, github, core }) => {
       // API hiccup - and it does not pass silently, because a revert check that quietly stops
       // checking is the same shape as the failure it exists to catch.
       notes.push(
-        `the stale-base revert check could not run (${error.message}), so this head was not ` +
-          `checked for files that exist on \`${pr.base.ref}\` and are missing here`
+        `the stale-base revert and deletion-declaration checks could not run (${error.message}), so ` +
+          `this head was not checked for files that exist on \`${pr.base.ref}\` and are missing ` +
+          `here, or for deletions it has not declared`
       )
     }
   }
@@ -316,6 +429,13 @@ module.exports = async ({ context, github, core }) => {
         `decided from the file list)`
     )
   }
+  // #2231: until `Change tier` has finished successfully, whether a tier-gated job runs at all
+  // is not yet known, so an absent one is `waiting`, not `broken`. The tier job is the thing that
+  // decides, and calling its own queue a broken suite is the most alarming shape the row can take
+  // for the least alarming cause.
+  const tierSettled =
+    Boolean(tierRun) && tierRun.status === 'completed' && tierRun.conclusion === 'success'
+
   // The Web e2e shard count is itself a change a head can carry (#1605): a head that
   // renames the shards from ten to twelve produces only `(N/12)` names, while the
   // policy on `dev` still requires `(N/10)`, so requiring the exact names deadlocks
@@ -349,18 +469,29 @@ module.exports = async ({ context, github, core }) => {
     }
   }
   const incomplete = []
+  // Set when the whole incomplete list is `waiting` (#2231). It publishes as a neutral row rather
+  // than a failing one, and only when nothing else failed.
+  let pendingIncomplete = ''
   if (e2eAlternative) {
     const { requiredTotal, alternativeTotal, alternativeNames } = e2eAlternative
     const alternativeIncomplete = []
     for (const name of alternativeNames) {
       const run = newestByName.get(name)
       if (!run) {
-        alternativeIncomplete.push({
-          kind: 'broken',
-          text: cancelledOnly.has(name)
-            ? `${name} - cancelled, no successful run on this head`
-            : `${name} - no run on this head`,
-        })
+        const cancelled = cancelledOnly.has(name)
+        if (!tierSettled && !cancelled) {
+          alternativeIncomplete.push({
+            kind: 'waiting',
+            text: `${name} - not started (waiting for Change tier)`,
+          })
+        } else {
+          alternativeIncomplete.push({
+            kind: 'broken',
+            text: cancelled
+              ? `${name} - cancelled, no successful run on this head`
+              : `${name} - no run on this head`,
+          })
+        }
       } else if (run.status !== 'completed') {
         alternativeIncomplete.push({ kind: 'waiting', text: `${name} - ${run.status}` })
       } else if (run.conclusion !== 'success') {
@@ -392,12 +523,20 @@ module.exports = async ({ context, github, core }) => {
       }
     }
     if (!run) {
-      incomplete.push({
-        kind: 'broken',
-        text: cancelledOnly.has(req.name)
-          ? `${req.name} - cancelled, no successful run on this head`
-          : `${req.name} - no run on this head`,
-      })
+      const cancelled = cancelledOnly.has(req.name)
+      if (req.tierGated && !tierSettled && !cancelled) {
+        incomplete.push({
+          kind: 'waiting',
+          text: `${req.name} - not started (waiting for Change tier)`,
+        })
+      } else {
+        incomplete.push({
+          kind: 'broken',
+          text: cancelled
+            ? `${req.name} - cancelled, no successful run on this head`
+            : `${req.name} - no run on this head`,
+        })
+      }
     } else if (run.status !== 'completed') {
       incomplete.push({ kind: 'waiting', text: `${req.name} - ${run.status}` })
     } else if (run.conclusion === 'success') {
@@ -420,13 +559,48 @@ module.exports = async ({ context, github, core }) => {
       : `A job that is missing, cancelled or failed is not a pass. Dispatch the workflow ` +
         `again (\`gh workflow run tests.yml --ref <branch>\`) and let it finish, then ` +
         `re-run the gate.`
-    fails.push(
-      `The suite is not complete on head ${short}:\n- ${incomplete
+    const incompleteMessageFor = (entries) =>
+      `The suite is not complete on head ${short}:\n- ${entries
         .map((entry) => entry.text)
         .join('\n- ')}\n\n` +
-        `A head merges only when every job in \`tests.yml\` and \`deploy.yml\` that runs ` +
-        `on a pull request has finished successfully on that head. ${remedy}`
-    )
+      `A head merges only when every job in \`tests.yml\` and \`deploy.yml\` that runs ` +
+      `on a pull request has finished successfully on that head. ${remedy}`
+    const incompleteMessage = incompleteMessageFor(incomplete)
+    // #1377: a ready head on a base other than `dev` or `main` never runs the browser
+    // suite (`scripts/ci-tier.mjs` gives it `e2e: false`), so its shards are missing by
+    // construction, not by breakage. Reporting twelve phantom missing jobs and advising
+    // a re-dispatch that cannot work names neither the state nor the remedy. Name the
+    // unsupported base and the allowed bases instead. This stays a failure - the head
+    // still cannot merge - and it is deliberately not an early return: rule 0 above
+    // (a feature-base head closing an issue) and a stacked head whose suite somehow
+    // completed keep exactly the verdicts they had.
+    const unsupportedBase =
+      pr.base && pr.base.ref && pr.base.ref !== 'dev' && pr.base.ref !== 'main'
+    const e2eIncomplete = incomplete.some((entry) => entry.text.startsWith('Web e2e tests ('))
+    // The named base replaces only the e2e entries: every other incomplete check is still
+    // reported below, or a stacked head with a failed unit test would be told only to retarget
+    // and would meet the failure it was never told about. And while every entry is `waiting`
+    // the #2231 neutral hold below wins: a tier that has not settled is a timing artefact,
+    // not a verdict on the base.
+    if (unsupportedBase && e2eIncomplete && !stillGoing) {
+      fails.push(
+        `#${number} has an unsupported base: \`${pr.base.ref}\`. The browser suite ` +
+          `runs only on a ready head based on \`dev\` or \`main\`, so the Web e2e ` +
+          `shards will never run on this base and this head can never complete the ` +
+          `suite here. Retarget the pull request at \`dev\` (or \`main\` for a ` +
+          `release head); do not dispatch \`tests.yml\` again on this base, it ` +
+          `cannot produce the missing shards.`
+      )
+      const remaining = incomplete.filter(
+        (entry) => !entry.text.startsWith('Web e2e tests (')
+      )
+      if (remaining.length > 0) fails.push(incompleteMessageFor(remaining))
+    } else if (stillGoing) {
+      // #2231: when every entry is `waiting`, this is a timing artefact, not a verdict. Publishing
+      // it as a failure is what trains readers to ignore red, so it is held back and published as a
+      // neutral row below - after any real failure has had its chance to publish instead.
+      pendingIncomplete = incompleteMessage
+    } else fails.push(incompleteMessage)
   } else {
     notes.push(`${required.length} required check(s) present and successful`)
   }
@@ -692,6 +866,24 @@ module.exports = async ({ context, github, core }) => {
     return
   }
 
+  if (pendingIncomplete) {
+    await publish(
+      'neutral',
+      `#${number} head ${short}: suite still running, not yet evaluated`,
+      pendingIncomplete + (uncountedNote ? `\n\n${uncountedNote}` : ''),
+      notes.join('\n')
+    )
+    // Written where the next reader of this file will meet it (#2231, and the owner's condition on
+    // it): neutral is never a pass. `success` is the only conclusion a press may rest on. Neutral
+    // means the gate did not reach a verdict - a draft, or a suite still running - so a reader must
+    // not reason it into an approval, and `docs/ops/merge-gate.md` says the same in prose.
+    core.info(
+      `#${number} head ${short}: the suite has not finished, so there is no verdict yet. ` +
+        `This row is neutral: not a pass, not a failure, and nothing may be pressed on it.`
+    )
+    return
+  }
+
   await publish(
     'success',
     `#${number} head ${short} may merge`,
@@ -699,3 +891,5 @@ module.exports = async ({ context, github, core }) => {
   )
   core.info(`#${number} head ${short}: ${notes.join('; ')}`)
 }
+
+module.exports.declaredDeletions = declaredDeletions

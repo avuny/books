@@ -194,6 +194,33 @@ export function expectOk<T>(res: ApiResponse<T>, status?: number): T {
   return res.body.data
 }
 
+/**
+ * Asserts a response header, but checks the status first.
+ *
+ * A header read off a failed response is `null`, so the older shape - asserting the header and only
+ * then calling `expectOk` - reported a 401 or a 500 as "expected null to be 'private, no-store'" with
+ * the status and the body thrown away. That is what made the navigation cache-control flake on
+ * 26 Dec undiagnosable from its own report (#2210). This fails with the status and the body instead,
+ * so the next occurrence names what happened.
+ */
+export function expectHeader(
+  res: ApiResponse<unknown>,
+  name: string,
+  value: string
+): void {
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error(
+      `Expected a 2xx response before reading its ${name} header, got ${describeBody(res)}`
+    )
+  }
+  const actual = res.headers.get(name)
+  if (actual !== value) {
+    throw new Error(
+      `Expected ${name} to be ${JSON.stringify(value)}, got ${JSON.stringify(actual)} (${describeBody(res)})`
+    )
+  }
+}
+
 /** Asserts a failure envelope with the given status (and domain error code) and returns it. */
 export function expectFailure(
   res: ApiResponse<unknown>,

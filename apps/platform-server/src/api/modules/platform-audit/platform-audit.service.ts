@@ -1,7 +1,8 @@
 import { and, desc, eq, gte, lt, lte } from "@avuny/db"
 import { platformAdmins, platformAuditEvents, type DB } from "@avuny/db"
 import {
-  maskGatewayConfig,
+  auditReferenceFieldsFor,
+  maskAuditPayload,
   type PlatformAuditExport,
   type PlatformAuditExportQuery,
   type PlatformAuditList,
@@ -10,8 +11,18 @@ import {
 import { ok, type Result } from "@avuny/utils"
 import { buildCsv } from "../../../lib/csv.js"
 
-const mask = (v: Record<string, unknown> | null) =>
-  v ? (maskGatewayConfig(v) as Record<string, unknown>) : null
+/**
+ * Masking on the way out (#2236). The write path declares which snapshot fields are references to a
+ * secret rather than secrets; this asks the same question for the same resource, so a reference the
+ * table holds open is shown and a credential-shaped value is still masked wherever it sits.
+ */
+const mask = (v: Record<string, unknown> | null, resource: string) =>
+  v
+    ? (maskAuditPayload(
+        v,
+        auditReferenceFieldsFor(resource)
+      ) as Record<string, unknown>)
+    : null
 
 /** The filters the list and the export share, so a download matches what the screen shows. */
 type AuditFilters = Omit<PlatformAuditListQuery, "limit">
@@ -66,8 +77,8 @@ export async function listPlatformAudit(
         action: e.action,
         resource: e.resource,
         resourceId: e.resourceId,
-        before: mask(e.before),
-        after: mask(e.after),
+        before: mask(e.before, e.resource),
+        after: mask(e.after, e.resource),
         ipAddress: e.ipAddress,
       })),
       nextBefore:
@@ -94,8 +105,8 @@ export async function exportPlatformAudit(
     .where(where(query))
     .orderBy(desc(platformAuditEvents.occurredAt), desc(platformAuditEvents.id))
     .limit(EXPORT_LIMIT)
-  const cell = (v: Record<string, unknown> | null) => {
-    const masked = mask(v)
+  const cell = (v: Record<string, unknown> | null, resource: string) => {
+    const masked = mask(v, resource)
     if (!masked) return ""
     const text = JSON.stringify(masked)
     return text.length > 1000 ? `${text.slice(0, 1000)}…` : text
@@ -120,8 +131,8 @@ export async function exportPlatformAudit(
       e.resource,
       e.resourceId,
       e.ipAddress,
-      cell(e.before),
-      cell(e.after),
+      cell(e.before, e.resource),
+      cell(e.after, e.resource),
     ])
   )
   return ok({

@@ -66,7 +66,8 @@
     "CRM_LEAD_NOT_FOUND": "العميل المحتمل غير موجود.",
     "CRM_MODULE_DISABLED": "إدارة العملاء معطلة لهذه المؤسسة.",
     "CRM_PARTY_NOT_FOUND": "تعذّر العثور على العميل المرتبط.",
-    "CRM_PARTY_ROLE_NOT_ACTIVE": "العميل المرتبط لم يعد نشطًا."
+    "CRM_PARTY_ROLE_NOT_ACTIVE": "العميل المرتبط لم يعد نشطًا.",
+    "CRM_CAMPAIGN_NOT_ATTRIBUTABLE": "لا يمكن نسب عملاء محتملين إلى هذه الحملة: فهي غير موجودة أو مكتملة أو ملغاة."
   },
   "fields": {
     "campaign": {

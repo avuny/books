@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { useBillingSubscription } from "./billing-api"
+import { useBillingSubscription, useOrganizationStatus } from "./billing-api"
 
 const DAY_MS = 86_400_000
 /** Trials show the notice this many days before they end. */
@@ -21,6 +21,7 @@ export type SubscriptionNoticeInput = {
 export type PlanNotice = {
   /** Which sentence the banner says. The copy keys are `billing.banner.<key>`. */
   key:
+    | "suspended"
     | "pastDue"
     | "pastDueUntil"
     | "canceling"
@@ -35,8 +36,14 @@ export type PlanNotice = {
 }
 
 /**
- * What the shell says about the plan, from the subscription alone (#1922). Pure, so every state is
- * tested directly rather than through the banner.
+ * What the shell says about the plan (#1922), with suspension outranking every subscription state
+ * (#2268). Pure, so every state is tested directly rather than through the banner.
+ *
+ * Suspension is the organisation status, the same field the server derives the suspended access
+ * state from (`deriveAccessState`: suspended first, #2265), so the banner and the write refusal
+ * cannot disagree: a suspended organisation whose trial also lapsed is told to contact support,
+ * never to renew — renewing does not lift a suspension. The suspended sentence carries no billing
+ * action for the same reason.
  *
  * The lapsed branch is why this is a function and not a condition in the component. `status` alone
  * cannot carry the copy: a lapsed trial is read only whatever the organisation's size (#188,
@@ -46,9 +53,13 @@ export type PlanNotice = {
  * that separates them, and it is the same field the server decides access on.
  */
 export function planNotice(
-  sub: SubscriptionNoticeInput,
-  now: number
+  sub: SubscriptionNoticeInput | null,
+  now: number,
+  organizationStatus?: string
 ): PlanNotice | null {
+  if (organizationStatus === "suspended")
+    return { key: "suspended", tone: "warn", date: null, renew: false }
+  if (!sub) return null
   if (sub.status === "past_due")
     return sub.graceEndsAt
       ? {
@@ -87,6 +98,7 @@ export function planNotice(
 // Literal types, not `string`: `t()` is typed against the resource keys, and a widened map makes the
 // call `unknown` and the sentence unrenderable.
 const COPY = {
+  suspended: "billing.banner.suspended",
   pastDue: "billing.banner.pastDue",
   pastDueUntil: "billing.banner.pastDueUntil",
   canceling: "billing.banner.canceling",
@@ -96,17 +108,18 @@ const COPY = {
 } as const satisfies Record<PlanNotice["key"], string>
 
 /**
- * A one-line notice above the page when the plan needs attention: a failed payment, a trial that is
- * about to end or has ended, a plan set to end, or a plan that is over. Hidden for people who cannot
- * read billing, and while loading.
+ * A one-line notice above the page when the plan needs attention: a suspended organisation, a
+ * failed payment, a trial that is about to end or has ended, a plan set to end, or a plan that is
+ * over. The subscription half stays hidden for people who cannot read billing; the suspended
+ * sentence needs only the organisation status, because the refusal it names applies to everyone.
  */
 export function BillingBanner({ orgId }: { orgId: string }) {
   const { t, i18n } = useTranslation("organization")
   const language = i18n.resolvedLanguage ?? i18n.language
   const sub = useBillingSubscription(orgId)
+  const organizationStatus = useOrganizationStatus(orgId)
   const [now] = useState(() => Date.now())
-  if (!sub) return null
-  const notice = planNotice(sub, now)
+  const notice = planNotice(sub ?? null, now, organizationStatus)
   if (!notice) return null
   const date = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString(language) : ""
@@ -124,13 +137,15 @@ export function BillingBanner({ orgId }: { orgId: string }) {
       }
     >
       <span>{text}</span>
-      <Link
-        to="/organization/$orgId/settings/billing"
-        params={{ orgId }}
-        className="font-medium underline"
-      >
-        {notice.renew ? t("billing.banner.renew") : t("billing.banner.open")}
-      </Link>
+      {notice.key !== "suspended" && (
+        <Link
+          to="/organization/$orgId/settings/billing"
+          params={{ orgId }}
+          className="font-medium underline"
+        >
+          {notice.renew ? t("billing.banner.renew") : t("billing.banner.open")}
+        </Link>
+      )}
     </div>
   )
 }

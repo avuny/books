@@ -19,6 +19,27 @@ describe("sales-order locales", () => {
     expect(leafPaths(ar).sort()).toEqual(leafPaths(en).sort())
   })
 
+  it("the Arabic empty state names a sales order, not a purchase order", () => {
+    // The Arabic block was lifted from purchase-order/locales/ar.json and the
+    // document noun was never changed, so the sales-orders screen read
+    // "no purchase orders" to an Arabic reader (#2176).
+    expect(ar.empty.title).toContain("بيع")
+    for (const text of [ar.empty.title, ar.empty.description]) {
+      expect(text).not.toContain("شراء")
+    }
+  })
+
+  it("no Arabic error message names a purchase order", () => {
+    // The errors block was lifted from purchase-order/locales/ar.json with the document noun
+    // unchanged, so an Arabic reader who hit one of these on a sales order was told the problem
+    // was with a purchase order (#2184). The empty state has its own guard above (#2176).
+    const errors = ar.errors as Record<string, string>
+    expect(Object.keys(errors).length).toBeGreaterThan(0)
+    for (const [code, text] of Object.entries(errors)) {
+      expect(text, `${code} still names a purchase order`).not.toContain("الشراء")
+    }
+  })
+
   it("every error code has a translation in both locales", () => {
     for (const code of Object.values(SalesOrderErrorCode)) {
       expect((en.errors as Record<string, string>)[code]).toBeTruthy()

@@ -584,6 +584,7 @@
       "saveType": "Save app type",
       "inactiveSuffix": "inactive",
       "assignApplication": "Business application",
+      "assignmentNote": "Assigning a business application decides what appears for this organization; it grants no modules. The plan grants modules, so an application can be assigned before the plan catches up.",
       "chooseApplication": "Choose a business application",
       "assign": "Assign",
       "assignedSuffix": "assigned",
@@ -598,7 +599,34 @@
       "failed": "The app type change failed.",
       "loadFailed": "The app type section could not be loaded.",
       "retry": "Retry",
-      "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned."
+      "noPublishedVersion": "That business application has no published version yet, so it cannot be assigned.",
+      "assignments": {
+        "title": "Assigned business applications",
+        "empty": "No business application is assigned to this organization yet.",
+        "history": "Removed assignments (history)",
+        "primary": "Primary",
+        "pinnedVersion": "Pinned version {{version}}",
+        "pinnedVersionUnknown": "Pinned version unknown",
+        "makePrimary": "Make primary",
+        "remove": "Remove",
+        "removeTitle": "Remove this business application?",
+        "removeDescription": "{{application}} will no longer be assigned to this organization. The assignment stays in the history below, and the application can be assigned again later.",
+        "removeConfirm": "Remove assignment",
+        "removeCancel": "Cancel",
+        "primaryRemoveBlocked": "This is the primary application, so it cannot be removed while other applications are assigned. Make another application primary first.",
+        "primaryRequired": "Choose another primary application before removing the primary.",
+        "notFound": "That application is no longer assigned to this organization.",
+        "sourceLabel": "Source: {{source}}",
+        "status": {
+          "active": "Active",
+          "removed": "Removed"
+        },
+        "source": {
+          "admin": "Admin",
+          "backfill": "Backfill",
+          "creation": "Creation"
+        }
+      }
     },
     "tax": {
       "title": "Tax codes and rates",

@@ -214,6 +214,31 @@ describe("OrgDashboardSidebar", () => {
     expect(captured.sections?.[0].items[1].badge?.text).toBe("Growth")
   })
 
+  it("says no app mode is selected on a page no mode owns, not that the page is unavailable (#2201)", () => {
+    // /sales-returns belongs to no mode in this fixture and is not a shell route, so the sidebar
+    // has no mode navigation to draw. The sidebar must say that about the mode; the page-level
+    // sentence ("this page is not part of any app mode") belongs to the page component, which is
+    // where it is true. Saying it here told a reader that a page rendering normally was
+    // unavailable.
+    queryState.pathname = "/organization/org-1/sales-returns"
+    queryState.workspace = {
+      isPending: false,
+      isError: false,
+      data: modeResponse,
+    }
+    renderToString(<OrgDashboardSidebar orgId="org-1" />)
+    expect(captured.sections?.map((section) => section.label)).toEqual([
+      "noModeSelected",
+    ])
+    expect(
+      captured.sections?.[0].items.map((item) => [item.label, item.href])
+    ).toEqual([["noModeHint", "/organization/org-1/workspace"]])
+    expect(captured.sections?.[0].items[0].muted).toBe(true)
+    // The page-level sentence must not appear in the sidebar at all (#2201).
+    expect(JSON.stringify(captured.sections)).not.toContain("noModeSection")
+    expect(JSON.stringify(captured.sections)).not.toContain("outsideMode")
+  })
+
   it("shows the shell destinations, not a mode's sections, on a shell route (#1866)", () => {
     queryState.pathname = "/organization/org-1"
     queryState.workspace = {

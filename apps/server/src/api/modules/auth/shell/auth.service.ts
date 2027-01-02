@@ -1,5 +1,10 @@
+import { randomUUID } from "node:crypto"
 import { ok, fail, type Result } from "@avuny/utils"
-import { retryOnceOnConnectionFailure, type Database } from "@avuny/db"
+import {
+  retryOnceOnConnectionFailure,
+  runWithDbRequestDeadline,
+  type Database,
+} from "@avuny/db"
 import {
   AuthErrorCode,
   OtpErrorCode,
@@ -43,6 +48,18 @@ import {
   revokeAllSessionsForUser,
   updateUserPassword,
 } from "./auth.repo.js"
+
+/**
+ * A sign-in write, retried once on a connection-level failure, because the row it writes carries
+ * the sign-in's own idempotency key (#2223).
+ *
+ * The key is minted by `signIn` itself - see `signInWithinBudget` - and is never read from the
+ * request, so every sign-in has one and no caller can choose it. That is what makes declaring
+ * `idempotent` true here rather than hopeful: the row's unique index turns a second attempt into the
+ * first attempt's row instead of a second row.
+ */
+const retrySignInWrite = <T>(operation: () => Promise<T>): Promise<T> =>
+  retryOnceOnConnectionFailure(operation, { idempotent: true })
 
 export type AuthResponse = z.infer<typeof AuthResponseSchema>
 export type RefreshResponse = z.infer<typeof RefreshResponseSchema>
@@ -190,14 +207,47 @@ export async function signIn(
   db: Database,
   input: SignInInput
 ): Promise<Result<AuthSuccessData, SignInErrorCode>> {
+  // One budget for the whole sign-in (#2220). Six round trips run in sequence here, so a per-call
+  // ceiling alone lets the request outlive the platform's wall limit; the budget bounds all six
+  // together.
+  //
+  // Writes are now retried as well (#2223), and only because they can be: each write below either
+  // repeats harmlessly on its own (the last-sign-in timestamp) or carries the request id as an
+  // idempotency key, whose unique index makes the second attempt land where the first one landed.
+  // A retry costs at most one more per-call ceiling, and `perCallCeilingMs` caps every call at half
+  // the budget - so a stall at the ceiling still leaves a full ceiling for its retry, and a write
+  // made late in the request gets a shorter ceiling with a shorter retry behind it. The bound is
+  // unchanged at 8 000 ms worst case; a retry that finds the budget spent fails at once instead of
+  // starting a round trip the request cannot afford.
+  return runWithDbRequestDeadline(() => signInWithinBudget(db, input))
+}
+
+async function signInWithinBudget(
+  db: Database,
+  input: SignInInput
+): Promise<Result<AuthSuccessData, SignInErrorCode>> {
   const normalized = normalizeIdentifier(input.identifier)
   const identifierHmac = computeIdentifierHmac(normalized)
   const now = Date.now()
+  // One timestamp for this sign-in (#2220), captured before any write so a retried last-sign-in
+  // write replays it rather than minting a later one.
+  const signedInAt = new Date(now)
+
+  // The idempotency key for every row this sign-in writes (#2223), minted here and nowhere else.
+  //
+  // It is deliberately NOT the request id. `requestId()` accepts a client's `X-Request-Id` header
+  // (hono 4.13: any value up to 255 chars matching [\w\-=]), so a key taken from it would be a value
+  // a caller chooses - and a caller-chosen key on a fetch-and-return path is a session-reuse
+  // primitive: present a key that already has a session and the duplicate branch hands that session
+  // back. A server-minted UUID cannot be aimed at another sign-in, and the retry it exists for runs
+  // in this process, so one value covers every attempt of this request. The request id stays what it
+  // was: the correlation id written to `audit_events.request_id`.
+  const signInRequestId = randomUUID()
 
   // 1. Postgres-backed sign-in throttling (D10)
   // The reads before any write are declared read-only (#1734): a connection dropped under one of
-  // them is retried once, so it is not a failed sign-in. Nothing below that writes is retried -
-  // a SQLSTATE does not prove a write never ran, and a duplicate write is worse than a 500.
+  // them is retried once, so it is not a failed sign-in. The writes below declare `idempotent`
+  // instead, because each one carries `signInRequestId` or is idempotent on its own shape (#2223).
   const windowStart = new Date(now - config.SIGNIN_THROTTLE_WINDOW * 1000)
   const failedByIdentifier = await retryOnceOnConnectionFailure(
     () => countFailedSignInsForIdentifier(db, identifierHmac, windowStart),
@@ -228,15 +278,18 @@ export async function signIn(
   )
   if (!found) {
     await verifyDummyPassword(input.password)
-    await writeAuditEvent(db, {
-      eventType: "auth.sign_in",
-      outcome: "failure",
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      requestId: input.requestId,
-      identifierHmac,
-      metadata: { reason: "not_found" },
-    })
+    await retrySignInWrite(() =>
+      writeAuditEvent(db, {
+        eventType: "auth.sign_in",
+        outcome: "failure",
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+        requestId: input.requestId,
+        signInRequestId,
+        identifierHmac,
+        metadata: { reason: "not_found" },
+      })
+    )
     return fail({
       error: AuthErrorCode.INVALID_CREDENTIALS,
       msg: "Invalid credentials",
@@ -246,16 +299,19 @@ export async function signIn(
   // 3. Verify password
   const isMatch = await verifyPassword(input.password, found.user.passwordHash)
   if (!isMatch) {
-    await writeAuditEvent(db, {
-      eventType: "auth.sign_in",
-      outcome: "failure",
-      subjectUserId: found.user.id,
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      requestId: input.requestId,
-      identifierHmac,
-      metadata: { reason: "wrong_password" },
-    })
+    await retrySignInWrite(() =>
+      writeAuditEvent(db, {
+        eventType: "auth.sign_in",
+        outcome: "failure",
+        subjectUserId: found.user.id,
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+        requestId: input.requestId,
+        signInRequestId,
+        identifierHmac,
+        metadata: { reason: "wrong_password" },
+      })
+    )
     return fail({
       error: AuthErrorCode.INVALID_CREDENTIALS,
       msg: "Invalid credentials",
@@ -264,16 +320,19 @@ export async function signIn(
 
   // 4. Check account suspension (D9: returned only after correct password)
   if (found.user.status === "suspended") {
-    await writeAuditEvent(db, {
-      eventType: "auth.sign_in",
-      outcome: "failure",
-      subjectUserId: found.user.id,
-      ipAddress: input.ipAddress,
-      userAgent: input.userAgent,
-      requestId: input.requestId,
-      identifierHmac,
-      metadata: { reason: "suspended" },
-    })
+    await retrySignInWrite(() =>
+      writeAuditEvent(db, {
+        eventType: "auth.sign_in",
+        outcome: "failure",
+        subjectUserId: found.user.id,
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent,
+        requestId: input.requestId,
+        signInRequestId,
+        identifierHmac,
+        metadata: { reason: "suspended" },
+      })
+    )
     return fail({
       error: AuthErrorCode.ACCOUNT_SUSPENDED,
       msg: "Account is suspended",
@@ -283,32 +342,48 @@ export async function signIn(
   // 4b. Migrate a legacy bcrypt hash to PBKDF2 (#1641; best effort, never blocks sign-in)
   if (needsRehash(found.user.passwordHash)) {
     try {
-      await updateUserPassword(db, found.user.id, await hashPassword(input.password))
+      await updateUserPassword(
+        db,
+        found.user.id,
+        await hashPassword(input.password)
+      )
     } catch {
       // keep the old hash; try again on the next sign-in
     }
   }
 
-  // 5. Update last sign-in
-  await updateUserLastSignIn(db, found.user.id)
+  // 5. Update last sign-in, now retried like the other sign-in writes (#2220).
+  //
+  // #2223 left this one out for a reason that was true of the repository at the time: it minted its
+  // own timestamp per call and wrote it unconditionally, so a second attempt stamped a later time
+  // over whatever was there. Both halves are fixed at the repository instead of being worked around
+  // here - the value is captured once per sign-in, below, and the write only advances the row - so
+  // the retry replays this sign-in's own timestamp and can never move either column backwards.
+  await retrySignInWrite(() =>
+    updateUserLastSignIn(db, found.user.id, signedInAt)
+  )
 
   // 6. Create session and tokens
   const refreshToken = generateRefreshToken()
   const refreshTokenHash = hashRefreshToken(refreshToken)
   const expiresAt = new Date(
-    now +
-      Math.min(config.REFRESH_TOKEN_TTL, config.SESSION_ABSOLUTE_TTL) * 1000
+    now + Math.min(config.REFRESH_TOKEN_TTL, config.SESSION_ABSOLUTE_TTL) * 1000
   )
 
-  const session = await createSession(db, {
-    userId: found.user.id,
-    refreshTokenHash,
-    platform: input.platform,
-    ipAddress: input.ipAddress,
-    userAgent: input.userAgent,
-    deviceName: input.deviceName,
-    expiresAt,
-  })
+  // The refresh token is generated once, before the write, so a retried write reconciles to the row
+  // this same token hashes to: the client ends up with one session and one live token (#2223).
+  const session = await retrySignInWrite(() =>
+    createSession(db, {
+      userId: found.user.id,
+      refreshTokenHash,
+      platform: input.platform,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      deviceName: input.deviceName,
+      expiresAt,
+      signInRequestId,
+    })
+  )
 
   const { accessToken, accessTokenExpiresAt } = signAccessToken({
     sub: found.user.id,
@@ -316,17 +391,20 @@ export async function signIn(
   })
 
   // 7. Write audit event
-  await writeAuditEvent(db, {
-    eventType: "auth.sign_in",
-    outcome: "success",
-    subjectUserId: found.user.id,
-    sessionId: session.id,
-    ipAddress: input.ipAddress,
-    userAgent: input.userAgent,
-    requestId: input.requestId,
-    identifierHmac,
-    metadata: { platform: input.platform },
-  })
+  await retrySignInWrite(() =>
+    writeAuditEvent(db, {
+      eventType: "auth.sign_in",
+      outcome: "success",
+      subjectUserId: found.user.id,
+      sessionId: session.id,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+      requestId: input.requestId,
+      signInRequestId,
+      identifierHmac,
+      metadata: { platform: input.platform },
+    })
+  )
 
   return ok({
     data: {
@@ -753,4 +831,3 @@ export async function resetPassword(
     msg: "Password reset successfully",
   })
 }
-

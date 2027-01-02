@@ -1,3 +1,7 @@
+// A seed's name is not its specification: check what a helper actually writes before relying on
+// it. The order seeds run in can change what the API accepts - seedTaxedPurchase creates the
+// organization's tax codes, and after that an untaxed sales order line is refused with
+// TAX_CLASS_UNRESOLVED (#1128, run 51834669325), so the sales documents seed before it.
 import type { APIRequestContext } from "@playwright/test"
 import { API_URL } from "./env.ts"
 import { createActiveTestTaxCode, uniqueId, type Account } from "./api.ts"
@@ -158,7 +162,8 @@ export interface ConfirmedOrderSeed {
 export async function seedConfirmedOrder(
   request: APIRequestContext,
   account: Account,
-  orgId: string
+  orgId: string,
+  opts: { partyName?: string; requestedDeliveryDate?: string } = {}
 ): Promise<ConfirmedOrderSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { tag, org, itemName } = c
@@ -170,7 +175,9 @@ export async function seedConfirmedOrder(
     {
       roles: ["CUSTOMER"],
       partyType: "ORGANIZATION",
-      displayName: `Customer ${tag}`,
+      // A frame is judged on what it shows, and a hashed party name shows nothing: it has no word
+      // shapes to wrap or clip, so a card that breaks a long name looks the same as one that fits it.
+      displayName: opts.partyName ?? `Customer ${tag}`,
     }
   )
   const today = new Date().toISOString().slice(0, 10)
@@ -182,6 +189,9 @@ export async function seedConfirmedOrder(
     {
       partyId: customer.id,
       orderDate: today,
+      ...(opts.requestedDeliveryDate
+        ? { requestedDeliveryDate: opts.requestedDeliveryDate }
+        : {}),
       warehouseId: c.warehouseId,
       lines: [
         {
@@ -223,9 +233,19 @@ export async function seedDraftInvoice(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  header: { invoiceDate?: string; dueDate?: string } = {}
+  header: {
+    invoiceDate?: string
+    dueDate?: string
+    partyName?: string
+    requestedDeliveryDate?: string
+  } = {}
 ): Promise<DraftInvoiceSeed> {
-  const o = await seedConfirmedOrder(request, account, orgId)
+  const o = await seedConfirmedOrder(request, account, orgId, {
+    ...(header.partyName ? { partyName: header.partyName } : {}),
+    ...(header.requestedDeliveryDate
+      ? { requestedDeliveryDate: header.requestedDeliveryDate }
+      : {}),
+  })
   const { org, itemName } = o
   const order = { id: o.orderId, lines: [{ id: o.orderLineId }] }
   const today = new Date().toISOString().slice(0, 10)
@@ -621,7 +641,7 @@ export async function seedTaxedPurchase(
   request: APIRequestContext,
   account: Account,
   orgId: string,
-  opts: { confirm?: boolean; withBill?: boolean } = {}
+  opts: { confirm?: boolean; withBill?: boolean; vendorName?: string } = {}
 ): Promise<TaxedPurchaseSeed> {
   const c = await seedCatalog(request, account, orgId)
   const { org, tag } = c
@@ -651,7 +671,7 @@ export async function seedTaxedPurchase(
     {
       roles: ["VENDOR"],
       partyType: "ORGANIZATION",
-      displayName: `Vendor ${tag}`,
+      displayName: opts.vendorName ?? `Vendor ${tag}`,
     }
   )
   const today = new Date().toISOString().slice(0, 10)
@@ -821,5 +841,136 @@ export async function seedPostedReturnWithOwedInvoice(
     deliveryId: draft.deliveryId,
     invoiceId: draft.invoiceId,
     invoiceNumber,
+  }
+}
+
+export interface PostedCustomerPaymentSeed {
+  paymentId: string
+  invoiceId: string
+  invoiceNumber: string
+  partyId: string
+}
+
+/**
+ * Arrange helper: a posted invoice and a posted customer payment that settles it in full.
+ *
+ * The customer-payments list capture photographed an empty state (#1128), so every change to its
+ * card landed on a frame that proved nothing. A list row needs a posted payment, and a posted
+ * payment needs an invoice to allocate against: both come from the real API here.
+ */
+export async function seedPostedCustomerPayment(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opts: { partyName?: string; requestedDeliveryDate?: string } = {}
+): Promise<PostedCustomerPaymentSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId, opts)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const invoice = await call<{ partyId: string; outstandingAmount: string }>(
+    request,
+    account,
+    "GET",
+    `/salesInvoice${org}/sales-invoices/${draft.invoiceId}`
+  )
+  const payment = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/customerPayment${org}/customer-payments`,
+    {
+      partyId: invoice.partyId,
+      paymentDate: new Date().toISOString().slice(0, 10),
+      method: "cash",
+      allocations: [
+        {
+          salesInvoiceId: draft.invoiceId,
+          amountMinor: invoice.outstandingAmount,
+        },
+      ],
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/customerPayment${org}/customer-payments/${payment.id}/post`,
+    {}
+  )
+  return {
+    paymentId: payment.id,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+    partyId: invoice.partyId,
+  }
+}
+
+export interface PostedCreditNoteSeed {
+  creditNoteId: string
+  invoiceId: string
+  invoiceNumber: string
+  amountMinor: string
+}
+
+/**
+ * Arrange helper: a posted invoice with a posted credit note for half of what it is owed.
+ *
+ * Same gap as the payment seed (#1128): the sales-credit-notes list had no seeded row, so its
+ * capture only ever showed the empty state.
+ */
+export async function seedPostedCreditNote(
+  request: APIRequestContext,
+  account: Account,
+  orgId: string,
+  opts: {
+    partyName?: string
+    requestedDeliveryDate?: string
+    reason?: string
+  } = {}
+): Promise<PostedCreditNoteSeed> {
+  const org = `/organizations/${orgId}`
+  const draft = await seedDraftInvoice(request, account, orgId, opts)
+  const invoiceNumber = await postDraftInvoice(
+    request,
+    account,
+    orgId,
+    draft.invoiceId
+  )
+  const invoice = await call<{ outstandingAmount: string }>(
+    request,
+    account,
+    "GET",
+    `/salesInvoice${org}/sales-invoices/${draft.invoiceId}`
+  )
+  const amountMinor = (BigInt(invoice.outstandingAmount) / 2n).toString()
+  const note = await call<IdOnly>(
+    request,
+    account,
+    "POST",
+    `/salesCreditNote${org}/sales-credit-notes`,
+    {
+      salesInvoiceId: draft.invoiceId,
+      creditDate: new Date().toISOString().slice(0, 10),
+      amountMinor,
+      reason: opts.reason ?? "Capture seed credit",
+    }
+  )
+  await call<unknown>(
+    request,
+    account,
+    "POST",
+    `/salesCreditNote${org}/sales-credit-notes/${note.id}/post`,
+    {}
+  )
+  return {
+    creditNoteId: note.id,
+    invoiceId: draft.invoiceId,
+    invoiceNumber,
+    amountMinor,
   }
 }

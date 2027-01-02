@@ -21,7 +21,9 @@ import {
   useAssignApplicationToOrganization,
   useBusinessApplications,
   useOrganizationAssignments,
+  useRemoveApplicationFromOrganization,
   useSetOrganizationAppType,
+  useSetOrganizationPrimaryApplication,
 } from "./organization-app-type-api"
 
 /**
@@ -45,6 +47,8 @@ export function OrganizationAppTypeSection({
   const assignmentsQuery = useOrganizationAssignments(orgId)
   const setAppType = useSetOrganizationAppType(orgId)
   const assignApplication = useAssignApplicationToOrganization(orgId)
+  const removeAssignment = useRemoveApplicationFromOrganization(orgId)
+  const setPrimaryAssignment = useSetOrganizationPrimaryApplication(orgId)
   const [errorKey, setErrorKey] = useState<string | null>(null)
 
   const queries = [appTypesQuery, applicationsQuery, assignmentsQuery]
@@ -97,6 +101,7 @@ export function OrganizationAppTypeSection({
       appTypeId={appTypeId}
       appTypes={appTypesQuery.appTypes}
       applications={applicationsQuery.applications}
+      assignments={assignmentsQuery.assignments}
       assignedApplicationId={primaryAssignedApplicationId(
         assignmentsQuery.assignments
       )}
@@ -107,13 +112,31 @@ export function OrganizationAppTypeSection({
       canAssignApplication={hasPermission(
         ORGANIZATION_APPLICATION_ASSIGN_PERMISSION
       )}
-      saving={setAppType.isPending || assignApplication.isPending}
+      saving={
+        setAppType.isPending ||
+        assignApplication.isPending ||
+        removeAssignment.isPending ||
+        setPrimaryAssignment.isPending
+      }
+      pendingAssignmentApplicationId={
+        (removeAssignment.isPending ? removeAssignment.variables : null) ??
+        (setPrimaryAssignment.isPending
+          ? setPrimaryAssignment.variables
+          : null) ??
+        null
+      }
       errorKey={errorKey}
       onSetAppType={(next) =>
         void run(() => setAppType.mutateAsync({ appTypeId: next }))
       }
       onAssignApplication={(applicationId) =>
         void run(() => assignApplication.mutateAsync(applicationId))
+      }
+      onRemoveAssignment={(applicationId) =>
+        void run(() => removeAssignment.mutateAsync(applicationId))
+      }
+      onSetPrimaryAssignment={(applicationId) =>
+        void run(() => setPrimaryAssignment.mutateAsync(applicationId))
       }
     />
   )

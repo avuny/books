@@ -41,7 +41,7 @@ export function ReceiptDialog({
         {t("billing.receiptView.viewReceipt")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t("billing.receiptView.receipt")}</DialogTitle>
           </DialogHeader>

@@ -10,6 +10,9 @@ const base = `/party/organizations/${ORG}/parties`
 const portFor = (accessState: string): EntitlementPort =>
   ({
     snapshot: async () => ({ accessState }),
+    // #2239: the gate asks for the request-time state, so a port that only answers `snapshot`
+    // is a port the gate cannot read.
+    accessStateForRequest: async () => accessState,
   }) as unknown as EntitlementPort
 
 /** A port that throws, with a counter, so a test can prove the read was never attempted. */
@@ -17,6 +20,10 @@ const throwingPort = () => {
   const port = {
     calls: 0,
     snapshot: async () => {
+      port.calls += 1
+      throw new Error("no snapshot")
+    },
+    accessStateForRequest: async () => {
       port.calls += 1
       throw new Error("no snapshot")
     },
@@ -156,5 +163,45 @@ describe("access gate middleware (#1087, #2140)", () => {
     app.all("/*", (c) => c.json({ ok: true }))
     expect((await app.request(base, { method: "POST" })).status).toBe(200)
     expect(port.calls).toBe(0)
+  })
+})
+
+/**
+ * #2239: the gate has to judge the request by the state the subscription says, not only by the
+ * snapshot a job writes. A stored `full` with an ended trial is the exact hole: the row says the
+ * trial has passed, the snapshot has not been recomputed, and every write was passing.
+ *
+ * The refusal status follows #2140: a restricted write is 402 with the upgrade payload, so this
+ * block asserts 402 and the code, not the 403 it asserted before the owner's B1 ruling.
+ */
+describe("access gate reads the request-time state (#2239)", () => {
+  it("refuses a write when the snapshot is stale but the trial has ended", async () => {
+    const app = new Hono()
+    const port = {
+      snapshot: async () => ({ accessState: "full" }),
+      accessStateForRequest: async () => "restricted",
+    } as unknown as EntitlementPort
+    app.use("/*", createAccessGate(port, () => true))
+    app.all("/*", (c) => c.json({ ok: true }))
+
+    const res = await app.request(base, { method: "POST" })
+    expect(res.status).toBe(402)
+    expect(await res.json()).toMatchObject({
+      code: "SUBSCRIPTION_ACCESS_RESTRICTED",
+      upgrade: { path: "/billing", orgId: ORG },
+    })
+  })
+
+  it("still lets a read through in that state", async () => {
+    const app = new Hono()
+    const port = {
+      snapshot: async () => ({ accessState: "full" }),
+      accessStateForRequest: async () => "restricted",
+    } as unknown as EntitlementPort
+    app.use("/*", createAccessGate(port, () => true))
+    app.all("/*", (c) => c.json({ ok: true }))
+
+    const res = await app.request(base, { method: "GET" })
+    expect(res.status).toBe(200)
   })
 })

@@ -168,6 +168,45 @@ jobs:
               },
             })
 
+      # #1377: on a draft head the browser shards are skipped by design, but nothing on
+      # the head said why - the reason lived in this job's summary line, a job log. A
+      # reader could not tell "draft, not evaluated" from "skipped because something
+      # broke". Publish the explanation as its own neutral row on the head, next to the
+      # skipped shards. Neutral, never success: undrafting re-runs the head and the
+      # shards themselves replace this as the evidence. The row is named for the draft
+      # state it records, because it stays on the same sha after undrafting
+      # (`ready_for_review` does not replace it) and must not read as a live verdict
+      # beside the real shard results.
+      - if: github.event.pull_request.draft == true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url')
+            const { owner, repo } = context.repo
+            const ref = context.payload.pull_request?.head?.sha || context.sha
+            const { publishWithRetry } = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/scripts/ci-check-run-publish.mjs`).href
+            )
+            await publishWithRetry({
+              publish: async () => {
+                await github.rest.checks.create({
+                  owner,
+                  repo,
+                  name: 'Browser suite (draft)',
+                  head_sha: ref,
+                  status: 'completed',
+                  conclusion: 'neutral',
+                  output: {
+                    title: 'Browser suite not evaluated: this head is a draft',
+                    summary:
+                      'The Web e2e shards are skipped on a draft head by design ' +
+                      '(#1377). Marking the pull request ready re-runs this head ' +
+                      'with the browser suite; this row is not merge evidence.',
+                  },
+                })
+              },
+            })
+
   mirror-test-images:
     name: Mirror the test images
     # Before any job that starts the database (#1751). The images live in this repository's registry
@@ -424,7 +463,10 @@ jobs:
       # (#1907): retry-supersedes, split deployments, bounded poll, fail on mismatch.
       # scripts/check-build-outputs.test.mjs guards the cache-restore check (#1939): the step
       # above runs the guard on the real tree, and this proves the guard still fails a lost write.
-      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs scripts/ci-check-run-publish.test.mjs
+      # scripts/e2e-retries.test.mjs guards the retry-visibility report (#931): a retried test must
+      # be named with its project, shard and first-attempt error, a clean report must stay quiet,
+      # and a missing or unreadable report must exit 0 rather than redden a green shard.
+      - run: node --test .github/scripts/merge-gate.test.mjs .github/scripts/web-unit-ci.test.mjs .github/scripts/ci-watchdog.test.mjs .github/scripts/playwright-runner.test.mjs .github/scripts/capture-api-clients.test.mjs .github/scripts/capture-after-only.test.mjs .github/scripts/capture-merge.test.mjs scripts/check-build-outputs.test.mjs scripts/gate-required-checks.test.mjs scripts/check-worker-bindings.test.mjs scripts/lint-budgets.test.mjs scripts/deploy-startup-report.test.mjs scripts/check-migration-ledger.test.mjs scripts/deploy-rollout-result.test.mjs scripts/check-mode-registry-consumers.test.mjs scripts/check-translation-parity.test.mjs scripts/check-tsc-project-builds.test.mjs scripts/check-test-assertions.test.mjs scripts/check-empty-gate-runs.test.mjs scripts/check-shard-files.test.mjs scripts/ci-check-run-publish.test.mjs scripts/e2e-retries.test.mjs
 
   schema-drift:
     name: Migrations match the schema
@@ -499,7 +541,10 @@ jobs:
   # and 226 s each: apps/server/int-shard-plan.json holds the per-file durations and
   # scripts/int-shard-plan.mjs hands each shard its own file list, longest-first into the emptiest
   # shard. A new integration file fails the "Check the int shard plan" step until its duration is
-  # recorded, so a file cannot silently stop running.
+  # recorded, so a file cannot silently stop running. Re-measured 2026-12-30 (#1605 slice (a)):
+  # 43.4 minutes across 164 files (median of ready-tier runs 52629981940 and 52630890693,
+  # 29 Dec); the old assignment under those durations held a 13.9-minute tail shard, the
+  # refreshed table balances four shards at about 10.4 minutes each.
   #
   # Some files run alone: apps/server/int-shard-plan.json lists them under "exclusive", and the
   # integration-exclusive job below runs each in its own vitest process. They clear or write
@@ -796,6 +841,14 @@ jobs:
     # per-spec durations and scripts/e2e-shard-plan.mjs hands each shard its own file list,
     # longest-first into the emptiest shard, which puts every shard at about 9.8 minutes.
     #
+    # Re-measured 2026-12-30 (#1605 slice (a)): the table had drifted to 145.8 minutes across
+    # 96 specs (median of ready-tier runs 52629981940 and 52630890693, 29 Dec), and the old
+    # assignment under those durations held a 15.1-minute tail shard against an 8.4-minute
+    # lightest. The refreshed table balances twelve shards at about 12.2 minutes each. A
+    # single run's durations are too noisy to balance on (median per-spec ratio 1.32 between
+    # those two runs; a latest-run-only table still held a 17.0-minute shard on the other
+    # run), so the table is the two-run median, not the last run.
+    #
     # A new spec file fails the "Check the e2e shard plan" step until its duration is recorded, so a
     # spec can never silently stop running.
     name: Web e2e tests (${{ matrix.shard }}/12)
@@ -942,6 +995,21 @@ jobs:
         run: |
           node scripts/e2e-slowest.mjs apps/web/playwright-report/results.json
           node scripts/e2e-slowest.mjs apps/web/playwright-report/results-org-defaults.json
+
+      # A retried test is a red the shard survived (#931). Playwright's console prints "1 flaky" and
+      # the first-attempt error survives only inside the JSON report artifact: on 7 Dec the
+      # data-import-failures spec failed its first attempt on the closing
+      # `GET /api/unit/organizations/{orgId}/units`, passed on the retry, and the shard went green,
+      # so the one occurrence that mattered was never read. This names every retried test - project,
+      # shard, first-attempt error - as an annotation and a summary line.
+      #
+      # It asserts nothing on purpose: a retry is evidence for triage, not a verdict, and a check
+      # that fails on the thing it is reporting is a gate defect, not a red.
+      - name: Report retried tests
+        if: always()
+        run: |
+          node scripts/e2e-retries.mjs apps/web/playwright-report/results.json "${{ matrix.shard }}/12"
+          node scripts/e2e-retries.mjs apps/web/playwright-report/results-org-defaults.json "${{ matrix.shard }}/12"
 
       - name: Upload Playwright report
         if: always()

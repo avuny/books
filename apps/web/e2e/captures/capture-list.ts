@@ -142,6 +142,10 @@ export const SCREENS: CaptureScreen[] = [
     slug: "billing",
     path: ({ orgId }) => `/organization/${orgId}/settings/billing`,
     ready: "h1",
+    // #2253: the trial badge and end date render here for a trialing subscription, but the
+    // capture org is on the e2e default Max plan, active rather than trialing, so this screen
+    // photographs the non-trialing state; the trial state is the billing-trial scene below.
+    covers: ["features/billing-module/billing-page.tsx"],
   },
 
   // The five inventory master-data lists (#1177). Each one now says a request failed and offers a
@@ -201,6 +205,37 @@ export const SCREENS: CaptureScreen[] = [
   {
     slug: "sales-orders",
     path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  // #2185: #2178 moved the five sales-document lists onto an organization seeded with one of each
+  // document, so the artifact could show a populated list and nothing else - and a change to an
+  // empty state had no picture at all. These five are the same routes on the organization that is
+  // kept empty on purpose, so each list is photographed in both states rather than one instead of
+  // the other. No `orgId`: the empty organization is the default one (#1075 is the mechanism the
+  // populated five use in the other direction).
+  {
+    slug: "purchase-orders-empty",
+    path: ({ orgId }) => `/organization/${orgId}/purchase-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-orders-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-orders`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-invoices-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-invoices`,
+    ready: "h1",
+  },
+  {
+    slug: "sales-credit-notes-empty",
+    path: ({ orgId }) => `/organization/${orgId}/sales-credit-notes`,
+    ready: "h1",
+  },
+  {
+    slug: "customer-payments-empty",
+    path: ({ orgId }) => `/organization/${orgId}/customer-payments`,
     ready: "h1",
   },
   // #1936: the customer statement screen. The API has served this report since it was written and no
@@ -335,6 +370,22 @@ export const LOCALE_PROBE_COMBOS: Combo[] = [
  * already been written against, and the index caught it as "missing 40 of 218". Every screen in
  * `SCREENS` appears exactly once here, and the coverage test fails when that stops being true.
  */
+/**
+ * The five sales-document lists and the empty-state sibling each one needs (#2185).
+ *
+ * Data rather than a comment because a test reads it: #2178 left every one of these lists
+ * photographed only on the seeded organization, and nothing failed - the artifact was green and
+ * simply had no frame of an empty list. This pairing is what makes the pair the unit, so dropping
+ * an `-empty` entry is a red test rather than a quietly thinner artifact.
+ */
+export const EMPTY_STATE_SIBLINGS = {
+  "purchase-orders": "purchase-orders-empty",
+  "sales-orders": "sales-orders-empty",
+  "sales-invoices": "sales-invoices-empty",
+  "sales-credit-notes": "sales-credit-notes-empty",
+  "customer-payments": "customer-payments-empty",
+} as const
+
 export const GROUP_SCREENS = {
   shell: [
     "dashboard",
@@ -355,7 +406,12 @@ export const GROUP_SCREENS = {
   operations: ["stock-movements", "inventory-adjustments"],
   documents: [
     "purchase-orders",
+    "purchase-orders-empty",
     "sales-orders",
+    "sales-orders-empty",
+    "sales-invoices-empty",
+    "sales-credit-notes-empty",
+    "customer-payments-empty",
     "customer-statement",
     "sales-credit-notes",
     "sales-returns",
@@ -465,7 +521,10 @@ export const EXTRA_CAPTURES = {
   posReceipt: {
     screen: "pos-receipt",
     combos: ALL_COMBOS,
-    covers: ["features/pos-sale-module/receipt.tsx", "features/pos-sale-module/receipt-dialog.tsx"],
+    covers: [
+      "features/pos-sale-module/receipt.tsx",
+      "features/pos-sale-module/receipt-dialog.tsx",
+    ],
   },
   // #1617: the printable invoice. No routed screen reaches it - it is the document behind the Print
   // action on an invoice detail - so the capture opens that action and waits for
@@ -476,7 +535,10 @@ export const EXTRA_CAPTURES = {
   // action on its list row and waits for `#sales-credit-note-document`, the element the document
   // prints itself from. Shot in every combination: it follows the page direction, so Arabic is a
   // different picture.
-  salesCreditNotePrint: { screen: "sales-credit-note-print", combos: ALL_COMBOS },
+  salesCreditNotePrint: {
+    screen: "sales-credit-note-print",
+    combos: ALL_COMBOS,
+  },
   // #2170: the list with a posted return on it, before anything is opened. The `sales-returns`
   // screen above is shot by the documents group, which arranges no sales data, so that frame is
   // the empty state and cannot show the row or its action. This one is taken inside the seeded
@@ -492,13 +554,23 @@ export const EXTRA_CAPTURES = {
   salesReturnCreditNote: {
     screen: "sales-return-credit-note",
     combos: ALL_COMBOS,
-    covers: ["features/sales-return-module/credit/return-credit-note-dialog.tsx"],
+    covers: [
+      "features/sales-return-module/credit/return-credit-note-dialog.tsx",
+    ],
   },
   // #1936: the printable sales order. The detail screen prints it from a dialog, so the capture opens
   // that action on a seeded confirmed order and waits for `#sales-order-document`, the element the
   // document prints itself from. Shot in every combination: it follows the page direction, so Arabic
   // is a different picture.
   salesOrderPrint: { screen: "sales-order-print", combos: ALL_COMBOS },
+  // #1652 (c): the standalone vendor bill dialog. No route reaches it - it is a dialog behind the list's
+  // New bill action - and its line table only fills once a POSTED receipt exists for the chosen supplier,
+  // which is what `support/purchase.ts` now seeds. Photographed with supplier, order and receipt chosen and
+  // the receipt's line in the table, so the frame carries the form the review is about, not an empty one.
+  vendorBillCreateDialog: {
+    screen: "vendor-bill-create-dialog",
+    combos: ALL_COMBOS,
+  },
   // #1549: the quick sale is now driven one document per request, so the cashier sees the document being
   // posted and can leave a sale unfinished. These are what a green e2e run cannot show: the charge button
   // naming the step mid-loop, the finished sale, and an abandoned sale still listed as PROCESSING with the
@@ -506,7 +578,10 @@ export const EXTRA_CAPTURES = {
   posSaleStep: {
     screen: "pos-sale-step",
     combos: ONE_COMBO,
-    covers: ["features/pos-sale-module/new-sale.tsx", "features/pos-sale-module/omni-field.tsx"],
+    covers: [
+      "features/pos-sale-module/new-sale.tsx",
+      "features/pos-sale-module/omni-field.tsx",
+    ],
   },
   posSaleAbandoned: {
     screen: "pos-sale-abandoned",
@@ -525,7 +600,10 @@ export const EXTRA_CAPTURES = {
     screen: "pos-charge-error",
     // #1888: the panel that draws the refused charge's reason lives in `charge-failure.tsx`, and the
     // register that mounts it in `new-sale.tsx` - so this is the screen a change to either must reach.
-    covers: ["features/pos-sale-module/charge-failure.tsx", "features/pos-sale-module/new-sale.tsx"],
+    covers: [
+      "features/pos-sale-module/charge-failure.tsx",
+      "features/pos-sale-module/new-sale.tsx",
+    ],
     combos: [
       { locale: "en", scheme: "light", viewport: "desktop" },
       { locale: "ar", scheme: "light", viewport: "desktop" },
@@ -731,6 +809,13 @@ export const EXTRA_CAPTURES = {
     screen: "tax-rate-signoff-rule",
     combos: ALL_COMBOS,
   },
+  // #2254: rate entry in percent on a DRAFT code, with the mistaken 0.14% row
+  // carrying its same-day delete. The label and the correction are the change.
+  taxRatePercentEntry: {
+    screen: "tax-rate-percent-entry",
+    combos: EN_AR_COMBOS,
+    covers: ["features/tax-module/tax-codes-tab.tsx"],
+  },
   // #2075: tax class/group/code names reading through name_translations, en and ar.
   // The three tabs are the claim; one frame each per locale.
   taxNameTranslationsCodes: {
@@ -766,6 +851,57 @@ export const EXTRA_CAPTURES = {
   sidebarOrgComboboxOpen: {
     screen: "sidebar-org-combobox-open",
     combos: DESKTOP_COMBOS,
+  },
+  // #2205: the three dialogs #2199 changed the width class of and could not show a frame for. Each
+  // was a dialog whose table a person types into, and each had carried a width that never applied,
+  // so the frame is the before-and-after the class change could not offer. The capture asserts the
+  // table's own content and that the table fits the container that clips it at desktop, which is the
+  // assertion #2199's defect would have failed: a clipped column is a red test, not a frame that
+  // looks complete.
+  purchaseReturnReceiptDialog: {
+    screen: "purchase-return-receipt-dialog",
+    combos: ALL_COMBOS,
+    covers: ["features/purchase-return-module/receipt-returns-dialog.tsx"],
+  },
+  supplierCreditNoteCreateDialog: {
+    screen: "supplier-credit-note-create-dialog",
+    combos: ALL_COMBOS,
+    covers: ["features/supplier-credit-note-module/create-note-dialog.tsx"],
+  },
+  billingReceiptDialog: {
+    screen: "billing-receipt-dialog",
+    combos: ALL_COMBOS,
+    covers: ["features/billing-module/receipt-dialog.tsx"],
+  },
+  // #2253: Plan and billing while the subscription is trialing - the Trial badge beside the plan
+  // name and the locale-formatted trial end date. The routed `billing` screen above cannot show
+  // them: its organization is on the e2e default Max plan, active rather than trialing. This scene
+  // seeds the trial on its own organization first and asserts the badge before shooting, so a
+  // non-trialing organization fails here instead of photographing the active state again.
+  billingTrial: {
+    screen: "billing-trial",
+    combos: ALL_COMBOS,
+    covers: ["features/billing-module/billing-page.tsx"],
+  },
+  // #2268: the shell banner for a suspended organization whose trial also lapsed - the
+  // suspended/contact-support sentence with no Renew action. The banner mounts in the dashboard
+  // layout, and settings routes bypass that layout entirely (`routes/organization/$orgId/route.tsx`),
+  // so it is shot on the shell route; the localised status chip beside the slug lives on Settings,
+  // which never renders the banner, so the chip is its own frame below. No routed screen can show
+  // either state as seeded: the capture organization is active, so the scene suspends its own
+  // organization (and lapses its trial, the issue's exact shape) first and asserts the sentence,
+  // the chip and the absent Renew action before shooting.
+  suspendedBanner: {
+    screen: "suspended-banner",
+    combos: ALL_COMBOS,
+    covers: ["features/billing-module/billing-banner.tsx"],
+  },
+  // #2268: the status chip beside the slug on Settings for the same suspended organization, in
+  // this locale rather than the raw status value (the Arabic page read "Suspended" in English).
+  suspendedStatusChip: {
+    screen: "suspended-status-chip",
+    combos: ALL_COMBOS,
+    covers: ["features/organization/update/update-organization-form.tsx"],
   },
 } as const
 
